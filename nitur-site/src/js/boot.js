@@ -54,6 +54,7 @@ ACT.moreMenu = function () {
     html: '<div class="opts">' + rows.map(function (r) { return '<button type="button" class="opt" data-act="go" data-v="' + r[0] + '"><b>' + esc(r[1]) + '</b><span>' + esc(r[2]) + '</span></button>'; }).join('') +
       '<button type="button" class="opt" data-act="refresh"><b>רענן נתונים</b><span>טוען מחדש מהגיליון</span></button>' +
       (D.user.via === 'code' ? '<button type="button" class="opt" data-act="logout"><b>יציאה</b><span>' + esc(D.user.email) + '</span></button>' : '') +
+      '<button type="button" class="opt" data-act="appHow"><b>התקנה כאפליקציה</b><span>אייקון במסך הבית של הטלפון</span></button>' +
       '<button type="button" class="opt" data-act="go" data-v="a11y"><b>הצהרת נגישות</b><span>נגישות האתר ופנייה בנושא</span></button></div>' +
       '<div class="df"><span class="sub">' + esc(D.user.email || 'אורח') + ' · ' + esc(D.user.role) + ' · גרסה ' + esc(UI_VERSION) + '</span></div>'
   });
@@ -233,3 +234,40 @@ window.addEventListener('resize', function () {
 });
 _wide = isWide();
 start();
+
+
+/* ---------- התקנה כאפליקציה בטלפון ----------
+   אתר של Apps Script לא יכול להירשם כאפליקציה מלאה, אבל אפשר להוסיף אותו
+   למסך הבית ולפתוח אותו בלחיצה. מוצגות ההוראות המתאימות לטלפון. */
+function phoneKind() {
+  var ua = navigator.userAgent || '';
+  if (/iPhone|iPad|iPod/i.test(ua)) return 'ios';
+  if (/Android/i.test(ua)) return 'android';
+  return '';
+}
+ACT.appHow = function () {
+  if (_dlg) closeDlg(null);
+  var k = phoneKind();
+  var ios = '<h3>באייפון (Safari)</h3><ol><li>פתחו את האתר בדפדפן <b>Safari</b>.</li><li>לחצו על כפתור השיתוף <span aria-hidden="true">⬆️</span> (ריבוע עם חץ, בתחתית המסך).</li>' +
+    '<li>גללו ובחרו <b>"הוספה למסך הבית"</b>.</li><li>לחצו <b>"הוסף"</b>.</li></ol>';
+  var and = '<h3>באנדרואיד (Chrome)</h3><ol><li>פתחו את האתר בדפדפן <b>Chrome</b>.</li><li>לחצו על התפריט <b>⋮</b> (שלוש נקודות, למעלה).</li>' +
+    '<li>בחרו <b>"הוספה למסך הבית"</b> או <b>"התקנת אפליקציה"</b>.</li><li>לחצו <b>"הוספה"</b>.</li></ol>';
+  openDlg({
+    title: 'התקנה כאפליקציה בטלפון',
+    html: '<div class="db apphow"><p>אחרי ההתקנה יופיע אייקון של ניטור תצפיות במסך הבית, ולחיצה עליו תפתח את האתר ישירות.</p>' +
+      (k === 'ios' ? ios + and : and + ios) +
+      '<p class="sub">אם האתר מבקש כניסה בקוד אחרי ההתקנה — זה קורה פעם אחת, והמכשיר יזכור אתכם.</p></div>' +
+      '<div class="df"><button type="button" class="btn pri" data-act="dlgClose">הבנתי</button></div>'
+  });
+  try { localStorage.setItem('niturAppTip', '1'); } catch (e) {}
+  var tip = $('.apptip'); if (tip && tip.parentNode) tip.parentNode.removeChild(tip);
+};
+ACT.appTipClose = function () { try { localStorage.setItem('niturAppTip', '1'); } catch (e) {} render(); };
+/* תזכורת חד-פעמית במסך הבית, רק בטלפון */
+function appTipHtml() {
+  var seen = false;
+  try { seen = !!localStorage.getItem('niturAppTip'); } catch (e) {}
+  if (seen || isWide() || !phoneKind()) return '';
+  return '<div class="callout apptip no-print"><div class="x"><b>רוצים את ניטור התצפיות כאפליקציה בטלפון?</b><br>אפשר להוסיף אייקון למסך הבית ולפתוח בלחיצה אחת.' +
+    '<div class="row-btns"><button type="button" class="btn sm pri" data-act="appHow">איך מוסיפים</button><button type="button" class="btn sm" data-act="appTipClose">לא עכשיו</button></div></div></div>';
+}

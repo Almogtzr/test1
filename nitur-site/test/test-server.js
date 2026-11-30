@@ -609,7 +609,7 @@ section('עדכון גרסה בלחיצה');
   };
   throws(() => S15.call(OBS, 'apiUpdateCheck'), /מנהלי המערכת/, 'רק מנהל מעדכן גרסה');
   const ck = S15.call(ADMIN, 'apiUpdateCheck');
-  ok(ck.ok && ck.available === '3.0' && /^\d{4}-\d{2}-\d{2}/.test(ck.build) && ck.ref === 'claude/affectionate-maxwell-lyf33a', 'בדיקה: הגרסה הזמינה ב-GitHub ותאריך הבנייה');
+  ok(ck.ok && ck.available === (GS.match(/VERSION: '([^']+)'/) || [])[1] &&/^\d{4}-\d{2}-\d{2}/.test(ck.build) && ck.ref === 'claude/affectionate-maxwell-lyf33a', 'בדיקה: הגרסה הזמינה ב-GitHub ותאריך הבנייה');
   const before = JSON.stringify(project.files.filter(f => !/^WebApp/.test(f.name)));
   const ap = S15.call(ADMIN, 'apiUpdateApply');
   const byName = n => project.files.filter(f => f.name === n)[0];
@@ -624,7 +624,7 @@ section('עדכון גרסה בלחיצה');
   // מקרים שבהם אסור לגעת בפרויקט
   const putCount = () => wb.fetchLog.filter(x => /\/content$/.test(x.url) && (x.opt.method || '').toLowerCase() === 'put').length;
   let n0 = putCount();
-  gh['nitur-site/dist/WebAppUI.html'] = HTML.replace("UI_VERSION = '3.0'", "UI_VERSION = '3.1'");
+  gh['nitur-site/dist/WebAppUI.html'] = HTML.replace(/UI_VERSION = '[^']+'/, "UI_VERSION = '9.9'");
   throws(() => S15.call(ADMIN, 'apiUpdateApply'), /לא מאותה גרסה/, 'קבצים מגרסאות שונות — העדכון מבוטל');
   gh['nitur-site/dist/WebAppUI.html'] = HTML.replace('<!DOCTYPE html>', '<' + '?= x ?><!DOCTYPE html>');
   throws(() => S15.call(ADMIN, 'apiUpdateApply'), /לא נראה תקין/, 'ממשק פגום — העדכון מבוטל');

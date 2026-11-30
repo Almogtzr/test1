@@ -76,7 +76,7 @@
 const WEB = {
   // חייב להיות זהה ל-UI_VERSION ב-src/js/core.js. האתר מזהיר כשהם שונים
   // (למשל כשהודבק רק אחד משני הקבצים).
-  VERSION: '3.0',
+  VERSION: '3.1',
   TITLE: 'ניטור תצפיות',
 
   // אתר פתוח: כל מי שנכנס (גם בלי חשבון מזוהה) מקבל את OPEN_ROLE —
@@ -113,6 +113,9 @@ const WEB = {
   // הקידומת "אתר:" מונעת התנגשות עם כותרות קיימות בחיפוש לפי שם.
   SITE_COLS: ['הוזן באתר', 'אתר: מעקב שיפור', 'אתר: הערת מעקב',
               'אתר: תאריך שיחת משוב', 'אתר: יעדים למש"קית'],
+
+  // אייקון האתר (גם האייקון במסך הבית בטלפון). קובץ PNG ציבורי במאגר.
+  ICON_URL: 'https://raw.githubusercontent.com/Almogtzr/test1/claude/affectionate-maxwell-lyf33a/nitur-site/src/assets/icon-512.png',
 
   // הצהרת הנגישות: פרטי רכז הנגישות (חובה לפי החוק). למלא שם וטלפון.
   A11Y: { name: '', email: 'almogt@cyber.org.il', phone: '', updated: '30/11/2026', limits: '' },
@@ -265,10 +268,16 @@ const W_LABELS = {
    ============================================================================ */
 
 function doGet(e) {
-  return HtmlService.createHtmlOutputFromFile('WebAppUI')
+  const out = HtmlService.createHtmlOutputFromFile('WebAppUI')
     .setTitle(WEB.TITLE)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+  // אייקון ומצב "אפליקציה" למסך הבית בטלפון. כל אחד עטוף בנפרד:
+  // אם Google דוחה אחד מהם, האתר עדיין נפתח.
+  try { if (WEB.ICON_URL) out.setFaviconUrl(WEB.ICON_URL); } catch (err) {}
+  try { out.addMetaTag('mobile-web-app-capable', 'yes'); } catch (err) {}
+  try { out.addMetaTag('apple-mobile-web-app-capable', 'yes'); } catch (err) {}
+  return out;
 }
 
 

@@ -47,7 +47,7 @@ async function open(opts) {
   const T = opts.T || build(opts.build || {});
   const S = opts.S || new Server(T.wb, [OUT + 'gas/SheetCode.gs', OUT + 'gas/WebApp.gs']);
   const browser = opts.browser || await chromium.launch();
-  const ctx = await browser.newContext({ viewport: opts.viewport || { width: 1366, height: 900 }, deviceScaleFactor: opts.dpr || 1, locale: 'he-IL', timezoneId: 'Asia/Jerusalem', hasTouch: !!opts.touch });
+  const ctx = await browser.newContext({ viewport: opts.viewport || { width: 1366, height: 900 }, deviceScaleFactor: opts.dpr || 1, locale: 'he-IL', timezoneId: 'Asia/Jerusalem', hasTouch: !!opts.touch, userAgent: opts.ua || undefined });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push('PAGEERROR ' + e.message));

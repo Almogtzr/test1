@@ -537,3 +537,8 @@ body.stale .busy::after{content:"";position:absolute;inset-block:0;width:40%;bac
 .a11y-doc h2{font-size:16px;margin:18px 0 6px}
 .a11y-doc ul{margin:0;padding-inline-start:20px}
 .rail .me button + br + button,.rail .me br + button[data-v="a11y"]{color:var(--ink-3)}
+
+/* התקנה כאפליקציה */
+.apphow h3{font-size:15px;margin:14px 0 6px}
+.apphow ol{margin:0;padding-inline-start:22px;line-height:1.8}
+.apptip{border-color:var(--g-sky);background:var(--g-cyan-wash)}

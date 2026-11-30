@@ -36,6 +36,8 @@ async function check(p, where) {
     await p.evaluate(() => ACT.bankOpen()); await settle(p); await check(p, dev + ': בנק המלצות');
     await p.evaluate(() => closeDlg(null));
     await p.evaluate(() => { FORM.dirty = false; go('a11y'); }); await settle(p); await check(p, dev + ': הצהרת נגישות');
+    await p.evaluate(() => ACT.appHow()); await settle(p); await check(p, dev + ': התקנה כאפליקציה');
+    await p.evaluate(() => closeDlg(null));
     await s.browser.close();
   }
   // מסך הכניסה בקוד

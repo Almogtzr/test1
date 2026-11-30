@@ -537,7 +537,7 @@ async function rateAll(p, vals) {
     const T14 = build(), S14 = new Server(T14.wb, [OUT + 'gas/SheetCode.gs', OUT + 'gas/WebApp.gs']);
     const s14 = await open({ browser, T: T14, S: S14 }); const p = s14.page;
     await p.evaluate(() => { ST.tab.adm = 'sys'; go('adm'); }); await settle(p);
-    ok(/גרסת הממשק\s*3\.0 · נבנה \d{4}-\d{2}-\d{2}/.test(await txt(p, '#main')) && !(await p.isVisible('.callout.bad')), 'גרסה ותאריך בנייה מוצגים, בלי אזהרה כשהגרסאות זהות');
+    ok(/גרסת הממשק\s*\d+\.\d+ · נבנה \d{4}-\d{2}-\d{2}/.test(await txt(p, '#main')) && !(await p.isVisible('.callout.bad')), 'גרסה ותאריך בנייה מוצגים, בלי אזהרה כשהגרסאות זהות');
     await p.evaluate(() => { D.cfg.version = '2.0'; render(); });
     ok(/לא מאותה גרסה/.test(await txt(p, '.callout.bad')), 'כשהשרת מגרסה אחרת — אזהרה עם הוראות');
     const o = S14.call('almogt@cyber.org.il', 'apiInit').obs.filter(x => x.dn)[0];
@@ -706,6 +706,24 @@ async function rateAll(p, vals) {
     await p.click('.rail [data-v="a11y"]'); await settle(p);
     ok(/ת"י 5568/.test(await txt(p, '#main')) && /רכז הנגישות/.test(await txt(p, '#main')) && /almogt@cyber.org.il/.test(await txt(p, '#main')), 'הצהרת נגישות עם פרטי פנייה');
     allErrors.push(...s27.errors); await s27.ctx.close();
+  }
+
+  sec('התקנה כאפליקציה בטלפון');
+  {
+    const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
+    const s28 = await open({ browser, T, S, viewport: { width: 390, height: 844 }, touch: true, ua: IOS }); const p = s28.page;
+    ok(await p.isVisible('.apptip'), 'באייפון — תזכורת חד-פעמית להוסיף למסך הבית');
+    await p.tap('.apptip [data-act="appHow"]'); await settle(p);
+    const t = await txt(p, '.dlg');
+    ok(t.indexOf('באייפון') !== -1 && t.indexOf('באייפון') < t.indexOf('באנדרואיד') && /הוספה למסך הבית/.test(t), 'ההוראות לאייפון מוצגות ראשונות');
+    await p.tap('.dlg [data-act="dlgClose"]'); await settle(p);
+    ok(!(await p.isVisible('.apptip')), 'אחרי שראו את ההוראות — התזכורת לא חוזרת');
+    await p.tap('.tabbar [data-nav="more"]');
+    ok(/התקנה כאפליקציה/.test(await txt(p, '.dlg .opts')), 'ההוראות זמינות תמיד בתפריט "עוד"');
+    allErrors.push(...s28.errors); await s28.ctx.close();
+    const s29 = await open({ browser, T, S }); 
+    ok(!(await s29.page.isVisible('.apptip')), 'במחשב — בלי התזכורת');
+    allErrors.push(...s29.errors); await s29.ctx.close();
   }
 
   sec('הזרקת קוד');
