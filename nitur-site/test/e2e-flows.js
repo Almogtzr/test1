@@ -35,12 +35,24 @@ async function rateAll(p, vals) {
   ok((await txt(p, '.ledger .cell:first-child .v')).trim() === String(srv.obs.filter(o => o.m && o.d).length), 'מספר התצפיות במסך הבית תואם לשרת');
   ok(await p.isVisible('.rail [data-nav="adm"]'), 'מנהל רואה "ניהול"');
   ok(/almogt/.test(await txt(p, '.rail .me')), 'המשתמש מוצג');
-  ok(await p.locator('.chart svg').count() >= 2, 'התרשימים צוירו');
-  ok(await p.locator('.chart .hit[data-tip]').count() > 3, 'לסימני התרשים יש רמזים');
+  ok((await txt(p, '.hero h1')).trim() === 'ניטור תצפיות' && /שלום, almogt/.test(await txt(p, '.hero')), 'כותרת "ניטור תצפיות" וברכה');
+  ok(await p.evaluate(() => { const i = document.querySelector('.rail .rail-logo'); return !!i && i.complete && i.naturalWidth > 100 && /^data:image\/webp/.test(i.src); }), 'לוגו גשרים בסרגל, מוטמע בקובץ');
+  ok(await p.evaluate(() => { const i = document.querySelector('#gate .gate-logo'); return !!i && i.naturalWidth > 100; }), 'לוגו גשרים במסך הכניסה');
+  ok(await p.locator('.acts .act').count() === 3, 'שלושה כרטיסי "מה דורש תשומת לב"');
+  const critN = await p.evaluate(() => X.alerts.filter(a => a.sev === 1).length);
+  ok((await txt(p, '.act[data-k="crit"] .an')).trim() === String(critN), 'מספר הקריטיים בכרטיס תואם');
+  ok(await p.locator('.chart svg').count() === 1, 'גרף מגמה אחד');
+  ok(await p.locator('.chart .hit[data-tip]').count() >= 3, 'לסימני התרשים יש רמזים');
   await p.hover('.chart .hit >> nth=0');
   ok(await p.isVisible('.tip'), 'רמז מופיע בריחוף');
+  await p.click('[data-act="homeChart"][data-val="n"]'); await settle(p);
+  ok(await p.evaluate(() => ST.homeChart) === 'n' && await p.locator('.chart svg').count() === 1, 'מעבר לגרף מספר התצפיות');
+  await p.click('.act[data-k="crit"]'); await settle(p);
+  ok(await p.evaluate(() => ST.view === 'care' && ST.tab.care === 'alerts'), 'כרטיס "קריטי" פותח את ההתראות');
+  await p.evaluate(() => go('card', { n: X.valid[0].m })); await settle(p);
   await p.focus('.hb .tr >> nth=0');
   ok(await p.isVisible('.tip'), 'רמז מופיע גם במיקוד מקלדת');
+  await p.evaluate(() => go('home')); await settle(p);
 
   sec('תצפית חדשה מקצה לקצה');
   const before = srv.obs.length;
@@ -108,8 +120,8 @@ async function rateAll(p, vals) {
   ok(/הטיוטה נשמרה/.test(await toastText(p)) && /לא הסתיימה/.test(await txt(p, '.callout')), 'טיוטה נשמרה ומסומנת');
   ok(main.getRange(draftRow, 39).getValue() === false && main.getRange(draftRow, 2).getValue() === true, 'בגיליון: התחילה, לא הסתיימה');
   await p.click('.rail [data-nav="home"]'); await settle(p);
-  ok(/לא הסתיימ/.test(await txt(p, '.callout.warn')), 'מסך הבית מזכיר את הטיוטה');
-  await p.click('.callout [data-act="editObs"]'); await settle(p);
+  ok((await txt(p, '.act[data-k="drafts"] .an')).trim() === '1', 'מסך הבית מזכיר את הטיוטה');
+  await p.click('.act[data-k="drafts"]'); await settle(p);
   ok(/עריכת תצפית/.test(await txt(p, '.ph h1')) && (await txt(p, '[data-act="pkMash"] .v')).trim() === ro2.name, 'הטופס נפתח עם הנתונים');
   await pickOpt(p, 'pkSchool', 'בית ספר חדש לגמרי', 'בית ספר חדש לגמרי');
   ok((await txt(p, '[data-act="pkSchool"] .v')).trim() === 'בית ספר חדש לגמרי', 'ערך שאינו ברשימה מתקבל');
@@ -255,7 +267,7 @@ async function rateAll(p, vals) {
   sec('מנה"ד');
   s = await open({ browser, T, S, email: 'aviya@cyber.org.il' }); p = s.page;
   ok(!(await p.isVisible('.rail [data-nav="adm"]')), 'אין "ניהול"');
-  ok(/מש"קיות באחריותך/.test(await txt(p, '.ph .lead')), 'שורת ההיקף מסבירה מה מוצג');
+  ok(/מש"קיות באחריותך/.test(await txt(p, '.hero .lead')), 'שורת ההיקף מסבירה מה מוצג');
   const scopeOk = await p.evaluate(() => D.obs.every(o => D.mine.indexOf(o.m) !== -1 || o.mn === 'אביה בצלאל' || o.ob === 'אביה בצלאל'));
   ok(scopeOk && await p.evaluate(() => D.obs.length) > 0, 'רואה רק את שבאחריותה');
   ok(await p.evaluate(() => D.roster.every(r => r.pid === undefined)), 'מספרים אישיים לא נשלחים לדפדפן');
@@ -318,7 +330,7 @@ async function rateAll(p, vals) {
   delete T.wb.props.W_OPEN;
   s = await open({ browser, T, S, email: '', viewport: { width: 390, height: 844 }, dpr: 2, touch: true }); p = s.page;
   ok(await p.evaluate(() => document.getElementById('gate').hidden && D.user.role === 'משתמש'), 'אורח נכנס ישר, כ"משתמש"');
-  ok(/^שלום$/.test((await txt(p, '#main h1')).trim()) && /כל התצפיות/.test(await txt(p, '#main')), 'ברכה בלי שם, וכל התצפיות');
+  ok(!/שלום,/.test(await txt(p, '.hero')) && /כל התצפיות/.test(await txt(p, '#main')), 'ברכה בלי שם, וכל התצפיות');
   ok(await p.evaluate(() => D.obs.length > 100), 'רואה את כל התצפיות');
   await p.tap('.tabbar [data-nav="more"]');
   ok(!/ניהול/.test(await txt(p, '.dlg .opts')) && /אורח/.test(await txt(p, '.dlg')), 'בלי ניהול, ומוצג "אורח"');

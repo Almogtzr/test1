@@ -36,10 +36,34 @@ function scopeLine() {
 }
 
 /* ---------- בית ---------- */
+var DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
+function todayLine() {
+  var d = toD(D.today);
+  return 'יום ' + DAYS[d.getDay()] + ', ' + d.getDate() + ' ב' + MONTHS[d.getMonth()] + ' ' + d.getFullYear();
+}
+function hero(first) {
+  return '<section class="hero">' +
+    '<div class="hero-t"><div class="kicker">תוכנית גשרים · מדעי המחשב</div>' +
+    '<h1>ניטור תצפיות</h1>' +
+    '<p class="hello">' + (first ? 'שלום, <b>' + esc(first) + '</b> · ' : '') + esc(todayLine()) + (X.sem ? ' · ' + esc(X.sem) : '') + '</p>' +
+    '<p class="lead">' + scopeLine() + '</p></div>' +
+    (D.user.canWrite ? '<div class="hero-a"><button type="button" class="btn pri lg" data-act="newObs">' + ic('plus') + 'תצפית חדשה</button>' +
+      '<button type="button" class="btn lg" data-act="go" data-v="list">' + ic('list') + 'כל התצפיות</button></div>' : '') +
+    '</section>';
+}
+/* כרטיס פעולה: מספר גדול, מה הוא אומר, ולאן לוחצים */
+function actCard(k, tone, icon, n, title, line, attrs) {
+  return '<button type="button" class="act ' + tone + (n ? '' : ' zero') + '" data-k="' + k + '" ' + attrs + '>' +
+    '<span class="ai">' + ic(icon) + '</span>' +
+    '<span class="an">' + n + '</span>' +
+    '<span class="at">' + esc(title) + '</span>' +
+    '<span class="al">' + line + '</span>' +
+    '<span class="ar" aria-hidden="true">' + ic('back') + '</span></button>';
+}
 VIEWS.home = function () {
   var cfg = D.cfg, nat = X.nat, h = '';
   var first = (D.user.name || (D.user.email ? D.user.email.split('@')[0] : '')).split(' ')[0];
-  h += ph(first ? 'שלום, ' + first : 'שלום', scopeLine());
+  h += hero(first);
 
   if (!D.obs.length) {
     return h + '<div class="sheet"><div class="empty"><b>עוד אין כאן תצפיות</b>' +
@@ -47,50 +71,43 @@ VIEWS.home = function () {
         : 'כשיוזנו תצפיות הן יופיעו כאן.') + '</div></div>';
   }
 
+  // מה דורש תשומת לב
+  var crit = X.alerts.filter(function (a) { return a.sev === 1; });
+  var dr = X.drafts;
+  h += '<h2 class="sec-t">מה דורש תשומת לב</h2><div class="acts">' +
+    actCard('crit', 'red', 'care', crit.length, 'קריטי לטיפול',
+      crit.length ? esc(crit[0].m) + ': ' + esc(crit[0].title) : 'אין כרגע התראות קריטיות', 'data-act="careTab" data-t="alerts"') +
+    actCard('reco', 'cyan', 'people', X.reco.length, 'את מי לצפות',
+      X.reco.length ? 'ראשונה בתור: ' + esc(X.reco[0].n) : 'כולן נצפו לאחרונה', 'data-act="careTab" data-t="reco"') +
+    actCard('drafts', 'yellow', 'list', dr.length, 'טיוטות שלא הסתיימו',
+      dr.length ? 'עד הסיום דוח המשוב לא מופק' : 'כל התצפיות שלך הסתיימו',
+      dr.length === 1 ? 'data-act="editObs" data-r="' + dr[0].r + '"' : 'data-act="listFilter" data-st="draft"') +
+    '</div>';
+
+  // מדדים
   var mon = monthly(X.valid), curM = mon.length ? mon[mon.length - 1] : null, prevM = mon.length > 1 ? mon[mon.length - 2] : null;
-  var crit = X.alerts.filter(function (a) { return a.sev === 1; }).length;
   var cells = [];
   cells.push('<div class="cell"><div class="k">תצפיות</div><div class="v">' + X.valid.length + '</div><div class="f">' + (curM ? curM.n : 0) + ' החודש</div></div>');
   var dlt = (curM && prevM && curM.avg !== null && prevM.avg !== null) ? r1(curM.avg - prevM.avg) : null;
   cells.push('<div class="cell"><div class="k">ממוצע ציונים</div><div class="v">' + f1(nat.avg) + '</div><div class="f' + (dlt === null ? '' : (dlt < 0 ? ' bad' : (dlt > 0 ? ' good' : ''))) + '">' +
     (dlt === null ? 'מתוך 100' : (sg(dlt) + ' לעומת החודש הקודם')) + '</div></div>');
-  if (X.universe.length) {
-    cells.push('<button type="button" class="cell" data-act="mashFilter" data-st="never"><div class="k">כיסוי מש"קיות</div><div class="v">' + Math.round(X.seenUni / X.universe.length * 100) + '<small>%</small></div><div class="f">' + X.seenUni + ' מתוך ' + X.universe.length + ' נצפו</div></button>');
-  } else {
-    cells.push('<div class="cell"><div class="k">מש"קיות שנצפו</div><div class="v">' + nat.mash + '</div><div class="f">&nbsp;</div></div>');
-  }
   cells.push('<button type="button" class="cell" data-act="listFilter" data-st="low"><div class="k">ציונים מתחת ל-' + cfg.low + '</div><div class="v">' + nat.low + '</div><div class="f">' + (nat.cnt ? Math.round(nat.low / nat.cnt * 100) + '% מהתצפיות' : '&nbsp;') + '</div></button>');
-  cells.push('<button type="button" class="cell" data-act="go" data-v="care"><div class="k">דורש טיפול</div><div class="v">' + X.alerts.length + '</div><div class="f' + (crit ? ' bad' : '') + '">' + (crit ? crit + ' קריטיות' : 'אין קריטיות') + '</div></button>');
+  cells.push('<button type="button" class="cell" data-act="go" data-v="mash"><div class="k">מש"קיות שנצפו</div><div class="v">' + nat.mash + '</div><div class="f">לרשימת המש"קיות</div></button>');
   h += '<div class="ledger" style="--n:' + cells.length + '">' + cells.join('') + '</div>';
 
-  if (X.drafts.length) {
-    h += '<div class="callout warn"><div class="x"><b>' + (X.drafts.length === 1 ? 'תצפית אחת שלך לא הסתיימה' : X.drafts.length + ' תצפיות שלך לא הסתיימו') + '</b><br>' +
-      'עד שתצפית מסומנת כהסתיימה, דוח המשוב שלה לא מופק.<div class="row-btns">' +
-      X.drafts.slice(0, 4).map(function (o) { return '<button type="button" class="btn sm" data-act="editObs" data-r="' + o.r + '">' + esc(o.m) + ' · ' + fmtS(o.d) + '</button>'; }).join('') +
-      '</div></div></div>';
-  }
-
-  var pts = mon.map(function (m) { return { x: monthShort(m.key), y: m.avg, tip: f1(m.avg) + '|' + monthLabel(m.key) + '|' + m.n + ' תצפיות' }; });
-  var cnt = mon.map(function (m) { return { x: monthShort(m.key), y: m.n, tip: m.n + ' תצפיות|' + monthLabel(m.key) + '|' + m.mash + ' מש"קיות' }; });
-  var left = '<div class="sheet"><div class="hd"><h2>ממוצע הציונים לפי חודש</h2></div><div class="bd">' + lineChart(pts, { thr: cfg.low, area: true, label: 'ממוצע הציונים לפי חודש' }) + '</div>' +
-    '<div class="hd"><h2>תצפיות בכל חודש</h2></div><div class="bd">' + colChart(cnt, { label: 'מספר התצפיות בכל חודש', h: 150 }) + '</div></div>' +
-    '<div class="sheet"><div class="hd"><h2>ממוצע לפי קריטריון</h2><span class="note">סולם 1 עד 5</span></div><div class="bd">' +
-    hbars(cfg.criteria.map(function (c, i) { return { l: c.label, v: nat.ca[i], tip: f2(nat.ca[i]) + '|' + c.label + '|משקל ' + Math.round(c.weight * 100) + '%' }; }), 5) + '</div></div>';
-
-  var right = '<div class="sheet"><div class="hd"><h2>דורש טיפול</h2><span class="sp"></span>' + (X.alerts.length ? '<button type="button" class="btn ghost sm" data-act="go" data-v="care">כל ה-' + X.alerts.length + '</button>' : '') + '</div>';
-  if (X.alerts.length) {
-    right += '<div class="bd flush"><div class="list">' + X.alerts.slice(0, 4).map(alertLi).join('') + '</div></div>';
-  } else right += '<div class="empty">אין כרגע התראות פתוחות.</div>';
-  right += '</div>';
-  if (X.reco.length) {
-    right += '<div class="sheet"><div class="hd"><h2>את מי לצפות עכשיו</h2><span class="sp"></span><button type="button" class="btn ghost sm" data-act="careTab" data-t="reco">כל ה-' + X.reco.length + '</button></div>' +
-      '<div class="bd flush"><div class="list">' + X.reco.slice(0, 4).map(recoLi).join('') + '</div></div></div>';
-  }
-  right += '<div class="sheet"><div class="hd"><h2>תצפיות אחרונות</h2><span class="sp"></span><button type="button" class="btn ghost sm" data-act="go" data-v="list">לכל התצפיות</button></div>' +
-    '<div class="bd flush"><div class="list">' + X.valid.slice(0, 4).map(function (o) { return obsLi(o); }).join('') + '</div></div></div>';
+  // מגמה: גרף אחד, עם מעבר בין ממוצע לכמות
+  var mode = ST.homeChart || 'avg';
+  var chart = mode === 'avg'
+    ? lineChart(mon.map(function (m) { return { x: monthShort(m.key), y: m.avg, tip: f1(m.avg) + '|' + monthLabel(m.key) + '|' + m.n + ' תצפיות' }; }), { thr: cfg.low, area: true, label: 'ממוצע הציונים לפי חודש' })
+    : colChart(mon.map(function (m) { return { x: monthShort(m.key), y: m.n, tip: m.n + ' תצפיות|' + monthLabel(m.key) + '|' + m.mash + ' מש"קיות' }; }), { label: 'מספר התצפיות בכל חודש', h: 200 });
+  var left = '<div class="sheet"><div class="hd"><h2>מגמה לפי חודש</h2><span class="sp"></span>' +
+    seg('homeChart', mode, [['avg', 'ממוצע ציונים'], ['n', 'מספר תצפיות']]) + '</div><div class="bd">' + chart + '</div></div>';
+  var right = '<div class="sheet"><div class="hd"><h2>תצפיות אחרונות</h2><span class="sp"></span><button type="button" class="btn ghost sm" data-act="go" data-v="list">לכל התצפיות</button></div>' +
+    '<div class="bd flush"><div class="list">' + X.valid.slice(0, 5).map(function (o) { return obsLi(o); }).join('') + '</div></div></div>';
   h += '<div class="cols c21"><div>' + left + '</div><div>' + right + '</div></div>';
   return h;
 };
+ACT.homeChart = function (el) { ST.homeChart = el.dataset.val; render(); };
 function alertLi(a) {
   return '<button type="button" class="li" data-act="go" data-v="obs" data-r="' + a.o.r + '">' +
     '<span class="t">' + esc(a.m) + '</span><span class="e"><span class="chip ' + (a.sev === 1 ? 'red' : 'orange') + '">' + (a.sev === 1 ? 'קריטי' : 'לטיפול') + '</span></span>' +

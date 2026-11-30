@@ -6,11 +6,14 @@ var NAV = [
   ['home', 'בית', 'home'], ['list', 'תצפיות', 'list'], ['mash', 'מש"קיות', 'people'],
   ['rep', 'דוחות', 'chart'], ['care', 'טיפול', 'care'], ['adm', 'ניהול', 'gear']
 ];
+/* הלוגו נטמע פעם אחת בדף (במסך הכניסה) ומשם משוכפל */
+function logoSrc() { var i = document.getElementById('logoSrc'); return i ? i.getAttribute('src') : ''; }
+function logoImg(cls) { var s = logoSrc(); return s ? '<img class="' + cls + '" src="' + s + '" alt="גשרים — מדעי המחשב">' : ''; }
 function navItems() { return NAV.filter(function (n) { return n[0] !== 'adm' || D.user.isAdmin; }); }
 
 function buildChrome() {
   var u = D.user, who = u.name || (u.email ? u.email.split('@')[0] : 'אורח');
-  var rail = '<div class="brand">' + esc(D.cfg.title) + '</div><div class="sub">תוכנית גשרים</div><nav aria-label="ניווט ראשי">';
+  var rail = '<div class="rail-top">' + logoImg('rail-logo') + '<div class="brand">' + esc(D.cfg.title) + '</div></div><nav aria-label="ניווט ראשי">';
   if (u.canWrite) rail += '<button type="button" class="new" data-act="newObs">' + ic('plus') + 'תצפית חדשה</button>';
   navItems().forEach(function (n) {
     if (n[0] === 'adm') rail += '<div class="gap"></div>';
@@ -20,7 +23,7 @@ function buildChrome() {
     '<br><button type="button" data-act="refresh">רענן נתונים</button></div>';
   $('#rail').innerHTML = rail;
 
-  $('#topbar').innerHTML = '<div class="brand">' + esc(D.cfg.title) + '</div><div class="me"><b>' + esc(who) + '</b>' + esc(u.role) + '</div>';
+  $('#topbar').innerHTML = logoImg('top-logo') + '<div class="brand">' + esc(D.cfg.title) + '</div><div class="me"><b>' + esc(who) + '</b>' + esc(u.role) + '</div>';
 
   var tb = '<button type="button" data-nav="home" data-act="go" data-v="home">' + ic('home') + 'בית</button>' +
     '<button type="button" data-nav="list" data-act="go" data-v="list">' + ic('list') + 'תצפיות</button>';
