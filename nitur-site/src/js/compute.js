@@ -185,6 +185,17 @@ function buildAlerts() {
     out.push({ sev: o.age > 21 ? 1 : 2, kind: 'fb', title: 'משוב לא הועבר ' + o.age + ' ימים', m: o.m, o: o,
       info: o.ob ? 'מתצפת: ' + o.ob : '', todo: 'להעביר משוב ולסמן' });
   });
+  // תצפית קליטה: מש"קית חדשה בקובץ השיוך שעוד לא נצפתה
+  var NEW = D.newMash || {};
+  Object.keys(NEW).forEach(function (n) {
+    if ((X.byMash[n] || []).length) return;
+    var days = daysAgo(NEW[n]);
+    if (days === null || days < cfg.onboardWarn) return;
+    var p = person(n);
+    out.push({ sev: days >= cfg.onboardDays ? 1 : 2, kind: 'new', title: 'מש"קית חדשה — טרם נצפתה (' + days + ' ימים)', m: n,
+      o: { r: null, ra: p.ra.join(' / '), ob: '', d: NEW[n], s: null, t: 0 }, info: 'נכנסה לקובץ השיוך ב-' + fmtD(NEW[n]),
+      todo: 'לתאם תצפית קליטה' });
+  });
   out.sort(function (a, b) { return (a.sev - b.sev) || (a.o.t - b.o.t); });
   return out;
 }

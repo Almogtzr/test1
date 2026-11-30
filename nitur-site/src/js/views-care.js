@@ -13,7 +13,7 @@ var CARE = {};
 CARE.alerts = function () {
   var rows = X.alerts;
   if (!rows.length) return '<div class="sheet"><div class="empty"><b>אין התראות פתוחות</b>אין ציונים נמוכים ברצף, וכל המשובים הועברו בזמן.</div></div>';
-  var note = '<p class="sub" style="max-width:75ch">קריטי = ציון מתחת ל-' + D.cfg.low + ' בשתי תצפיות רצופות, או משוב שלא הועבר יותר משלושה שבועות. לטיפול = משוב שלא הועבר יותר מ-' + D.cfg.feedbackDays + ' ימים.</p>';
+  var note = '<p class="sub" style="max-width:75ch">קריטי = ציון מתחת ל-' + D.cfg.low + ' בשתי תצפיות רצופות, או משוב שלא הועבר יותר משלושה שבועות. לטיפול = משוב שלא הועבר יותר מ-' + D.cfg.feedbackDays + ' ימים. מש"קית חדשה בקובץ השיוך: לטיפול אחרי שבוע בלי תצפית, קריטי אחרי 3 שבועות.</p>';
   if (!isWide()) return '<div class="sheet"><div class="list">' + rows.map(alertLi).join('') + '</div></div>' + note;
   return '<div class="sheet">' + table('alerts', [
     { k: 'sev', t: 'דחיפות', f: function (a) { return '<span class="chip ' + (a.sev === 1 ? 'red' : 'orange') + '">' + (a.sev === 1 ? 'קריטי' : 'לטיפול') + '</span>'; } },
@@ -22,17 +22,18 @@ CARE.alerts = function () {
     { k: 'ra', t: 'רשות', v: function (a) { return a.o.ra; }, f: function (a) { return esc(a.o.ra || '—'); } },
     { k: 'ob', t: 'מתצפת', v: function (a) { return a.o.ob; }, f: function (a) { return esc(a.o.ob || '—'); } },
     { k: 'd', t: 'תאריך התצפית', v: function (a) { return a.o.d; }, f: function (a) { return '<span class="num">' + fmtD(a.o.d) + '</span>'; } },
-    { k: 'info', t: 'פרטים', f: function (a) { return a.kind === 'low2' ? esc(a.info) : scHtml(a.o.s); }, v: function (a) { return a.o.s; } },
+    { k: 'info', t: 'פרטים', f: function (a) { return (a.kind === 'low2' || a.kind === 'new') ? esc(a.info) : scHtml(a.o.s); }, v: function (a) { return a.o.s; } },
     { k: 'todo', t: 'מה לעשות', f: function (a) {
       var can = a.kind === 'fb' && (a.o.e || (D.user.canWrite && !D.user.seesAll));
       return can ? '<button type="button" class="btn sm" data-act="fbSet" data-r="' + a.o.r + '" data-val="כן">' + ic('check') + 'המשוב הועבר</button>' : esc(a.todo);
     } }
-  ], rows, { row: function (a) { return 'data-act="rowObs" data-r="' + a.o.r + '" tabindex="0"'; } }) + '</div>' + note;
+  ], rows, { row: function (a) { return a.o.r ? 'data-act="rowObs" data-r="' + a.o.r + '" tabindex="0"' : 'data-act="rowObs" data-n="' + esc(a.m) + '" tabindex="0"'; } }) + '</div>' + note;
 };
 /* לחיצה על שורה פותחת את התצפית, אבל לא כשלוחצים על כפתור שבתוכה */
 ACT.rowObs = function (el, ev) {
   if (ev.target.closest('button,a')) return;
-  go('obs', { r: el.dataset.r });
+  if (el.dataset.n) go('card', { n: el.dataset.n });
+  else go('obs', { r: el.dataset.r });
 };
 
 CARE.reco = function () {

@@ -678,6 +678,24 @@ section('מנה"דים: מיילים, התראה על ציון נמוך פעמי
   ok(dg && dg.htmlBody.indexOf('מש"קיות באחריותך') !== -1 && (!other || dg.htmlBody.indexOf(other.name) === -1 || other.name === target.name), 'הסיכום מכיל רק את המש"קיות שלו');
 }
 
+section('תצפית קליטה: מש"קיות חדשות בקובץ השיוך');
+{
+  const T20 = build({ obs: 10, edge: false });
+  const S20 = new Server(T20.wb, [MAIN, WEBGS]);
+  let r20 = S20.call(ADMIN, 'apiInit');
+  ok(Object.keys(r20.newMash).length === 0 && JSON.parse(T20.wb.props.W_SEEN)[T20.roster[0].name] === 'base', 'בפעם הראשונה כל הקיימות מסומנות כוותיקות — בלי הצפה של התראות');
+  const map = T20.wb.getSheetByName('מיפוי');
+  const hdr = map.cells[0][0] === 'מש"קית' ? 0 : 1;
+  const row = map.cells[hdr + 1].slice(); row[0] = 'מש"קית חדשה לגמרי'; row[1] = '9999999';
+  map.appendRow(row);
+  S20.call(ADMIN, 'apiRefresh');
+  r20 = S20.call(ADMIN, 'apiInit');
+  ok(r20.newMash['מש"קית חדשה לגמרי'] === r20.today, 'שם חדש בקובץ השיוך נרשם עם תאריך ההופעה');
+  ok(r20.cfg.onboardDays === 21 && r20.cfg.onboardWarn === 7, 'ספי ההתראה מגיעים מהשרת');
+  const seen = JSON.parse(T20.wb.props.W_SEEN); seen['מש"קית חדשה לגמרי'] = '2020-01-01'; T20.wb.props.W_SEEN = JSON.stringify(seen);
+  ok(!S20.call(ADMIN, 'apiInit').newMash['מש"קית חדשה לגמרי'], 'אחרי 90 יום כבר לא נחשבת חדשה');
+}
+
 section('מהירות: מטמון ארוך, ובדיקה בדרייב פעם בדקה');
 {
   const T5 = build({ obs: 40, edge: false });

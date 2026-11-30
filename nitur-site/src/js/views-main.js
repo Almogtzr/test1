@@ -122,7 +122,7 @@ VIEWS.home = function () {
 };
 ACT.homeChart = function (el) { ST.homeChart = el.dataset.val; render(); };
 function alertLi(a) {
-  return '<button type="button" class="li" data-act="go" data-v="obs" data-r="' + a.o.r + '">' +
+  return '<button type="button" class="li" data-act="go" ' + (a.o.r ? 'data-v="obs" data-r="' + a.o.r + '"' : 'data-v="card" data-n="' + esc(a.m) + '"') + '>' +
     '<span class="t">' + esc(a.m) + '</span><span class="e"><span class="chip ' + (a.sev === 1 ? 'red' : 'orange') + '">' + (a.sev === 1 ? 'קריטי' : 'לטיפול') + '</span></span>' +
     '<span class="m"><span>' + esc(a.title) + '</span>' + (a.info ? '<span>' + esc(a.info) + '</span>' : '') + '</span></button>';
 }

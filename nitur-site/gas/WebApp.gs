@@ -1083,6 +1083,8 @@ function apiInit() {
       low: CFG.LOW_SCORE,
       feedbackDays: CFG.FEEDBACK_DAYS,
       staleDays: CFG.STALE_DAYS,
+      onboardDays: 21,     // מש"קית חדשה שלא נצפתה 21 יום — קריטי
+      onboardWarn: 7,      // אחרי שבוע — "לטיפול"
       riskDrop: CFG.RISK_DROP,
       riskWeak: CFG.RISK_WEAK_CRIT,
       target: CFG.MASHAKIT_TARGET,
@@ -1122,8 +1124,36 @@ function apiInit() {
       return x;
     }),
     today: Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd'),
+    newMash: wNewMash_(roster, tz),
     stamp: wFresh_()
   };
+}
+
+/**
+ * מש"קיות חדשות: מתי כל שם הופיע לראשונה בקובץ השיוך (מאפיין W_SEEN).
+ * בהפעלה הראשונה כל השמות הקיימים מסומנים "ותיקים", כדי שלא יקפצו
+ * התראות על כולן. מוחזרות רק מש"קיות שהופיעו ב-90 הימים האחרונים.
+ */
+function wNewMash_(roster, tz) {
+  const today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  const props = wProps_();
+  let seen = null;
+  try { seen = JSON.parse(props.getProperty('W_SEEN') || 'null'); } catch (err) {}
+  const first = !seen;
+  seen = seen || {};
+  let changed = first;
+  roster.forEach(function (r) {
+    if (r.sus || !r.n || seen[r.n]) return;
+    seen[r.n] = first ? 'base' : today;
+    changed = true;
+  });
+  if (changed) { try { props.setProperty('W_SEEN', JSON.stringify(seen)); } catch (err) {} }
+  const out = {};
+  Object.keys(seen).forEach(function (n) {
+    const d = seen[n];
+    if (d !== 'base' && /^\d{4}-\d{2}-\d{2}$/.test(d) && wDays_(d, today) <= 90) out[n] = d;
+  });
+  return out;
 }
 
 

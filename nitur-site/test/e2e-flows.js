@@ -622,6 +622,28 @@ async function rateAll(p, vals) {
     allErrors.push(...s19.errors); await s19.ctx.close();
   }
 
+  sec('התראת תצפית קליטה');
+  {
+    const T21 = build(), S21 = new Server(T21.wb, [OUT + 'gas/SheetCode.gs', OUT + 'gas/WebApp.gs']);
+    S21.call('almogt@cyber.org.il', 'apiInit');
+    const map = T21.wb.getSheetByName('מיפוי');
+    const hdr = map.cells[0][0] === 'מש"קית' ? 0 : 1;
+    const row = map.cells[hdr + 1].slice(); row[0] = 'נועה חדשה'; row[1] = '8888888'; map.appendRow(row);
+    S21.call('almogt@cyber.org.il', 'apiRefresh');
+    const seen = JSON.parse(T21.wb.props.W_SEEN);
+    const t = new Date(Date.now() - 25 * 86400000);
+    seen['נועה חדשה'] = new Date(t.getTime() - t.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    T21.wb.props.W_SEEN = JSON.stringify(seen);
+    S21.call('almogt@cyber.org.il', 'apiRefresh');
+    const s21 = await open({ browser, T: T21, S: S21 }); const p = s21.page;
+    const al = await p.evaluate(() => X.alerts.filter(a => a.kind === 'new').map(a => [a.m, a.sev]));
+    ok(al.length === 1 && al[0][0] === 'נועה חדשה' && al[0][1] === 1, 'מש"קית חדשה שלא נצפתה 25 יום — התראה קריטית');
+    await p.evaluate(() => { ST.tab.care = 'alerts'; go('care'); }); await settle(p);
+    await p.locator('tr', { hasText: 'נועה חדשה' }).first().click(); await settle(p);
+    ok(await p.evaluate(() => ST.view === 'card' && ST.p.n === 'נועה חדשה'), 'לחיצה על ההתראה פותחת את הכרטיס שלה');
+    allErrors.push(...s21.errors); await s21.ctx.close();
+  }
+
   sec('הזרקת קוד');
   const T2 = build({ obs: 4, edge: false });
   T2.wb.getSheetByName('ניטור תצפיות').getRange(5, 3).setValue('<img src=x onerror="window.__xss=1">');
