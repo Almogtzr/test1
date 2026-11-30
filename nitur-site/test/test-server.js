@@ -255,42 +255,46 @@ section('אתר פתוח: מנהל אחד, כל השאר "משתמש"');
   const T4 = build({ obs: 30, edge: false });
   const S4 = new Server(T4.wb, [MAIN, WEBGS]);
   const m4 = T4.wb.getSheetByName('ניטור תצפיות');
+  const GU = 'guest.user@gmail.com';
   const ad = S4.call(ADMIN, 'apiInit');
+  const anon = S4.call('', 'apiInit');
+  ok(anon.ok === false && anon.why === 'noid', 'בלי מייל אין כניסה, גם באתר הפתוח');
+  throws(() => S4.call('', 'apiSave', [{ f: { mashakit: 'x', date: '2026-11-01' } }]), /לא זוהה/, 'בלי מייל אי אפשר להזין');
   ok(ad.ok && ad.user.isAdmin, 'אלמוג — מנהל');
-  for (const who of ['', 'stranger@gmail.com', OBS]) {
+  for (const who of [GU, 'stranger@gmail.com', OBS]) {
     const g = S4.call(who, 'apiInit');
     ok(g.ok && g.user.role === 'משתמש' && !g.user.isAdmin && g.user.canWrite, 'נכנס כ"משתמש": ' + (who || 'בלי זיהוי'));
     ok(g.obs.length === ad.obs.length, 'רואה את כל התצפיות: ' + (who || 'בלי זיהוי'));
     ok(!g.roster[0].pid && !g.cfg.sheetUrl, 'בלי מספרים אישיים ובלי קישור לגיליון: ' + (who || 'בלי זיהוי'));
   }
-  const g = S4.call('', 'apiInit');
-  ok(g.obs.filter(o => o.doc).length === ad.obs.filter(o => o.doc).length && g.obs.some(o => o.doc), 'אורח מקבל את הקישורים לדוחות המשוב, כמו המנהל');
+  const g = S4.call(GU, 'apiInit');
+  ok(g.obs.filter(o => o.doc).length === ad.obs.filter(o => o.doc).length && g.obs.some(o => o.doc), 'משתמש מקבל את הקישורים לדוחות המשוב, כמו המנהל');
   const ro4 = T4.roster[4];
-  const s4 = S4.call('', 'apiSave', [{ f: { mashakit: ro4.name, date: g.today } }]);
-  ok(s4.ok && s4.isNew && s4.obs.e, 'בלי זיהוי — מזין תצפית ויכול להמשיך לערוך אותה');
-  ok(s4.obs.by === 'אורח' && m4.getRange(s4.obs.r, 100).getValue() === 'אורח', 'נרשם "אורח" בעמודת "הוזן באתר"');
+  const s4 = S4.call(GU, 'apiSave', [{ f: { mashakit: ro4.name, date: g.today } }]);
+  ok(s4.ok && s4.isNew && s4.obs.e, 'משתמש gmail מזין תצפית ויכול להמשיך לערוך אותה');
+  ok(s4.obs.by === GU && m4.getRange(s4.obs.r, 100).getValue() === GU, 'המייל נרשם בעמודת "הוזן באתר"');
   const log4 = T4.wb.getSheetByName('יומן שינויים');
-  ok(!log4 || JSON.stringify(log4.cells).indexOf('אורח (אתר)') !== -1, 'ביומן נרשם "אורח (אתר)"');
+  ok(log4 && JSON.stringify(log4.cells).indexOf(GU + ' (אתר)') !== -1, 'ביומן נרשם המייל של מי שהזין');
   const other = ad.obs.filter(o => o.r !== s4.obs.r && o.dn)[0];
   const e4 = S4.call('stranger@gmail.com', 'apiSave', [{ row: other.r, fp: other.m + '|' + other.d, f: { mashakit: other.m, date: other.d, keep: 'נקודה טובה' } }]);
   ok(e4.ok, '"משתמש" יכול לערוך כל תצפית');
-  throws(() => S4.call('', 'apiDelete', [other.r, other.m + '|' + other.d]), /מנהלי המערכת/, '"משתמש" לא מוחק');
+  throws(() => S4.call(GU, 'apiDelete', [other.r, other.m + '|' + other.d]), /מנהלי המערכת/, '"משתמש" לא מוחק');
   // שני אנשים עורכים את אותה תצפית
   const fp4 = other.m + '|' + other.d;
-  const vA = S4.call('', 'apiObservation', [other.r, fp4]).x.v;
+  const vA = S4.call(GU, 'apiObservation', [other.r, fp4]).x.v;
   const vB = S4.call('stranger@gmail.com', 'apiObservation', [other.r, fp4]).x.v;
   ok(vA && vA === vB, 'שני העורכים מקבלים אותה גרסה');
-  const sA = S4.call('', 'apiSave', [{ row: other.r, fp: fp4, v: vA, f: { mashakit: other.m, date: other.d, keep: 'שינוי של א' } }]);
+  const sA = S4.call(GU, 'apiSave', [{ row: other.r, fp: fp4, v: vA, f: { mashakit: other.m, date: other.d, keep: 'שינוי של א' } }]);
   ok(sA.ok && sA.obs.x.v && sA.obs.x.v !== vA, 'שמירה ראשונה עוברת ומחזירה גרסה חדשה');
   throws(() => S4.call('stranger@gmail.com', 'apiSave', [{ row: other.r, fp: fp4, v: vB, f: { mashakit: other.m, date: other.d, keep: 'שינוי של ב' } }]),
     /מישהו אחר שמר/, 'שמירה שנייה על גרסה ישנה נעצרת');
   ok(S4.call(ADMIN, 'apiObservation', [other.r, fp4]).x.keep === 'שינוי של א', 'השינוי של הראשון לא נדרס');
-  ok(S4.call('', 'apiSave', [{ row: other.r, fp: fp4, v: sA.obs.x.v, f: { mashakit: other.m, date: other.d, keep: 'שינוי נוסף של א' } }]).ok, 'עם הגרסה העדכנית — נשמר');
-  const vF = S4.call('', 'apiObservation', [other.r, fp4]).x.v;
+  ok(S4.call(GU, 'apiSave', [{ row: other.r, fp: fp4, v: sA.obs.x.v, f: { mashakit: other.m, date: other.d, keep: 'שינוי נוסף של א' } }]).ok, 'עם הגרסה העדכנית — נשמר');
+  const vF = S4.call(GU, 'apiObservation', [other.r, fp4]).x.v;
   S4.call(ADMIN, 'apiInit');
-  ok(S4.call('', 'apiObservation', [other.r, fp4]).x.v === vF, 'קריאה חוזרת בלי שינוי — אותה גרסה (אין התנגשות שווא)');
-  throws(() => S4.call('', 'apiUsers'), /מנהלי המערכת/, '"משתמש" לא מנהל משתמשים');
-  throws(() => S4.call('', 'apiSyncRoster'), /מנהלי המערכת/, '"משתמש" לא מסנכרן');
+  ok(S4.call(GU, 'apiObservation', [other.r, fp4]).x.v === vF, 'קריאה חוזרת בלי שינוי — אותה גרסה (אין התנגשות שווא)');
+  throws(() => S4.call(GU, 'apiUsers'), /מנהלי המערכת/, '"משתמש" לא מנהל משתמשים');
+  throws(() => S4.call(GU, 'apiSyncRoster'), /מנהלי המערכת/, '"משתמש" לא מסנכרן');
   S4.call(ADMIN, 'apiUserSave', [{ email: 'boss@cyber.org.il', role: 'צופה' }]);
   ok(S4.call('boss@cyber.org.il', 'apiInit').user.role === 'צופה', 'מי שנרשם בניהול מקבל את התפקיד שנקבע לו');
   throws(() => S4.call(ADMIN, 'apiUserSave', [{ email: 'x@y.com', role: 'אין כזה' }]), /תפקיד לא תקין/, 'תפקיד לא קיים נדחה');
@@ -305,7 +309,110 @@ section('אתר פתוח: מנהל אחד, כל השאר "משתמש"');
   ok(S4.call('', 'apiInit').why === 'noid' && S4.call('stranger@gmail.com', 'apiInit').why === 'domain', 'W_OPEN=0 סוגר את האתר בחזרה');
   ok(S4.call(OBS, 'apiInit').user.role === 'מתצפת', 'במצב סגור — משתמש ארגוני חוזר להיות מתצפת');
   T4.wb.props.W_OPEN = '1';
-  ok(S4.call('', 'apiInit').ok, 'W_OPEN=1 פותח');
+  ok(S4.call(GU, 'apiInit').ok, 'W_OPEN=1 פותח');
+}
+
+section('כניסה בקוד חד-פעמי (כל מי ש-Google לא מזהה)');
+{
+  const T3 = build({ obs: 20, edge: false });
+  const S3 = new Server(T3.wb, [MAIN, WEBGS]);
+  const wb = T3.wb;
+  const lastCode = () => { const m = wb.mail[wb.mail.length - 1]; return (/(\d{6})$/.exec(m.subject) || [])[1]; };
+  const ageOtp = e => { const k = 'wotp_' + e; if (!wb.cache[k]) return; const v = JSON.parse(wb.cache[k]); v.t -= 61000; wb.cache[k] = JSON.stringify(v); };
+  const OUT = 'out@gmail.com';
+
+  r = S3.call('', 'apiLoginStart', ['  Out@Gmail.com ']);
+  ok(r.ok && r.email === OUT && wb.mail.length === 1 && wb.mail[0].to === OUT, 'קוד נשלח למייל (מנורמל)');
+  const code1 = lastCode();
+  ok(/^\d{6}$/.test(code1) && wb.mail[0].htmlBody.indexOf(code1) !== -1, 'הקוד בן 6 ספרות ומופיע בגוף המייל');
+  throws(() => S3.call('', 'apiLoginStart', [OUT]), /חכה דקה/, 'אין שליחה חוזרת תוך דקה');
+  throws(() => S3.call('', 'apiLoginStart', ['not-an-email']), /לא תקינה/, 'כתובת לא תקינה נדחית');
+  const wrong = code1 === '000000' ? '111111' : '000000';
+  throws(() => S3.call('', 'apiLoginVerify', [OUT, wrong]), /שגוי.*4/, 'קוד שגוי — נשארו 4 ניסיונות');
+  r = S3.call('', 'apiLoginVerify', [OUT, code1]);
+  ok(r.ok && /^[0-9a-f]{48}$/.test(r.token), 'קוד נכון — מתקבל אסימון כניסה');
+  const tok = r.token;
+  throws(() => S3.call('', 'apiLoginVerify', [OUT, code1]), /פג או לא נשלח/, 'אי אפשר להשתמש באותו קוד פעמיים');
+
+  let me = S3.call('', 'apiAs', [tok, 'apiInit', []]);
+  ok(me.ok && me.user.email === OUT && me.user.role === 'משתמש' && me.user.via === 'code', 'נכנס עם האסימון, כ"משתמש" עם המייל שאומת');
+  ok(me.obs.length > 0 && !me.user.isAdmin && !me.cfg.sheetUrl && !me.roster[0].pid, 'רואה את כל התצפיות, בלי מספרים אישיים ובלי קישור לגיליון');
+  const tokRec = JSON.parse(wb.props['wtok_' + tok]);
+  ok(Math.abs(tokRec.x - Date.now() - 90 * 86400000) < 60000, 'הכניסה נשמרת ל-90 יום');
+  const ro3 = T3.roster[2];
+  const sv3 = S3.call('', 'apiAs', [tok, 'apiSave', [{ f: { mashakit: ro3.name, date: me.today } }]]);
+  ok(sv3.ok && sv3.obs.by === OUT, 'מבחוץ יכול להזין, ונרשם מי הזין');
+  me = S3.call('', 'apiAs', [tok, 'apiInit', []]);
+  ok(me.obs.some(o => o.by === OUT && o.e), 'רואה ועורך את מה שהזין');
+  throws(() => S3.call('', 'apiAs', [tok, 'apiUsers', []]), /מנהלי המערכת/, 'מבחוץ לא מנהל משתמשים');
+  throws(() => S3.call('', 'apiAs', [tok, 'apiLoginStart', [OUT]]), /לא מוכרת/, 'apiAs מריץ רק פונקציות מהרשימה');
+  throws(() => S3.call('', 'apiAs', [tok, 'wBump_', []]), /לא מוכרת/, 'apiAs לא מריץ פונקציות פנימיות');
+
+  r = S3.call('', 'apiAs', ['f'.repeat(48), 'apiInit', []]);
+  ok(r.ok === false && r.why === 'noid', 'אסימון מזויף — אין זהות');
+  r = S3.call('', 'apiAs', ['<script>', 'apiInit', []]);
+  ok(r.ok === false && r.why === 'noid', 'אסימון בפורמט שגוי — אין זהות');
+  throws(() => S3.call('', 'apiAs', ['f'.repeat(48), 'apiSave', [{ f: { mashakit: ro3.name, date: me.today } }]]), /לא זוהה/, 'בלי אסימון תקף אי אפשר לשמור');
+  r = S3.call(OBS, 'apiAs', [tok, 'apiInit', []]);
+  ok(r.ok && r.user.email === OBS && r.user.via === 'google', 'זהות Google גוברת על אסימון');
+  r = S3.call(ADMIN, 'apiAs', [tok, 'apiInit', []]);
+  ok(r.user.isAdmin, 'מנהל נשאר מנהל');
+
+  // ניסיונות שגויים
+  ageOtp(OUT);
+  S3.call('', 'apiLoginStart', [OUT]);
+  for (let i = 0; i < 4; i++) { try { S3.call('', 'apiLoginVerify', [OUT, lastCode() === '000000' ? '111111' : '000000']); } catch (e) {} }
+  throws(() => S3.call('', 'apiLoginVerify', [OUT, '999999' === lastCode() ? '888888' : '999999']), /יותר מדי ניסיונות/, 'אחרי 5 ניסיונות שגויים הקוד נחסם');
+  throws(() => S3.call('', 'apiLoginVerify', [OUT, lastCode()]), /פג או לא נשלח/, 'גם הקוד הנכון כבר לא עובד');
+
+  // מגבלת שליחה לשעה
+  const E2 = 'many@gmail.com';
+  for (let i = 0; i < 5; i++) { S3.call('', 'apiLoginStart', [E2]); ageOtp(E2); }
+  throws(() => S3.call('', 'apiLoginStart', [E2]), /יותר מדי קודים/, 'עד 5 קודים בשעה לכתובת');
+
+  // קוד שפג
+  const E3 = 'late@gmail.com';
+  S3.call('', 'apiLoginStart', [E3]);
+  const c3 = lastCode();
+  const k3 = JSON.parse(wb.cache['wotp_' + E3]); k3.t -= 11 * 60000; wb.cache['wotp_' + E3] = JSON.stringify(k3);
+  throws(() => S3.call('', 'apiLoginVerify', [E3, c3]), /פג/, 'קוד מעל 10 דקות לא תקף');
+
+  // תקלת מייל
+  wb.mailFails = 'Service invoked too many times';
+  throws(() => S3.call('', 'apiLoginStart', ['fail@gmail.com']), /too many/, 'שליחה שנכשלה מדווחת');
+  ok(!wb.cache['wotp_fail@gmail.com'], 'כשהשליחה נכשלה לא נשמר קוד');
+  wb.mailFails = '';
+  wb.mailQuota = 0;
+  throws(() => S3.call('', 'apiLoginStart', ['quota@gmail.com']), /מכסת/, 'מכסת מיילים — הודעה ברורה');
+  wb.mailQuota = 100;
+
+  // תוקף ויציאה
+  const pk = 'wtok_' + tok;
+  const saved = wb.props[pk];
+  const v = JSON.parse(saved); v.x = Date.now() - 1; wb.props[pk] = JSON.stringify(v);
+  ok(S3.call('', 'apiAs', [tok, 'apiInit', []]).why === 'noid', 'כניסה שפג תוקפה — אין זהות');
+  wb.props[pk] = saved;
+  ok(S3.call('', 'apiAs', [tok, 'apiInit', []]).ok, 'כניסה בתוקף');
+  S3.call('', 'apiLogout', [tok]);
+  ok(!wb.props[pk] && S3.call('', 'apiAs', [tok, 'apiInit', []]).why === 'noid', 'יציאה מוחקת את האסימון בשרת');
+  wb.props['wtok_' + 'a'.repeat(48)] = JSON.stringify({ e: 'old@gmail.com', x: 1 });
+  ageOtp(OUT); wb.cache['wotpn_' + OUT] = '[]';
+  S3.call('', 'apiLoginStart', [OUT]);
+  const tok2 = S3.call('', 'apiLoginVerify', [OUT, lastCode()]).token;
+  ok(!wb.props['wtok_' + 'a'.repeat(48)] && wb.props['wtok_' + tok2], 'כניסות שפגו נמחקות בכניסה הבאה');
+
+  // מצב סגור
+  wb.props.W_OPEN = '0';
+  r = S3.call('', 'apiAs', [tok2, 'apiInit', []]);
+  ok(r.ok === false && r.why === 'domain', 'מצב סגור: אסימון של לא-רשום — אין הרשאה');
+  throws(() => S3.call('', 'apiLoginStart', ['nobody@gmail.com']), /אין הרשאה/, 'מצב סגור: לא נשלח קוד לכתובת לא רשומה');
+  S3.call(ADMIN, 'apiUserSave', [{ email: OUT, role: 'צופה' }]);
+  r = S3.call('', 'apiAs', [tok2, 'apiInit', []]);
+  ok(r.ok && r.user.role === 'צופה', 'מצב סגור: מי שנוסף בניהול נכנס בתפקיד שנקבע לו');
+  S3.call('', 'apiLoginStart', ['dana2@cyber.org.il']);
+  ok(wb.mail[wb.mail.length - 1].to === 'dana2@cyber.org.il', 'משתמש ארגוני יכול להיכנס בקוד גם במצב סגור');
+  delete wb.props.W_OPEN;
+  ok(S3.call('', 'apiAs', [tok2, 'apiInit', []]).user.role === 'צופה', 'גם באתר הפתוח, תפקיד שנקבע בניהול גובר');
 }
 
 console.log('\n' + (fail ? '✗ ' : '✓ ') + pass + ' עברו, ' + fail + ' נכשלו');

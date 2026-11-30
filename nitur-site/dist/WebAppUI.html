@@ -384,6 +384,12 @@ td .cr{display:inline-block;min-width:34px;padding:1px 5px;border-radius:3px;tex
 .gate{max-width:460px;margin:12vh auto 0;padding:0 20px;text-align:center}
 .gate h1{font-family:var(--serif);font-size:30px;margin-bottom:10px}
 .gate p{color:var(--ink-2);margin-bottom:8px}
+.gate .lg-h{display:block;font-size:18px;color:var(--ink);margin-bottom:4px}
+.gate .lg{display:flex;flex-direction:column;gap:10px;margin:18px auto 0;max-width:320px;text-align:start}
+.gate .lg .in{text-align:center;font-size:17px}
+.gate #lgCode{letter-spacing:6px;font-size:22px}
+.gate .lg-note{display:inline-block;color:var(--red);font-weight:600;margin-bottom:6px}
+.gate .lg-foot{display:block;margin-top:18px;font-size:12.5px;color:var(--ink-3)}
 .spin{padding:48px 16px;text-align:center;color:var(--ink-3)}
 
 /* ---------- הדפסה ---------- */
@@ -452,6 +458,15 @@ td .cr{display:inline-block;min-width:34px;padding:1px 5px;border-radius:3px;tex
 .gate .gate-logo{width:170px;height:auto;display:block;margin:0 auto 14px}
 .gate h1{color:var(--g-green-ink)}
 @media print{.hero::before,.hero::after{display:none}.hero{box-shadow:none;background:none}}
+
+/* האזור האישי במסך הבית */
+.sheet.mine{border-color:#CFE5EC}
+.my3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.my{border:1px solid var(--rule-2);background:var(--g-cyan-wash);border-radius:10px;padding:10px 8px;text-align:center;display:flex;flex-direction:column;gap:2px}
+.my:hover{border-color:var(--g-cyan)}
+.my b{font-size:24px;font-weight:700;line-height:1.1;color:var(--ink)}
+.my span{font-size:12px;color:var(--ink-2)}
+.my.warn{background:var(--yellow-wash)}
 
 </style>
 </head>
@@ -563,6 +578,14 @@ function cleanErr(e) {
   if (/Authorization|PERMISSION_DENIED/i.test(m)) m = 'ההרשאה פגה. רענן את הדף והיכנס מחדש.';
   return m || 'שגיאה לא צפויה.';
 }
+/* כניסה בקוד (למי ש-Google לא מזהה אוטומטית): האסימון שהשרת הנפיק נשמר
+   בדפדפן ונשלח בכל קריאה דרך apiAs. השרת מאמת אותו בכל פעם. */
+var TOK = (function () { try { return localStorage.getItem('niturTok') || ''; } catch (e) { return ''; } })();
+function setTok(t) {
+  TOK = t || '';
+  try { if (TOK) localStorage.setItem('niturTok', TOK); else localStorage.removeItem('niturTok'); } catch (e) {}
+}
+var NO_TOK = { apiLoginStart: 1, apiLoginVerify: 1, apiLogout: 1 };
 function call(fn) {
   var args = Array.prototype.slice.call(arguments, 1);
   busy(1);
@@ -571,7 +594,8 @@ function call(fn) {
       var r = google.script.run
         .withSuccessHandler(function (v) { busy(-1); res(v); })
         .withFailureHandler(function (e) { busy(-1); rej(new Error(cleanErr(e))); });
-      r[fn].apply(r, args);
+      if (TOK && !NO_TOK[fn]) r.apiAs(TOK, fn, args);
+      else r[fn].apply(r, args);
     } catch (e) { busy(-1); rej(new Error(cleanErr(e))); }
   });
 }
@@ -1459,7 +1483,7 @@ function hero(first) {
   return '<section class="hero">' +
     '<div class="hero-t"><div class="kicker">תוכנית גשרים · מדעי המחשב</div>' +
     '<h1>ניטור תצפיות</h1>' +
-    '<p class="hello">' + (first ? 'שלום, <b>' + esc(first) + '</b> · ' : '') + esc(todayLine()) + (X.sem ? ' · ' + esc(X.sem) : '') + '</p>' +
+    '<p class="hello">' + (first ? 'שלום, <b>' + esc(first) + '</b> · ' : '') + esc(todayLine()) + '</p>' +
     '<p class="lead">' + scopeLine() + '</p></div>' +
     (D.user.canWrite ? '<div class="hero-a"><button type="button" class="btn pri lg" data-act="newObs">' + ic('plus') + 'תצפית חדשה</button>' +
       '<button type="button" class="btn lg" data-act="go" data-v="list">' + ic('list') + 'כל התצפיות</button></div>' : '') +
@@ -1516,7 +1540,20 @@ VIEWS.home = function () {
     : colChart(mon.map(function (m) { return { x: monthShort(m.key), y: m.n, tip: m.n + ' תצפיות|' + monthLabel(m.key) + '|' + m.mash + ' מש"קיות' }; }), { label: 'מספר התצפיות בכל חודש', h: 200 });
   var left = '<div class="sheet"><div class="hd"><h2>מגמה לפי חודש</h2><span class="sp"></span>' +
     seg('homeChart', mode, [['avg', 'ממוצע ציונים'], ['n', 'מספר תצפיות']]) + '</div><div class="bd">' + chart + '</div></div>';
-  var right = '<div class="sheet"><div class="hd"><h2>תצפיות אחרונות</h2><span class="sp"></span><button type="button" class="btn ghost sm" data-act="go" data-v="list">לכל התצפיות</button></div>' +
+  // האזור האישי: מה שהמשתמש עצמו הזין
+  var mine = X.valid.filter(isMine);
+  var myFb = mine.filter(function (o) { return o.dn && o.fb !== 'כן'; });
+  var right = '<div class="sheet mine"><div class="hd"><h2>התצפיות שלי</h2><span class="sp"></span>' +
+    (mine.length ? '<button type="button" class="btn ghost sm" data-act="listFilter" data-st="mine">כל ' + mine.length + '</button>' : '') + '</div>' +
+    '<div class="bd"><div class="my3">' +
+    '<button type="button" class="my" data-act="listFilter" data-st="mine"><b>' + mine.length + '</b><span>הזנתי</span></button>' +
+     '<button type="button" class="my' + (mine.some(function (o) { return !o.dn; }) ? ' warn' : '') + '" data-act="listFilter" data-st="mydraft"><b>' + mine.filter(function (o) { return !o.dn; }).length + '</b><span>טיוטות פתוחות</span></button>' +
+    '<button type="button" class="my' + (myFb.length ? ' warn' : '') + '" data-act="listFilter" data-st="mynofb"><b>' + myFb.length + '</b><span>משוב לסמן</span></button>' +
+    '</div></div>' +
+    (mine.length ? '<div class="bd flush"><div class="list">' + mine.slice(0, 3).map(function (o) { return obsLi(o); }).join('') + '</div></div>'
+      : '<div class="empty">עוד לא הזנת תצפיות.' + (D.user.canWrite ? '<br><button type="button" class="btn pri sm" data-act="newObs">תצפית ראשונה</button>' : '') + '</div>') +
+    '</div>';
+  right += '<div class="sheet"><div class="hd"><h2>תצפיות אחרונות</h2><span class="sp"></span><button type="button" class="btn ghost sm" data-act="go" data-v="list">לכל התצפיות</button></div>' +
     '<div class="bd flush"><div class="list">' + X.valid.slice(0, 5).map(function (o) { return obsLi(o); }).join('') + '</div></div></div>';
   h += '<div class="cols c21"><div>' + left + '</div><div>' + right + '</div></div>';
   return h;
@@ -1562,6 +1599,8 @@ function listRows() {
     if (F.st === 'madmach' && !isMadmach(o)) return false;
     if (F.st === 'mine' && !isMine(o)) return false;
     if (F.st === 'noscore' && o.s !== null) return false;
+    if (F.st === 'mydraft' && (o.dn || !isMine(o))) return false;
+    if (F.st === 'mynofb' && (!o.dn || o.fb === 'כן' || !isMine(o))) return false;
     if (F.when === 'm' && !(o.d && o.d >= monthStart)) return false;
     if (F.when === '30' && !(o.d && daysAgo(o.d) <= 30)) return false;
     if (F.when === 'sem' && semOf(o.d) !== X.sem) return false;
@@ -1579,7 +1618,7 @@ VIEWS.list = function () {
   var search = '<input class="in grow" type="search" data-inp="listQ" value="' + esc(F.q) + '" placeholder="חיפוש: מש&quot;קית, בית ספר, רשות, מתצפת" aria-label="חיפוש">';
   var selects = sel('listRa', F.ra, 'כל הרשויות', heSort(uniq(all.map(function (o) { return o.ra; })))) +
     sel('listSh', F.sh, 'כל השיפטים', heSort(uniq(all.map(function (o) { return o.sh; })))) +
-    sel('listSt', F.st, 'כל המצבים', [['draft', 'לא הסתיימו'], ['low', 'ציון נמוך'], ['nofb', 'משוב לא הועבר'], ['noscore', 'בלי ציון'], ['madmach', 'מדמ"ח'], ['mine', 'שאני ביצעתי']]) +
+    sel('listSt', F.st, 'כל המצבים', [['draft', 'לא הסתיימו'], ['low', 'ציון נמוך'], ['nofb', 'משוב לא הועבר'], ['noscore', 'בלי ציון'], ['madmach', 'מדמ"ח'], ['mine', 'שאני ביצעתי'], ['mydraft', 'הטיוטות שלי'], ['mynofb', 'משוב לסמן (שלי)']]) +
     sel('listWhen', F.when, 'כל התקופה', [['m', 'החודש'], ['30', '30 הימים האחרונים'], ['sem', X.sem]]);
   var clear = (F.q || F.ra || F.pl || F.sh || F.st || F.when || F.ob) ? '<button type="button" class="btn ghost sm" data-act="listClear">נקה סינון</button>' : '';
   var cnt = '<span class="cnt">' + rows.length + (rows.length === all.length ? '' : ' מתוך ' + all.length) + '</span>';
@@ -2702,7 +2741,8 @@ function buildChrome() {
     rail += '<button type="button" data-nav="' + n[0] + '" data-act="go" data-v="' + n[0] + '">' + ic(n[2]) + '<span>' + esc(n[1]) + '</span>' + (n[0] === 'care' ? '<span class="n" id="railN" hidden></span>' : '') + '</button>';
   });
   rail += '</nav><div class="me"><b title="' + esc(u.email) + '">' + esc(who) + '</b>' + esc(u.role) + (u.role === 'מנה"ד מחוזי' && u.scope ? ', ' + esc(u.scope) : '') +
-    '<br><button type="button" data-act="refresh">רענן נתונים</button></div>';
+    '<br><button type="button" data-act="refresh">רענן נתונים</button>' +
+    (u.via === 'code' ? ' · <button type="button" data-act="logout">יציאה</button>' : '') + '</div>';
   $('#rail').innerHTML = rail;
 
   $('#topbar').innerHTML = logoImg('top-logo') + '<div class="brand">' + esc(D.cfg.title) + '</div><div class="me"><b>' + esc(who) + '</b>' + esc(u.role) + '</div>';
@@ -2732,7 +2772,8 @@ ACT.moreMenu = function () {
   openDlg({
     title: 'עוד',
     html: '<div class="opts">' + rows.map(function (r) { return '<button type="button" class="opt" data-act="go" data-v="' + r[0] + '"><b>' + esc(r[1]) + '</b><span>' + esc(r[2]) + '</span></button>'; }).join('') +
-      '<button type="button" class="opt" data-act="refresh"><b>רענן נתונים</b><span>טוען מחדש מהגיליון</span></button></div>' +
+      '<button type="button" class="opt" data-act="refresh"><b>רענן נתונים</b><span>טוען מחדש מהגיליון</span></button>' +
+      (D.user.via === 'code' ? '<button type="button" class="opt" data-act="logout"><b>יציאה</b><span>' + esc(D.user.email) + '</span></button>' : '') + '</div>' +
       '<div class="df"><span class="sub">' + esc(D.user.email || 'אורח') + ' · ' + esc(D.user.role) + ' · גרסה ' + esc(D.cfg.version) + '</span></div>'
   });
 };
@@ -2744,8 +2785,67 @@ function showGate(html) {
 }
 function gateFor(res) {
   if (res && res.why === 'noid') return 'לא זוהה חשבון Google.<br>היכנס עם החשבון הארגוני שלך ורענן את הדף.';
-  if (res && res.why === 'domain') return 'לחשבון <span dir="ltr">' + esc(res.email) + '</span> אין הרשאה לאתר.<br>היכנס עם החשבון הארגוני, או פנה למנהל המערכת.';
+  if (res && res.why === 'domain') return 'לחשבון <span dir="ltr">' + esc(res.email) + '</span> אין הרשאה לאתר.<br>פנה למנהל המערכת.' +
+    (TOK ? '<br><br><button type="button" class="btn" data-act="logout">כניסה עם כתובת אחרת</button>' : '');
   return 'האתר לא נטען. נסה לרענן את הדף.';
+}
+/* מסך כניסה: מי ש-Google לא מזהה (כל מי שאינו cyber.org.il) מאמת את המייל שלו
+   בקוד חד-פעמי. בלי מייל מאומת אין כניסה, כדי שכל תצפית תירשם על שם מישהו. */
+var LOGIN = { email: '' };
+function showLogin(note) {
+  showGate('');
+  var m = $('#gateMsg');
+  if (!LOGIN.email) {
+    m.innerHTML = (note ? '<span class="lg-note">' + esc(note) + '</span><br>' : '') +
+      '<b class="lg-h">כניסה לאתר</b>הקלד את כתובת המייל שלך, ונשלח אליה קוד כניסה. ' +
+      'אחרי הכניסה המכשיר הזה יזכור אותך 90 יום.' +
+      '<span class="lg"><input class="in" id="lgEmail" type="email" dir="ltr" autocomplete="email" inputmode="email" placeholder="name@gmail.com" aria-label="כתובת מייל">' +
+      '<button type="button" class="btn pri wide" data-act="loginSend">שלח לי קוד</button></span>' +
+      '<span class="lg-foot">עם חשבון cyber.org.il? היכנס ל-Google עם החשבון הארגוני ורענן את הדף.</span>';
+    setTimeout(function () { var i = $('#lgEmail'); if (i) i.focus(); }, 0);
+  } else {
+    m.innerHTML = (note ? '<span class="lg-note">' + esc(note) + '</span><br>' : '') +
+      'שלחנו קוד בן 6 ספרות אל <b dir="ltr">' + esc(LOGIN.email) + '</b>.<br>הקוד תקף ל-10 דקות. אם הוא לא הגיע, בדוק גם בספאם.' +
+      '<span class="lg"><input class="in" id="lgCode" type="text" dir="ltr" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" aria-label="קוד כניסה">' +
+      '<button type="button" class="btn pri wide" data-act="loginVerify">כניסה</button>' +
+      '<button type="button" class="btn ghost" data-act="loginBack">כתובת אחרת</button></span>';
+    setTimeout(function () { var i = $('#lgCode'); if (i) i.focus(); }, 0);
+  }
+}
+ACT.loginSend = function () {
+  var e = ($('#lgEmail') || {}).value || '';
+  e = e.trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) { toast('כתובת המייל לא תקינה.', 'err'); return; }
+  call('apiLoginStart', e).then(function () { LOGIN.email = e; showLogin(); }).catch(fail);
+};
+ACT.loginVerify = function () {
+  var c = (($('#lgCode') || {}).value || '').replace(/\D/g, '');
+  if (c.length !== 6) { toast('הקוד הוא 6 ספרות.', 'err'); return; }
+  call('apiLoginVerify', LOGIN.email, c).then(function (r) {
+    setTok(r.token); LOGIN.email = ''; start();
+  }).catch(fail);
+};
+ACT.loginBack = function () { LOGIN.email = ''; showLogin(); };
+ACT.logout = function () {
+  var t = TOK;
+  if (_dlg) closeDlg(null);
+  setTok(''); LOGIN.email = '';
+  call('apiLogout', t).catch(function () {}).then(function () { D = null; X = null; showLogin(); });
+};
+document.addEventListener('keydown', function (ev) {
+  if (ev.key !== 'Enter' || !ev.target || !ev.target.id) return;
+  if (ev.target.id === 'lgEmail') { ev.preventDefault(); ACT.loginSend(); }
+  if (ev.target.id === 'lgCode') { ev.preventDefault(); ACT.loginVerify(); }
+});
+/* כשאין זהות: אם היה אסימון, הוא פג. בכל מקרה מציעים כניסה בקוד. */
+function noAccess(res) {
+  if (res && res.why === 'noid') {
+    var had = !!TOK;
+    setTok('');
+    showLogin(had ? 'הכניסה הקודמת פגה. היכנס מחדש.' : '');
+    return;
+  }
+  showGate(gateFor(res));
 }
 function applyData(res) {
   D = res; DETAIL = {}; ST.log = null; ST.users = null;
@@ -2754,7 +2854,7 @@ function applyData(res) {
 }
 function reloadData(force) {
   return call(force ? 'apiRefresh' : 'apiInit').then(function (res) {
-    if (!res || !res.ok) { showGate(gateFor(res)); return; }
+    if (!res || !res.ok) { noAccess(res); return; }
     applyData(res); buildChrome(); render();
   });
 }
@@ -2768,7 +2868,7 @@ ACT.retry = function () { start(); };
 function start() {
   showGate('מתחבר…');
   call('apiInit').then(function (res) {
-    if (!res || !res.ok) { showGate(gateFor(res)); return; }
+    if (!res || !res.ok) { noAccess(res); return; }
     applyData(res);
     buildChrome();
     $('#gate').hidden = true;

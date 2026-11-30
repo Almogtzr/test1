@@ -8,7 +8,7 @@ const ok = (c, m) => { if (c) pass++; else { fail++; console.log('  ✗ FAIL: ' 
 const sec = t => console.log('\n— ' + t);
 const txt = (p, sel) => p.evaluate(s => { const e = document.querySelector(s); return e ? e.innerText : ''; }, sel);
 const settle = p => p.waitForFunction(() => !document.querySelector('#busy.on'), null, { timeout: 20000 }).then(() => p.waitForTimeout(150));
-const ready = p => p.waitForFunction(() => { const g = document.getElementById('gate'); return g.hidden || /אין הרשאה|לא זוהה|נסה שוב/.test(document.getElementById('gateMsg').textContent); }, null, { timeout: 20000 });
+const ready = p => p.waitForFunction(() => { const g = document.getElementById('gate'); return g.hidden || /אין הרשאה|לא זוהה|נסה שוב|כניסה לאתר|קוד בן 6/.test(document.getElementById('gateMsg').textContent); }, null, { timeout: 20000 });
 async function pickFirst(p, act, search, optText) {
   await p.click(`[data-act="${act}"]`);
   await p.waitForSelector('.dlg .opts');
@@ -54,9 +54,9 @@ async function who(p, email) { await p.selectOption('#demoWho', email); await re
     await p.evaluate(() => { window.__n = D.obs.length; });
 
     sec('דמו: החלפת משתמש');
-    await who(p, '');
-    ok(await p.evaluate(() => !D.user.isAdmin && D.user.role === 'משתמש' && D.obs.length === window.__n), 'אורח: "משתמש", רואה הכל');
-    ok(!(await p.isVisible('[data-nav="adm"]')), 'בלי ניהול לאורח');
+    await who(p, 'dana@cyber.org.il');
+    ok(await p.evaluate(() => !D.user.isAdmin && D.user.role === 'משתמש' && D.obs.length === window.__n), 'משתמש רגיל: "משתמש", רואה הכל');
+    ok(!(await p.isVisible('[data-nav="adm"]')), 'בלי ניהול למשתמש רגיל');
     await who(p, 'someone@gmail.com');
     ok(await p.evaluate(() => D.user.email === 'someone@gmail.com' && D.user.role === 'משתמש'), 'חשבון gmail נכנס כ"משתמש"');
     await who(p, 'almogt@cyber.org.il');

@@ -45,7 +45,7 @@ function hero(first) {
   return '<section class="hero">' +
     '<div class="hero-t"><div class="kicker">תוכנית גשרים · מדעי המחשב</div>' +
     '<h1>ניטור תצפיות</h1>' +
-    '<p class="hello">' + (first ? 'שלום, <b>' + esc(first) + '</b> · ' : '') + esc(todayLine()) + (X.sem ? ' · ' + esc(X.sem) : '') + '</p>' +
+    '<p class="hello">' + (first ? 'שלום, <b>' + esc(first) + '</b> · ' : '') + esc(todayLine()) + '</p>' +
     '<p class="lead">' + scopeLine() + '</p></div>' +
     (D.user.canWrite ? '<div class="hero-a"><button type="button" class="btn pri lg" data-act="newObs">' + ic('plus') + 'תצפית חדשה</button>' +
       '<button type="button" class="btn lg" data-act="go" data-v="list">' + ic('list') + 'כל התצפיות</button></div>' : '') +
@@ -102,7 +102,20 @@ VIEWS.home = function () {
     : colChart(mon.map(function (m) { return { x: monthShort(m.key), y: m.n, tip: m.n + ' תצפיות|' + monthLabel(m.key) + '|' + m.mash + ' מש"קיות' }; }), { label: 'מספר התצפיות בכל חודש', h: 200 });
   var left = '<div class="sheet"><div class="hd"><h2>מגמה לפי חודש</h2><span class="sp"></span>' +
     seg('homeChart', mode, [['avg', 'ממוצע ציונים'], ['n', 'מספר תצפיות']]) + '</div><div class="bd">' + chart + '</div></div>';
-  var right = '<div class="sheet"><div class="hd"><h2>תצפיות אחרונות</h2><span class="sp"></span><button type="button" class="btn ghost sm" data-act="go" data-v="list">לכל התצפיות</button></div>' +
+  // האזור האישי: מה שהמשתמש עצמו הזין
+  var mine = X.valid.filter(isMine);
+  var myFb = mine.filter(function (o) { return o.dn && o.fb !== 'כן'; });
+  var right = '<div class="sheet mine"><div class="hd"><h2>התצפיות שלי</h2><span class="sp"></span>' +
+    (mine.length ? '<button type="button" class="btn ghost sm" data-act="listFilter" data-st="mine">כל ' + mine.length + '</button>' : '') + '</div>' +
+    '<div class="bd"><div class="my3">' +
+    '<button type="button" class="my" data-act="listFilter" data-st="mine"><b>' + mine.length + '</b><span>הזנתי</span></button>' +
+     '<button type="button" class="my' + (mine.some(function (o) { return !o.dn; }) ? ' warn' : '') + '" data-act="listFilter" data-st="mydraft"><b>' + mine.filter(function (o) { return !o.dn; }).length + '</b><span>טיוטות פתוחות</span></button>' +
+    '<button type="button" class="my' + (myFb.length ? ' warn' : '') + '" data-act="listFilter" data-st="mynofb"><b>' + myFb.length + '</b><span>משוב לסמן</span></button>' +
+    '</div></div>' +
+    (mine.length ? '<div class="bd flush"><div class="list">' + mine.slice(0, 3).map(function (o) { return obsLi(o); }).join('') + '</div></div>'
+      : '<div class="empty">עוד לא הזנת תצפיות.' + (D.user.canWrite ? '<br><button type="button" class="btn pri sm" data-act="newObs">תצפית ראשונה</button>' : '') + '</div>') +
+    '</div>';
+  right += '<div class="sheet"><div class="hd"><h2>תצפיות אחרונות</h2><span class="sp"></span><button type="button" class="btn ghost sm" data-act="go" data-v="list">לכל התצפיות</button></div>' +
     '<div class="bd flush"><div class="list">' + X.valid.slice(0, 5).map(function (o) { return obsLi(o); }).join('') + '</div></div></div>';
   h += '<div class="cols c21"><div>' + left + '</div><div>' + right + '</div></div>';
   return h;
@@ -148,6 +161,8 @@ function listRows() {
     if (F.st === 'madmach' && !isMadmach(o)) return false;
     if (F.st === 'mine' && !isMine(o)) return false;
     if (F.st === 'noscore' && o.s !== null) return false;
+    if (F.st === 'mydraft' && (o.dn || !isMine(o))) return false;
+    if (F.st === 'mynofb' && (!o.dn || o.fb === 'כן' || !isMine(o))) return false;
     if (F.when === 'm' && !(o.d && o.d >= monthStart)) return false;
     if (F.when === '30' && !(o.d && daysAgo(o.d) <= 30)) return false;
     if (F.when === 'sem' && semOf(o.d) !== X.sem) return false;
@@ -165,7 +180,7 @@ VIEWS.list = function () {
   var search = '<input class="in grow" type="search" data-inp="listQ" value="' + esc(F.q) + '" placeholder="חיפוש: מש&quot;קית, בית ספר, רשות, מתצפת" aria-label="חיפוש">';
   var selects = sel('listRa', F.ra, 'כל הרשויות', heSort(uniq(all.map(function (o) { return o.ra; })))) +
     sel('listSh', F.sh, 'כל השיפטים', heSort(uniq(all.map(function (o) { return o.sh; })))) +
-    sel('listSt', F.st, 'כל המצבים', [['draft', 'לא הסתיימו'], ['low', 'ציון נמוך'], ['nofb', 'משוב לא הועבר'], ['noscore', 'בלי ציון'], ['madmach', 'מדמ"ח'], ['mine', 'שאני ביצעתי']]) +
+    sel('listSt', F.st, 'כל המצבים', [['draft', 'לא הסתיימו'], ['low', 'ציון נמוך'], ['nofb', 'משוב לא הועבר'], ['noscore', 'בלי ציון'], ['madmach', 'מדמ"ח'], ['mine', 'שאני ביצעתי'], ['mydraft', 'הטיוטות שלי'], ['mynofb', 'משוב לסמן (שלי)']]) +
     sel('listWhen', F.when, 'כל התקופה', [['m', 'החודש'], ['30', '30 הימים האחרונים'], ['sem', X.sem]]);
   var clear = (F.q || F.ra || F.pl || F.sh || F.st || F.when || F.ob) ? '<button type="button" class="btn ghost sm" data-act="listClear">נקה סינון</button>' : '';
   var cnt = '<span class="cnt">' + rows.length + (rows.length === all.length ? '' : ' מתוך ' + all.length) + '</span>';

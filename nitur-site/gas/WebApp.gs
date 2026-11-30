@@ -89,6 +89,14 @@ const WEB = {
   OPEN_ROLE: 'משתמש',
   GUEST_NAME: 'אורח',
 
+  // כניסה בקוד חד-פעמי, למי ש-Google לא מזהה (כל מי שאינו בדומיין).
+  // בלי מייל מאומת אין כניסה, כדי שכל תצפית תירשם על שם מישהו.
+  CODE_MIN: 10,        // תוקף הקוד בדקות
+  CODE_TRIES: 5,       // ניסיונות שגויים עד שהקוד נחסם
+  CODE_GAP_SEC: 60,    // מרווח מינימלי בין שני קודים לאותה כתובת
+  CODE_PER_HOUR: 5,    // קודים לכתובת בשעה
+  LOGIN_DAYS: 90,      // כמה זמן המכשיר זוכר את המשתמש
+
   DOMAINS: ['cyber.org.il'],
 
   USERS_SHEET: 'משתמשי האתר',
@@ -392,13 +400,16 @@ function wUsersMap_() {
  * לעולם לא נופלים חזרה לזהות של בעל הסקריפט.
  */
 function wUser_() {
-  let email = '';
+  let email = '', via = 'google';
   try { email = wS_(Session.getActiveUser().getEmail()).toLowerCase(); }
   catch (err) {}
+  // אין זהות מ-Google: זהות שאומתה בקוד שנשלח למייל (ראו apiAs), ורק היא
+  if (!email && W_AUTH.email) { email = W_AUTH.email; via = 'code'; }
 
-  const u = { email: email, name: '', role: '', scope: '', ok: false, why: '' };
+  const u = { email: email, name: '', role: '', scope: '', ok: false, why: '', via: via };
   const open = wOpen_();
-  if (!email && !open) { u.why = 'noid'; return u; }
+  // בלי מייל אין כניסה, גם באתר הפתוח
+  if (!email) { u.why = 'noid'; return u; }
 
   const admins = (WEB.ADMINS || [])
     .map(function (x) { return wS_(x).toLowerCase(); });
@@ -448,6 +459,151 @@ function wNeedAdmin_() {
   const u = wNeed_();
   if (!u.isAdmin) throw new Error('הפעולה הזו פתוחה למנהלי המערכת בלבד.');
   return u;
+}
+
+
+/* ============================================================================
+   כניסה בקוד חד-פעמי (לכל מי ש-Google לא מזהה אוטומטית)
+   ----------------------------------------------------------------------------
+   Google מוסר לסקריפט את המייל רק של משתמשים מהארגון. כל השאר
+   מקלידים מייל, מקבלים קוד חד-פעמי, ומקבלים אסימון כניסה.
+   הדפדפן שולח את האסימון בכל קריאה דרך apiAs, והשרת מתרגם
+   אותו בחזרה למייל. הדפדפן לא יכול לקבוע זהות בעצמו: בלי
+   אסימון תקף שהשרת הנפיק — אין זהות.
+   ============================================================================ */
+
+/* הזהות שאומתה בקריאה הנוכחית. כל קריאה ל-Apps Script היא הרצה נפרדת,
+   ולכן זה מתאפס בכל קריאה. */
+const W_AUTH = { email: '' };
+
+/* הפונקציות שמותר להריץ דרך apiAs */
+function wApiMap_() {
+  return {
+    apiInit: apiInit, apiRefresh: apiRefresh, apiObservation: apiObservation, apiSave: apiSave,
+    apiSetFeedback: apiSetFeedback, apiDelete: apiDelete, apiLog: apiLog, apiUsers: apiUsers,
+    apiUserSave: apiUserSave, apiUserDelete: apiUserDelete, apiSyncRoster: apiSyncRoster,
+    apiPresentation: apiPresentation
+  };
+}
+
+function wEmailOk_(e) {
+  return /^[^@\s<>"',;]+@[^@\s<>"',;]+\.[a-z]{2,}$/i.test(e) && e.length <= 120;
+}
+
+function wInDomain_(e) {
+  return (WEB.DOMAINS || []).some(function (d) {
+    return e.slice(-(d.length + 1)) === '@' + String(d).toLowerCase();
+  });
+}
+
+function wRandHex_(n) {
+  let s = '';
+  while (s.length < n) s += Utilities.getUuid().replace(/-/g, '');
+  return s.slice(0, n);
+}
+
+/** שלב 1: שליחת קוד למייל. */
+function apiLoginStart(email) {
+  const e = wS_(email).toLowerCase();
+  if (!wEmailOk_(e)) throw new Error('כתובת אימייל לא תקינה.');
+  if (!wOpen_() && !wUsersMap_()[e] && !wInDomain_(e)) {
+    throw new Error('לכתובת הזו אין הרשאה לאתר. פנה למנהל המערכת.');
+  }
+  const cache = CacheService.getScriptCache();
+  const now = Date.now();
+  let st = null;
+  try { st = JSON.parse(cache.get('wotp_' + e) || 'null'); } catch (err) {}
+  if (st && now - st.t < WEB.CODE_GAP_SEC * 1000) {
+    throw new Error('קוד כבר נשלח. חכה דקה ונסה שוב.');
+  }
+  let sent = [];
+  try { sent = JSON.parse(cache.get('wotpn_' + e) || '[]'); } catch (err) {}
+  sent = sent.filter(function (t) { return now - t < 3600000; });
+  if (sent.length >= WEB.CODE_PER_HOUR) {
+    throw new Error('נשלחו יותר מדי קודים לכתובת הזו. נסה שוב בעוד שעה.');
+  }
+  if (MailApp.getRemainingDailyQuota() < 1) {
+    throw new Error('מכסת המיילים היומית נגמרה. נסה שוב מחר.');
+  }
+
+  const code = String(parseInt(wRandHex_(8), 16) % 1000000);
+  const pad = ('000000' + code).slice(-6);
+  MailApp.sendEmail({
+    to: e,
+    name: WEB.TITLE,
+    subject: 'קוד כניסה לאתר ' + WEB.TITLE + ': ' + pad,
+    body: 'קוד הכניסה שלך: ' + pad + '\n\nהקוד תקף ל-' + WEB.CODE_MIN +
+          ' דקות. אם לא ביקשת להיכנס, אפשר להתעלם מההודעה.',
+    htmlBody: '<div dir="rtl" style="font-family:Arial,sans-serif;font-size:15px;color:#1b1b1b;line-height:1.6">' +
+      'קוד הכניסה שלך לאתר ' + WEB.TITLE + ':<div style="font-size:28px;font-weight:bold;letter-spacing:6px;margin:12px 0" dir="ltr">' + pad + '</div>' +
+      'הקוד תקף ל-' + WEB.CODE_MIN + ' דקות. אם לא ביקשת להיכנס, אפשר להתעלם מההודעה.</div>'
+  });
+  sent.push(now);
+  cache.put('wotp_' + e, JSON.stringify({ c: pad, t: now, n: 0 }), WEB.CODE_MIN * 60);
+  cache.put('wotpn_' + e, JSON.stringify(sent), 3600);
+  return { ok: true, email: e, minutes: WEB.CODE_MIN };
+}
+
+/** שלב 2: אימות הקוד. מחזיר אסימון כניסה. */
+function apiLoginVerify(email, code) {
+  const e = wS_(email).toLowerCase();
+  const c = wS_(code).replace(/\D/g, '');
+  const cache = CacheService.getScriptCache();
+  let st = null;
+  try { st = JSON.parse(cache.get('wotp_' + e) || 'null'); } catch (err) {}
+  if (!st || Date.now() - st.t > WEB.CODE_MIN * 60000) {
+    throw new Error('הקוד פג או לא נשלח. בקש קוד חדש.');
+  }
+  if (st.c !== c) {
+    st.n++;
+    if (st.n >= WEB.CODE_TRIES) {
+      cache.remove('wotp_' + e);
+      throw new Error('יותר מדי ניסיונות שגויים. בקש קוד חדש.');
+    }
+    cache.put('wotp_' + e, JSON.stringify(st), WEB.CODE_MIN * 60);
+    throw new Error('הקוד שגוי. נשארו ' + (WEB.CODE_TRIES - st.n) + ' ניסיונות.');
+  }
+  cache.remove('wotp_' + e);
+
+  const props = wProps_();
+  const now = Date.now();
+  // ניקוי כניסות שפג תוקפן
+  try {
+    props.getKeys().forEach(function (k) {
+      if (k.indexOf('wtok_') !== 0) return;
+      let v = null;
+      try { v = JSON.parse(props.getProperty(k)); } catch (err) {}
+      if (!v || !(v.x > now)) props.deleteProperty(k);
+    });
+  } catch (err) {}
+  const token = wRandHex_(48);
+  props.setProperty('wtok_' + token, JSON.stringify({ e: e, x: now + WEB.LOGIN_DAYS * 86400000 }));
+  return { ok: true, token: token };
+}
+
+function wTokenEmail_(token) {
+  const t = wS_(token);
+  if (!/^[0-9a-f]{48}$/.test(t)) return '';
+  let v = null;
+  try { v = JSON.parse(wProps_().getProperty('wtok_' + t) || 'null'); } catch (err) {}
+  if (!v || !(v.x > Date.now()) || !wEmailOk_(wS_(v.e))) return '';
+  return wS_(v.e).toLowerCase();
+}
+
+/** כל קריאה של משתמש שנכנס בקוד עוברת כאן. */
+function apiAs(token, fn, args) {
+  const name = wS_(fn);
+  const map = wApiMap_();
+  if (!Object.prototype.hasOwnProperty.call(map, name)) throw new Error('פעולה לא מוכרת.');
+  W_AUTH.email = wTokenEmail_(token);
+  return map[name].apply(null, Array.isArray(args) ? args : []);
+}
+
+/** יציאה: האסימון נמחק בשרת. */
+function apiLogout(token) {
+  const t = wS_(token);
+  if (/^[0-9a-f]{48}$/.test(t)) wProps_().deleteProperty('wtok_' + t);
+  return { ok: true };
 }
 
 
@@ -848,7 +1004,7 @@ function apiInit() {
   return {
     ok: true,
     user: { email: u.email, name: u.name, role: u.role, scope: u.scope,
-            isAdmin: u.isAdmin, seesAll: u.seesAll, canWrite: u.canWrite },
+            isAdmin: u.isAdmin, seesAll: u.seesAll, canWrite: u.canWrite, via: u.via },
     cfg: {
       title: WEB.TITLE,
       version: WEB.VERSION,

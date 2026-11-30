@@ -20,7 +20,8 @@ function buildChrome() {
     rail += '<button type="button" data-nav="' + n[0] + '" data-act="go" data-v="' + n[0] + '">' + ic(n[2]) + '<span>' + esc(n[1]) + '</span>' + (n[0] === 'care' ? '<span class="n" id="railN" hidden></span>' : '') + '</button>';
   });
   rail += '</nav><div class="me"><b title="' + esc(u.email) + '">' + esc(who) + '</b>' + esc(u.role) + (u.role === 'מנה"ד מחוזי' && u.scope ? ', ' + esc(u.scope) : '') +
-    '<br><button type="button" data-act="refresh">רענן נתונים</button></div>';
+    '<br><button type="button" data-act="refresh">רענן נתונים</button>' +
+    (u.via === 'code' ? ' · <button type="button" data-act="logout">יציאה</button>' : '') + '</div>';
   $('#rail').innerHTML = rail;
 
   $('#topbar').innerHTML = logoImg('top-logo') + '<div class="brand">' + esc(D.cfg.title) + '</div><div class="me"><b>' + esc(who) + '</b>' + esc(u.role) + '</div>';
@@ -50,7 +51,8 @@ ACT.moreMenu = function () {
   openDlg({
     title: 'עוד',
     html: '<div class="opts">' + rows.map(function (r) { return '<button type="button" class="opt" data-act="go" data-v="' + r[0] + '"><b>' + esc(r[1]) + '</b><span>' + esc(r[2]) + '</span></button>'; }).join('') +
-      '<button type="button" class="opt" data-act="refresh"><b>רענן נתונים</b><span>טוען מחדש מהגיליון</span></button></div>' +
+      '<button type="button" class="opt" data-act="refresh"><b>רענן נתונים</b><span>טוען מחדש מהגיליון</span></button>' +
+      (D.user.via === 'code' ? '<button type="button" class="opt" data-act="logout"><b>יציאה</b><span>' + esc(D.user.email) + '</span></button>' : '') + '</div>' +
       '<div class="df"><span class="sub">' + esc(D.user.email || 'אורח') + ' · ' + esc(D.user.role) + ' · גרסה ' + esc(D.cfg.version) + '</span></div>'
   });
 };
@@ -62,8 +64,67 @@ function showGate(html) {
 }
 function gateFor(res) {
   if (res && res.why === 'noid') return 'לא זוהה חשבון Google.<br>היכנס עם החשבון הארגוני שלך ורענן את הדף.';
-  if (res && res.why === 'domain') return 'לחשבון <span dir="ltr">' + esc(res.email) + '</span> אין הרשאה לאתר.<br>היכנס עם החשבון הארגוני, או פנה למנהל המערכת.';
+  if (res && res.why === 'domain') return 'לחשבון <span dir="ltr">' + esc(res.email) + '</span> אין הרשאה לאתר.<br>פנה למנהל המערכת.' +
+    (TOK ? '<br><br><button type="button" class="btn" data-act="logout">כניסה עם כתובת אחרת</button>' : '');
   return 'האתר לא נטען. נסה לרענן את הדף.';
+}
+/* מסך כניסה: מי ש-Google לא מזהה (כל מי שאינו cyber.org.il) מאמת את המייל שלו
+   בקוד חד-פעמי. בלי מייל מאומת אין כניסה, כדי שכל תצפית תירשם על שם מישהו. */
+var LOGIN = { email: '' };
+function showLogin(note) {
+  showGate('');
+  var m = $('#gateMsg');
+  if (!LOGIN.email) {
+    m.innerHTML = (note ? '<span class="lg-note">' + esc(note) + '</span><br>' : '') +
+      '<b class="lg-h">כניסה לאתר</b>הקלד את כתובת המייל שלך, ונשלח אליה קוד כניסה. ' +
+      'אחרי הכניסה המכשיר הזה יזכור אותך 90 יום.' +
+      '<span class="lg"><input class="in" id="lgEmail" type="email" dir="ltr" autocomplete="email" inputmode="email" placeholder="name@gmail.com" aria-label="כתובת מייל">' +
+      '<button type="button" class="btn pri wide" data-act="loginSend">שלח לי קוד</button></span>' +
+      '<span class="lg-foot">עם חשבון cyber.org.il? היכנס ל-Google עם החשבון הארגוני ורענן את הדף.</span>';
+    setTimeout(function () { var i = $('#lgEmail'); if (i) i.focus(); }, 0);
+  } else {
+    m.innerHTML = (note ? '<span class="lg-note">' + esc(note) + '</span><br>' : '') +
+      'שלחנו קוד בן 6 ספרות אל <b dir="ltr">' + esc(LOGIN.email) + '</b>.<br>הקוד תקף ל-10 דקות. אם הוא לא הגיע, בדוק גם בספאם.' +
+      '<span class="lg"><input class="in" id="lgCode" type="text" dir="ltr" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" aria-label="קוד כניסה">' +
+      '<button type="button" class="btn pri wide" data-act="loginVerify">כניסה</button>' +
+      '<button type="button" class="btn ghost" data-act="loginBack">כתובת אחרת</button></span>';
+    setTimeout(function () { var i = $('#lgCode'); if (i) i.focus(); }, 0);
+  }
+}
+ACT.loginSend = function () {
+  var e = ($('#lgEmail') || {}).value || '';
+  e = e.trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) { toast('כתובת המייל לא תקינה.', 'err'); return; }
+  call('apiLoginStart', e).then(function () { LOGIN.email = e; showLogin(); }).catch(fail);
+};
+ACT.loginVerify = function () {
+  var c = (($('#lgCode') || {}).value || '').replace(/\D/g, '');
+  if (c.length !== 6) { toast('הקוד הוא 6 ספרות.', 'err'); return; }
+  call('apiLoginVerify', LOGIN.email, c).then(function (r) {
+    setTok(r.token); LOGIN.email = ''; start();
+  }).catch(fail);
+};
+ACT.loginBack = function () { LOGIN.email = ''; showLogin(); };
+ACT.logout = function () {
+  var t = TOK;
+  if (_dlg) closeDlg(null);
+  setTok(''); LOGIN.email = '';
+  call('apiLogout', t).catch(function () {}).then(function () { D = null; X = null; showLogin(); });
+};
+document.addEventListener('keydown', function (ev) {
+  if (ev.key !== 'Enter' || !ev.target || !ev.target.id) return;
+  if (ev.target.id === 'lgEmail') { ev.preventDefault(); ACT.loginSend(); }
+  if (ev.target.id === 'lgCode') { ev.preventDefault(); ACT.loginVerify(); }
+});
+/* כשאין זהות: אם היה אסימון, הוא פג. בכל מקרה מציעים כניסה בקוד. */
+function noAccess(res) {
+  if (res && res.why === 'noid') {
+    var had = !!TOK;
+    setTok('');
+    showLogin(had ? 'הכניסה הקודמת פגה. היכנס מחדש.' : '');
+    return;
+  }
+  showGate(gateFor(res));
 }
 function applyData(res) {
   D = res; DETAIL = {}; ST.log = null; ST.users = null;
@@ -72,7 +133,7 @@ function applyData(res) {
 }
 function reloadData(force) {
   return call(force ? 'apiRefresh' : 'apiInit').then(function (res) {
-    if (!res || !res.ok) { showGate(gateFor(res)); return; }
+    if (!res || !res.ok) { noAccess(res); return; }
     applyData(res); buildChrome(); render();
   });
 }
@@ -86,7 +147,7 @@ ACT.retry = function () { start(); };
 function start() {
   showGate('מתחבר…');
   call('apiInit').then(function (res) {
-    if (!res || !res.ok) { showGate(gateFor(res)); return; }
+    if (!res || !res.ok) { noAccess(res); return; }
     applyData(res);
     buildChrome();
     $('#gate').hidden = true;

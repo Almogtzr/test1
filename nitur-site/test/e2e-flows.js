@@ -323,27 +323,74 @@ async function rateAll(p, vals) {
   ok(await p.isVisible('#gate') && /אין הרשאה/.test(await txt(p, '#gateMsg')) && !(await p.isVisible('#app')), 'חשבון חיצוני — מסך חסימה');
   allErrors.push(...s.errors); await s.ctx.close();
   s = await open({ browser, T, S, email: '' }); p = s.page;
-  ok(/לא זוהה/.test(await txt(p, '#gateMsg')), 'בלי זהות — הסבר');
+  ok(await p.isVisible('#lgEmail') && !(await p.isVisible('#app')), 'בלי זהות — מסך כניסה');
   allErrors.push(...s.errors); await s.ctx.close();
 
-  sec('אתר פתוח: אורח בלי זיהוי, בנייד');
+  sec('כניסה בקוד במייל (כל מי ש-Google לא מזהה)');
   delete T.wb.props.W_OPEN;
-  s = await open({ browser, T, S, email: '', viewport: { width: 390, height: 844 }, dpr: 2, touch: true }); p = s.page;
-  ok(await p.evaluate(() => document.getElementById('gate').hidden && D.user.role === 'משתמש'), 'אורח נכנס ישר, כ"משתמש"');
-  ok(!/שלום,/.test(await txt(p, '.hero')) && /כל התצפיות/.test(await txt(p, '#main')), 'ברכה בלי שם, וכל התצפיות');
+  s = await open({ browser, T, S, email: '', viewport: { width: 390, height: 844 }, touch: true }); p = s.page;
+  ok(await p.isVisible('#lgEmail') && !(await p.isVisible('#app')), 'בלי זהות מ-Google — מסך כניסה בקוד');
+  ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'מסך הכניסה בלי גלילה אופקית בנייד');
+  await p.fill('#lgEmail', 'bad-email'); await p.click('[data-act="loginSend"]');
+  ok(/לא תקינה/.test(await toastText(p)), 'כתובת לא תקינה — הודעה');
+  const mail0 = T.wb.mail.length;
+  await p.fill('#lgEmail', 'Guest.Two@Gmail.com'); await p.press('#lgEmail', 'Enter'); await settle(p);
+  ok(T.wb.mail.length === mail0 + 1 && T.wb.mail[mail0].to === 'guest.two@gmail.com', 'Enter שולח קוד למייל');
+  ok(await p.isVisible('#lgCode') && /guest.two@gmail.com/.test(await txt(p, '#gateMsg')), 'מסך הקלדת קוד מציג לאן נשלח');
+  const gcode = /(\d{6})$/.exec(T.wb.mail[mail0].subject)[1];
+  await p.fill('#lgCode', gcode === '000000' ? '111111' : '000000'); await p.click('[data-act="loginVerify"]'); await settle(p);
+  ok(/שגוי/.test(await toastText(p)) && await p.isVisible('#lgCode'), 'קוד שגוי — הודעה, נשארים במסך');
+  await p.fill('#lgCode', gcode); await p.press('#lgCode', 'Enter');
+  await p.waitForFunction(() => document.getElementById('gate').hidden, null, { timeout: 15000 }); await settle(p);
+  ok(await p.evaluate(() => D.user.email === 'guest.two@gmail.com' && D.user.role === 'משתמש' && D.user.via === 'code'), 'נכנס כ"משתמש" עם המייל שאומת');
+  ok(/guest.two/.test(await txt(p, '.hero')), 'הברכה עם השם מהמייל');
+  ok(await p.evaluate(() => /^[0-9a-f]{48}$/.test(localStorage.getItem('niturTok') || '')), 'האסימון נשמר בדפדפן');
+  await p.reload(); await p.waitForFunction(() => window.D && document.getElementById('gate').hidden, null, { timeout: 15000 }); await settle(p);
+  ok(await p.evaluate(() => D.user.email) === 'guest.two@gmail.com', 'אחרי רענון — עדיין מחובר');
+  await p.tap('.tabbar [data-nav="more"]');
+  ok(/יציאה/.test(await txt(p, '.dlg .opts')), 'בתפריט "עוד" יש יציאה');
+  await p.tap('.dlg [data-act="logout"]'); await settle(p);
+  ok(await p.isVisible('#lgEmail') && await p.evaluate(() => !localStorage.getItem('niturTok')), 'יציאה מחזירה למסך הכניסה ומוחקת את האסימון');
+  ok(Object.keys(T.wb.props).filter(k => k.indexOf('wtok_') === 0).length === 0, 'יציאה מוחקת את האסימון גם בשרת');
+  allErrors.push(...s.errors); await s.ctx.close();
+
+  sec('כניסה בקוד שפגה');
+  s = await open({ browser, T, S, email: '' }); p = s.page;
+  await p.evaluate(() => { localStorage.setItem('niturTok', 'f'.repeat(48)); });
+  await p.reload(); await p.waitForSelector('#lgEmail'); await settle(p);
+  ok(/פגה/.test(await txt(p, '#gateMsg')) && await p.evaluate(() => !localStorage.getItem('niturTok')), 'אסימון שפג — הודעה ומסך כניסה');
+  allErrors.push(...s.errors); await s.ctx.close();
+
+  sec('משתמש ארגוני לא רואה יציאה');
+  s = await open({ browser, T, S }); p = s.page;
+  ok(!(await p.isVisible('.rail [data-act="logout"]')), 'זהות Google — בלי כפתור יציאה');
+  allErrors.push(...s.errors); await s.ctx.close();
+
+  T.wb.props.W_OPEN = '0';
+
+  sec('אתר פתוח: משתמש gmail, בנייד');
+  delete T.wb.props.W_OPEN;
+  s = await open({ browser, T, S, email: 'guest.m@gmail.com', viewport: { width: 390, height: 844 }, dpr: 2, touch: true }); p = s.page;
+  ok(await p.evaluate(() => document.getElementById('gate').hidden && D.user.role === 'משתמש'), 'משתמש gmail נכנס כ"משתמש"');
+  ok(/שלום, guest.m/.test(await txt(p, '.hero')) && /כל התצפיות/.test(await txt(p, '#main')), 'ברכה עם השם, וכל התצפיות');
   ok(await p.evaluate(() => D.obs.length > 100), 'רואה את כל התצפיות');
   await p.tap('.tabbar [data-nav="more"]');
-  ok(!/ניהול/.test(await txt(p, '.dlg .opts')) && /אורח/.test(await txt(p, '.dlg')), 'בלי ניהול, ומוצג "אורח"');
+  ok(!/ניהול/.test(await txt(p, '.dlg .opts')) && /guest.m@gmail.com/.test(await txt(p, '.dlg')), 'בלי ניהול, ומוצג המייל');
   await p.tap('.dlg [data-act="dlgClose"]');
   const nObs = await p.evaluate(() => D.obs.length);
   await p.tap('.tabbar .plus'); await settle(p);
   await pickOpt(p, 'pkMash', '', T.roster[30].name);
   await pickOpt(p, 'pkObserver', 'ישראל ישראלי', 'ישראל ישראלי');
   await p.tap('[data-act="fSave"][data-fin="0"]'); await settle(p);
-  ok(await p.evaluate(() => D.obs.length) === nObs + 1, 'אורח שמר תצפית');
+  ok(await p.evaluate(() => D.obs.length) === nObs + 1, 'משתמש gmail שמר תצפית');
+  await p.evaluate(() => { if (window.FORM) FORM.dirty = false; go('home'); }); await settle(p);
+  const my = await p.$$eval('.my3 .my b', b => b.map(x => x.innerText.trim()));
+  ok(my[0] === '1' && my[1] === '1', 'האזור האישי: הזנתי 1, טיוטה פתוחה 1');
+  await p.tap('.my3 .my[data-st="mydraft"]'); await settle(p);
+  ok(await p.evaluate(() => ST.view === 'list' && document.querySelectorAll('#main .li').length === 1), '"טיוטות פתוחות" מציג רק את הטיוטה שלי');
   for (const v of ['home', 'list', 'mash', 'rep', 'care']) {
     await p.evaluate(v => { if (window.FORM) FORM.dirty = false; go(v); }, v); await settle(p);
-    ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'אורח בלי גלילה אופקית: ' + v);
+    ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'בלי גלילה אופקית: ' + v);
   }
   await p.evaluate(() => go('list')); await settle(p);
   ok(await p.isVisible('[data-act="listFx"]') && !(await p.isVisible('[data-ch="listRa"]')), 'בנייד: הסינונים מוסתרים מאחורי "סינון"');
@@ -368,7 +415,7 @@ async function rateAll(p, vals) {
 
   sec('שני אנשים עורכים את אותה תצפית');
   {
-    const s1 = await open({ browser, T, S, email: '' }), s2 = await open({ browser, T, S, email: 'x2@gmail.com' });
+    const s1 = await open({ browser, T, S, email: 'x1@gmail.com' }), s2 = await open({ browser, T, S, email: 'x2@gmail.com' });
     const r = await s1.page.evaluate(() => D.obs.filter(o => o.dn && o.fb !== 'כן')[0].r);
     for (const q of [s1.page, s2.page]) { await q.evaluate(r => go('form', { r }), r); await settle(q); await q.waitForFunction(() => FORM && !FORM.loading && FORM.v); }
     await s1.page.fill('#fKeep', 'נשמר ראשון'); await s1.page.click('[data-act="fSave"][data-fin="1"]'); await settle(s1.page);
@@ -377,7 +424,7 @@ async function rateAll(p, vals) {
     ok(/מישהו אחר שמר/.test(await toastText(s2.page)) && await s2.page.evaluate(() => ST.view) === 'form', 'השני מקבל הודעה ונשאר בטופס');
     ok((await s2.page.inputValue('#fKeep')) === 'נשמר שני', 'מה שהשני כתב נשאר בטופס');
     const o2 = await s2.page.evaluate(r => D.obs.filter(o => o.r === r)[0], r);
-    ok(S.call('', 'apiObservation', [r, o2.m + '|' + o2.d]).x.keep === 'נשמר ראשון', 'השמירה של הראשון לא נדרסה');
+    ok(S.call('almogt@cyber.org.il', 'apiObservation', [r, o2.m + '|' + o2.d]).x.keep === 'נשמר ראשון', 'השמירה של הראשון לא נדרסה');
     const fbBtns = await s1.page.locator('[data-act="fbSet"]').count();
     await s1.page.click('[data-act="fbSet"]'); await settle(s1.page);
     ok(fbBtns > 0 && /עודכן/.test(await toastText(s1.page)), 'סימון משוב מדף התצפית');
