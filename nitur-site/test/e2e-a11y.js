@@ -38,6 +38,19 @@ async function check(p, where) {
     await p.evaluate(() => { FORM.dirty = false; go('a11y'); }); await settle(p); await check(p, dev + ': הצהרת נגישות');
     await p.evaluate(() => ACT.appHow()); await settle(p); await check(p, dev + ': התקנה כאפליקציה');
     await p.evaluate(() => closeDlg(null));
+    await p.evaluate(() => ACT.gSearch()); await p.fill('#gsQ', 'מק'); await p.waitForTimeout(150); await check(p, dev + ': חיפוש');
+    await p.evaluate(() => closeDlg(null));
+    await p.evaluate(() => go('talk', { r: X.valid.filter(o => o.dn)[0].r })); await settle(p); await p.waitForTimeout(300); await check(p, dev + ': שיחת משוב');
+    // מצב כהה — אותם מסכים עיקריים
+    await p.evaluate(() => ACT.theme()); await settle(p);
+    await nav('home'); await check(p, dev + ' כהה: בית');
+    await p.evaluate(() => go('obs', { r: X.valid.filter(o => o.dn)[0].r })); await settle(p); await p.waitForTimeout(250); await check(p, dev + ' כהה: תצפית');
+    await p.evaluate(() => { const n = Object.keys(X.byMash)[0]; go('card', { n }); }); await settle(p); await p.waitForTimeout(300); await check(p, dev + ' כהה: כרטיס');
+    for (const t of ['nat', 'crit', 'month', 'boost', 'cmp']) { await nav('rep', { rep: t }); await p.waitForTimeout(150); await check(p, dev + ' כהה: דוחות/' + t); }
+    for (const t of ['alerts', 'quality']) { await nav('care', { care: t }); await p.waitForTimeout(150); await check(p, dev + ' כהה: טיפול/' + t); }
+    await nav('adm', { adm: 'sys' }); await p.waitForTimeout(300); await check(p, dev + ' כהה: ניהול/sys');
+    await nav('form'); await check(p, dev + ' כהה: טופס');
+    await p.evaluate(() => { FORM.dirty = false; ACT.theme(); });
     await s.browser.close();
   }
   // מסך הכניסה בקוד

@@ -74,6 +74,7 @@ var _draftT = null;
 function formTouch() {
   if (!FORM) return;
   FORM.dirty = true;
+  FORM.ver = (FORM.ver || 0) + 1;
   updSteps();
   clearTimeout(_draftT);
   _draftT = setTimeout(function () {
@@ -194,7 +195,7 @@ VIEWS.form = function () {
   h += '<div class="fld"><label for="fGoals">יעדים שסוכמו עם המש"קית <span class="opt">יוצגו בתצפית הבאה עליה</span></label><textarea id="fGoals" class="in" data-f="goals" placeholder="1–2 יעדים ממוקדים לתקופה הקרובה">' + esc(f.goals) + '</textarea></div>';
   h += '</div></div>';
 
-  h += '<div class="savebar"><div class="s"><div id="fScore">' + scoreBar() + '</div><div class="miss-line" id="fMissing" aria-live="polite"></div></div>' +
+  h += '<div class="savebar"><div class="s"><div id="fScore">' + scoreBar() + '</div><div class="miss-line" id="fMissing" aria-live="polite"></div><div class="auto-st" id="fAuto" aria-live="polite">' + autoLine() + '</div></div>' +
     (FORM.wasDone
       ? '<button type="button" class="btn pri" data-act="fSave" data-fin="1"' + (FORM.saving ? ' disabled' : '') + '>שמור שינויים</button>'
       : '<button type="button" class="btn" data-act="fSave" data-fin="0"' + (FORM.saving ? ' disabled' : '') + '>שמור טיוטה</button>' +
@@ -545,3 +546,42 @@ ACT.fJump = function (el) {
   var f = t.querySelector('button.in,input,select,textarea,.rate button');
   if (f) setTimeout(function () { try { f.focus({ preventScroll: true }); } catch (e) {} }, 350);
 };
+
+
+/* ---------- שמירה אוטומטית לשרת ----------
+   כל דקה, אם יש שינויים ונבחרו מש"קית ותאריך — נשמרת טיוטה בגיליון בשקט,
+   בלי לצאת מהטופס. כך גם אם הטלפון נסגר, התצפית לא הולכת לאיבוד.
+   תצפית שכבר הסתיימה לא נשמרת אוטומטית (עריכה שלה נשמרת רק בלחיצה). */
+var AUTO_MS = window.__AUTOSAVE_MS || 60000;
+function autoLine() {
+  if (!FORM) return '';
+  if (FORM.autoErr) return 'השמירה האוטומטית נכשלה — שמור ידנית';
+  return FORM.autoAt ? 'נשמר אוטומטית ב-' + FORM.autoAt : '';
+}
+function autoSave() {
+  var F = FORM;
+  if (!F || !F.dirty || F.saving || F.loading || F.saved || F.autoBusy || F.wasDone || F.noAuto) return;
+  if (!F.f.mashakit || !F.f.date || ST.view !== 'form') return;
+  var ver = F.ver;
+  F.autoBusy = true;
+  call('apiSave', { row: F.row, fp: F.fp, v: F.v, finish: false, force: false, auto: true, f: F.f }).then(function (res) {
+    F.autoBusy = false;
+    if (FORM !== F) return;
+    if (res && res.dup) { F.noAuto = true; return; }
+    var o = res.obs;
+    DETAIL[o.r] = o.x;
+    F.v = o.x && o.x.v || null; delete o.x;
+    var at = -1;
+    D.obs.forEach(function (x, i) { if (x.r === o.r) at = i; });
+    if (at >= 0) D.obs[at] = o; else D.obs.push(o);
+    F.row = o.r; F.fp = fpOf(o); F.key = 'r' + o.r; F.autoErr = false;
+    if (F.ver === ver) { F.dirty = false; lsDel(DRAFT_KEY); }
+    var d = new Date(); F.autoAt = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+    recompute();
+    var el = document.getElementById('fAuto'); if (el) el.textContent = autoLine();
+  }).catch(function () {
+    F.autoBusy = false; F.autoErr = true;
+    var el = document.getElementById('fAuto'); if (el) el.textContent = autoLine();
+  });
+}
+setInterval(autoSave, AUTO_MS);

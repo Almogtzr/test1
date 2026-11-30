@@ -67,6 +67,9 @@ var IC = {
   more: '<circle cx="5" cy="12" r="1.300"/><circle cx="12" cy="12" r="1.300"/><circle cx="19" cy="12" r="1.300"/>',
   back: '<path d="M9 6l6 6-6 6"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',
+  moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  talk: '<path d="M4 5h16v10H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
   send: '<path d="M21 3 10 14"/><path d="M21 3 14.5 21l-4.5-7-7-4.5z"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
   refresh: '<path d="M20 11a8 8 0 1 0-2.300 6.300"/><path d="M20 5v6h-6"/>',
@@ -280,7 +283,7 @@ function dots(v) {
 function crCell(v) {
   if (v === null || v === undefined) return '—';
   var r = Math.max(1, Math.min(5, Math.round(v)));
-  var bg = ['', 'var(--red-wash)', 'var(--orange-wash)', 'var(--yellow-wash)', '#EEF7E6', 'var(--green-wash)'][r];
+  var bg = ['', 'var(--red-wash)', 'var(--orange-wash)', 'var(--yellow-wash)', 'var(--lime-wash)', 'var(--green-wash)'][r];
   return '<span class="cr" style="background:' + bg + '">' + (Math.round(v * 10) / 10) + '</span>';
 }
 

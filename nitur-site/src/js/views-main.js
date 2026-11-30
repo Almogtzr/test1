@@ -299,7 +299,7 @@ function loadDetail(r) {
   call('apiObservation', Number(r), fpOf(o)).then(function (full) {
     delete DETAIL['_' + r];
     DETAIL[r] = full.x;
-    if ((ST.view === 'obs' && String(ST.p.r) === String(r)) || (ST.view === 'form' && FORM && String(FORM.prevR) === String(r))) render();
+    if (((ST.view === 'obs' || ST.view === 'talk') && String(ST.p.r) === String(r)) || (ST.view === 'form' && FORM && String(FORM.prevR) === String(r))) render();
   }).catch(function (e) {
     delete DETAIL['_' + r];
     DETAIL[r] = { err: cleanErr(e), details: [] };
@@ -321,6 +321,7 @@ VIEWS.obs = function () {
     (o.e ? '<button type="button" class="btn pri" data-act="editObs" data-r="' + o.r + '">' + ic('edit') + (o.dn ? 'עריכה' : 'המשך מילוי') + '</button>' : '') +
     (o.doc ? '<a class="btn" href="' + esc(o.doc) + '" target="_blank" rel="noopener">' + ic('doc') + 'דוח משוב</a>' : '') +
     (o.dn && D.user.canWrite ? '<button type="button" class="btn" data-act="sendFb" data-r="' + o.r + '">' + ic('send') + 'שלח למש"קית</button>' : '') +
+    (o.dn ? '<button type="button" class="btn" data-act="go" data-v="talk" data-r="' + o.r + '">' + ic('talk') + 'הכנה לשיחת משוב</button>' : '') +
     '<button type="button" class="btn" data-act="print">' + ic('print') + 'הדפסה</button>' +
     (D.user.isAdmin ? '<button type="button" class="btn danger" data-act="delObs" data-r="' + o.r + '">' + ic('trash') + 'מחיקה</button>' : '') +
     '</div></div>';
@@ -447,5 +448,62 @@ ACT.bestSave = function (el) {
   el.disabled = true;
   call('apiBestAdd', o.r, fpOf(o), $('#bnT').value, $('#bnC').value).then(function (l) {
     ST.best = { list: l }; closeDlg(null); toast('נוסף לספריית השיטות המוצלחות');
+  }).catch(function (e) { el.disabled = false; fail(e); });
+};
+
+
+/* ---------- תבנית לשיחת משוב ----------
+   מבנה קבוע לשיחה עם המש"קית, בנוי מהתצפית עצמה: מה עבד, מוקד אחד לשיפור,
+   מה קרה עם היעדים הקודמים, ויעדים חדשים שנשמרים לתצפית הבאה. */
+VIEWS.talk = function () {
+  var o = X.byRow[ST.p.r], cfg = D.cfg, cr = cfg.criteria;
+  var back = '<button type="button" class="back no-print" data-act="go" data-v="obs" data-r="' + (o ? o.r : '') + '">' + ic('back') + 'חזרה לתצפית</button>';
+  if (!o) return back + '<div class="sheet"><div class="empty">התצפית לא נמצאה.</div></div>';
+  var x = DETAIL[o.r];
+  if (!x) { loadDetail(o.r); return back + '<div class="sheet"><div class="spin">טוען…</div></div>'; }
+  if (x.err) return back + '<div class="sheet"><div class="empty">' + esc(x.err) + '</div></div>';
+  var t = function (v) { return v && v !== '-' ? String(v) : ''; };
+  var idx = cr.map(function (c, i) { return i; }).filter(function (i) { return typeof o.c[i] === 'number'; });
+  var hi = idx.slice().sort(function (a, b) { return o.c[b] - o.c[a]; }).slice(0, 2);
+  var lo = idx.slice().sort(function (a, b) { return o.c[a] - o.c[b]; }).filter(function (i) { return hi.indexOf(i) === -1; }).slice(0, 2);
+  var critLi = function (i) {
+    return '<li><b>' + esc(cr[i].label) + '</b> — ' + o.c[i] + ' מתוך 5' + (t(x.details && x.details[i]) ? '<div class="tk-q">"' + esc(t(x.details[i])) + '"</div>' : '') + '</li>';
+  };
+  var step = function (n, title, min, body) {
+    return '<section class="sheet tk-s"><div class="hd"><span class="tk-n">' + n + '</span><h2>' + title + '</h2><span class="note">' + min + '</span></div><div class="bd">' + body + '</div></section>';
+  };
+  var prev = X.byMash[o.m] ? X.byMash[o.m].filter(function (p) { return p.dn && p.d && p.d < o.d && p.r !== o.r; }).slice(-1)[0] : null;
+  var h = back + '<div class="ph"><div class="ph-t"><h1>הכנה לשיחת משוב</h1><p class="lead">' + esc(o.m) + ' · תצפית מ-' + fmtD(o.d) + (o.ob ? ' · ' + esc(o.ob) : '') + ' · ציון ' + f1(o.s) + '</p></div>' +
+    '<span class="sp"></span><button type="button" class="btn no-print" data-act="print">' + ic('print') + 'הדפסה</button></div>';
+  h += '<div class="callout no-print"><div class="x">שיחה של 15–20 דקות, עדיף עד שבוע מהתצפית. מוקד אחד לשיפור עדיף על רשימה ארוכה. המש"קית מדברת יותר ממך.</div></div>';
+  h += step(1, 'פתיחה', '2 דקות', '<ul class="tk-l"><li>"איך הרגשת בשיעור? מה לדעתך הלך טוב?"</li><li>"היה רגע שהיית רוצה לעשות אחרת?"</li></ul>');
+  h += step(2, 'מה עבד', '4 דקות', (hi.length ? '<ul class="tk-l">' + hi.map(critLi).join('') + '</ul>' : '') +
+    (t(x.keep) ? '<div class="txt-b"><h3>נקודות לשימור</h3><div class="txt">' + esc(t(x.keep)) + '</div></div>' : '') +
+    '<p class="tk-tip">לתת דוגמה ספציפית מהשיעור — לא רק "היה טוב".</p>');
+  h += step(3, 'מוקד לשיפור', '6 דקות', (lo.length ? '<ul class="tk-l">' + lo.map(critLi).join('') + '</ul>' : '') +
+    (t(x.improve) ? '<div class="txt-b"><h3>נקודות לשיפור</h3><div class="txt">' + esc(t(x.improve)) + '</div></div>' : '') +
+    (lo.length && (cr[lo[0]].bank || []).length ? '<div class="txt-b"><h3>רעיונות מבנק ההמלצות — ' + esc(cr[lo[0]].label) + '</h3><ul class="tk-l">' + cr[lo[0]].bank.slice(0, 3).map(function (b) { return '<li>' + esc(b) + '</li>'; }).join('') + '</ul></div>' : '') +
+    '<p class="tk-tip">לשאול לפני שמציעים: "מה לדעתך יכול לעזור כאן?"</p>');
+  var fo = (o.fo ? '<p><span class="chip ' + followCls(o.fo) + '">' + esc(o.fo) + '</span></p>' : '') + (t(x.followNote) ? '<div class="txt">' + esc(t(x.followNote)) + '</div>' : '');
+  h += step(4, 'מה קרה עם היעדים הקודמים', '3 דקות', fo || (prev ? '<p class="muted">בתצפית הזו לא סומן מעקב. אפשר לפתוח את <button type="button" class="linkish" data-act="go" data-v="obs" data-r="' + prev.r + '">התצפית הקודמת מ-' + fmtD(prev.d) + '</button>.</p>' : '<p class="muted">זו התצפית הראשונה עליה — אין יעדים קודמים.</p>'));
+  var can = o.e || D.user.canWrite;
+  h += step(5, 'סיכום ויעדים', '3 דקות',
+    '<p class="sub">1–2 יעדים ממוקדים ומדידים, בניסוח של המש"קית. הם יוצגו בתצפית הבאה עליה.</p>' +
+    '<textarea id="tkGoals" class="in" rows="4" aria-label="יעדים שסוכמו"' + (can ? '' : ' disabled') + ' placeholder="למשל: לפתוח כל שיעור במטרה כתובה על הלוח">' + esc(t(x.goals)) + '</textarea>' +
+    '<div class="print-only tk-lines"></div>' +
+    (can ? '<div class="row-btns no-print">' + (o.fb !== 'כן' ? '<label class="chk"><input type="checkbox" id="tkMark" checked> השיחה התקיימה — לסמן שהמשוב הועבר</label>' : '') +
+      '<button type="button" class="btn pri" data-act="talkSave" data-r="' + o.r + '">' + ic('check') + 'שמור</button></div>' : ''));
+  h += step(6, 'סגירה', '1 דקה', '<ul class="tk-l"><li>"מה את לוקחת מהשיחה?"</li><li>לקבוע מתי התצפית הבאה ומה נבדוק בה.</li></ul>');
+  return h;
+};
+ACT.talkSave = function (el) {
+  var o = X.byRow[el.dataset.r]; if (!o) return;
+  var goals = ($('#tkGoals') || {}).value || '', mark = !!($('#tkMark') && $('#tkMark').checked);
+  el.disabled = true;
+  call('apiSaveTalk', o.r, fpOf(o), goals, mark).then(function (res) {
+    if (DETAIL[o.r]) DETAIL[o.r].goals = res.goals;
+    if (res.fb) o.fb = res.fb; if (res.fd) o.fd = res.fd;
+    recompute(); go('obs', { r: o.r });
+    toast(mark ? 'היעדים נשמרו והמשוב סומן כהועבר' : 'היעדים נשמרו');
   }).catch(function (e) { el.disabled = false; fail(e); });
 };

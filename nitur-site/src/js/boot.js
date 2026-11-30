@@ -23,7 +23,8 @@ function buildChrome() {
   rail += '</nav><div class="me"><b title="' + esc(u.email) + '">' + esc(who) + '</b>' + esc(u.role) + (u.role === 'מנה"ד מחוזי' && u.scope ? ', ' + esc(u.scope) : '') +
     '<br><button type="button" data-act="refresh">רענן נתונים</button>' +
     (u.via === 'code' ? ' · <button type="button" data-act="logout">יציאה</button>' : '') +
-    '<br><button type="button" data-act="go" data-v="a11y">הצהרת נגישות</button></div>';
+    '<br><button type="button" data-act="go" data-v="a11y">הצהרת נגישות</button>' +
+    '<br><button type="button" class="theme-t" data-act="theme" aria-pressed="' + isDark() + '">' + ic(isDark() ? 'sun' : 'moon') + (isDark() ? 'מצב בהיר' : 'מצב כהה') + '</button></div>';
   $('#rail').innerHTML = rail;
 
   $('#topbar').innerHTML = logoImg('top-logo') + '<div class="brand">' + esc(D.cfg.title) + '</div>' +
@@ -59,6 +60,7 @@ ACT.moreMenu = function () {
       '<button type="button" class="opt" data-act="refresh"><b>רענן נתונים</b><span>טוען מחדש מהגיליון</span></button>' +
       (D.user.via === 'code' ? '<button type="button" class="opt" data-act="logout"><b>יציאה</b><span>' + esc(D.user.email) + '</span></button>' : '') +
       '<button type="button" class="opt" data-act="appHow"><b>התקנה כאפליקציה</b><span>אייקון במסך הבית של הטלפון</span></button>' +
+      '<button type="button" class="opt" data-act="theme" aria-pressed="' + isDark() + '"><b>' + (isDark() ? 'מצב בהיר' : 'מצב כהה') + '</b><span>' + (isDark() ? 'חזרה לרקע לבן' : 'רקע כהה, נוח בערב ובחושך') + '</span></button>' +
       '<button type="button" class="opt" data-act="go" data-v="a11y"><b>הצהרת נגישות</b><span>נגישות האתר ופנייה בנושא</span></button></div>' +
       '<div class="df"><span class="sub">' + esc(D.user.email || 'אורח') + ' · ' + esc(D.user.role) + ' · גרסה ' + esc(UI_VERSION) + '</span></div>'
   });
@@ -345,3 +347,21 @@ document.addEventListener('keydown', function (ev) {
   if (t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT') return;
   ev.preventDefault(); ACT.gSearch();
 });
+
+
+/* ---------- מצב כהה: בחירה אישית, נשמרת במכשיר ---------- */
+function isDark() { return document.documentElement.getAttribute('data-theme') === 'dark'; }
+function applyTheme(t) {
+  if (t === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+  else document.documentElement.removeAttribute('data-theme');
+  var m = document.querySelector('meta[name="theme-color"]');
+  if (m) m.setAttribute('content', t === 'dark' ? '#0F171D' : '#6C9066');
+}
+try { applyTheme(localStorage.getItem('nitur_theme')); } catch (e) { }
+ACT.theme = function () {
+  var t = isDark() ? 'light' : 'dark';
+  applyTheme(t);
+  try { localStorage.setItem('nitur_theme', t); } catch (e) { }
+  if (_dlg) closeDlg(null);
+  buildChrome(); render();
+};

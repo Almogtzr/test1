@@ -584,7 +584,7 @@ function wApiMap_() {
     apiUpdateCheck: apiUpdateCheck, apiUpdateApply: apiUpdateApply, apiUpdateRollback: apiUpdateRollback,
     apiManhadEmails: apiManhadEmails, apiManhadEmailsSave: apiManhadEmailsSave,
     apiBestList: apiBestList, apiBestAdd: apiBestAdd, apiBestDelete: apiBestDelete,
-    apiPersonFile: apiPersonFile
+    apiPersonFile: apiPersonFile, apiSaveTalk: apiSaveTalk
   };
 }
 
@@ -2590,4 +2590,50 @@ function apiPersonFile(name) {
              keep: x.keep, improve: x.improve, goals: x.goals, followNote: x.followNote };
   }).filter(Boolean).sort(function (a, b) { return a.d < b.d ? -1 : (a.d > b.d ? 1 : a.r - b.r); });
   return { name: n, items: items };
+}
+
+
+/* ===================== שיחת משוב: יעדים + סימון שהועבר ===================== */
+function apiSaveTalk(row, fp, goals, mark) {
+  const u = wNeed_();
+  const n = Number(row);
+  const sh = wSheet_();
+  const C = wCols_(sh);
+  const tz = wTz_();
+  const r = wReadRow_(sh, C, n);
+  const o = wRowToObs_(r, C, n, tz);
+  if (!o) throw new Error('התצפית לא נמצאה.');
+  wCheckFp_(o, fp);
+  const mine = wMineSet_(u, wRoster_());
+  const allowed = wCanEdit_(u, o) || (u.canWrite && wCanSee_(u, o, mine));
+  if (!allowed) throw new Error('אין לך הרשאה לעדכן את התצפית הזו.');
+  const g = wS_(goals).slice(0, 2000);
+  const lock = LockService.getDocumentLock();
+  if (!lock.tryLock(25000)) throw new Error('המערכת עסוקה כרגע. נסה שוב בעוד רגע.');
+  let fb = o.fb, fd = o.fd;
+  try {
+    wEnsureSiteCols_(sh, C);
+    const C2 = wCols_(sh);
+    const log = [];
+    const old = C2.F.goals >= 0 ? wS_(sh.getRange(n, C2.F.goals + 1).getValue()) : '';
+    if (C2.F.goals >= 0 && old !== g) {
+      sh.getRange(n, C2.F.goals + 1).setValue(g);
+      log.push({ a1: colLetter_(C2.F.goals) + n, field: 'יעדים למש"קית', oldV: old, newV: g });
+    }
+    if (mark === true && o.fb !== 'כן' && C2.F.feedback >= 0) {
+      fb = 'כן';
+      sh.getRange(n, C2.F.feedback + 1).setValue(fb);
+      log.push({ a1: colLetter_(C2.F.feedback) + n, field: 'הועבר משוב', oldV: o.fb, newV: fb });
+      if (!o.fd && C2.F.fbDate >= 0) {
+        fd = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+        sh.getRange(n, C2.F.fbDate + 1).setValue(wDate_(fd, tz));
+        log.push({ a1: colLetter_(C2.F.fbDate) + n, field: 'תאריך שיחת משוב', oldV: '', newV: fd });
+      }
+    }
+    SpreadsheetApp.flush();
+    if (log.length) { wLog_(u, n, log); wBump_(); }
+  } finally {
+    lock.releaseLock();
+  }
+  return { ok: true, row: n, goals: g, fb: fb, fd: fd, stamp: wFresh_() };
 }

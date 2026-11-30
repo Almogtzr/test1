@@ -59,6 +59,7 @@ async function rateAll(p, vals) {
   ok(await p.evaluate(() => ST.view === 'care' && ST.tab.care === 'alerts'), 'כרטיס "קריטי" פותח את ההתראות');
   await p.evaluate(() => go('card', { n: X.valid[0].m })); await settle(p);
   await p.focus('.hb .tr >> nth=0');
+  await p.waitForFunction(() => document.querySelector('.tip') && getComputedStyle(document.querySelector('.tip')).display !== 'none', null, { timeout: 3000 }).catch(() => {});
   ok(await p.isVisible('.tip'), 'רמז מופיע גם במיקוד מקלדת');
   await p.evaluate(() => go('home')); await settle(p);
 
@@ -270,7 +271,8 @@ async function rateAll(p, vals) {
   ok(await p.locator('table.t tbody tr').count() === 1, 'המנהל הקבוע היחיד');
   await p.click('[data-act="userEdit"][data-email=""]');
   await p.fill('#uEmail', 'aviya@cyber.org.il'); await p.selectOption('#uRole', 'מנה"ד');
-  await p.click('[data-act="userSave"]'); await p.waitForTimeout(250);
+  await p.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));
+  await p.click('[data-act="userSave"]'); await p.waitForFunction(() => document.querySelector('.toast'), null, { timeout: 5000 }).catch(() => {});
   ok(/חובה לבחור שם/.test(await toastText(p)) && await p.isVisible('.dlg'), 'מנה"ד בלי שם — שגיאה והחלון נשאר');
   await p.fill('#uName', 'אביה בצלאל'); await p.click('[data-act="userSave"]'); await settle(p);
   ok(await p.locator('table.t tbody tr').count() === 2 && /אביה בצלאל/.test(await txt(p, 'table.t')), 'המשתמש נוסף');
@@ -281,7 +283,8 @@ async function rateAll(p, vals) {
   ok(await p.isVisible('#uScopeBox'), 'למחוזי מופיעה בחירת מחוז');
   await p.selectOption('#uScope', 'צפון'); await p.fill('#uName', 'נועה'); await p.click('[data-act="userSave"]'); await settle(p);
   await p.click('[data-act="tab"][data-t="sys"]'); await settle(p);
-  await p.click('[data-act="sysPres"]'); await p.waitForTimeout(300);
+  await p.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));
+  await p.click('[data-act="sysPres"]'); await p.waitForFunction(() => document.querySelector('.toast'), null, { timeout: 5000 }).catch(() => {});
   ok(/מצגת/.test(await toastText(p)), 'מצגת בלי דשבורד — הודעת שגיאה מובנת');
   await p.click('[data-act="refresh"] >> nth=0'); await settle(p);
   ok(/עודכנו/.test(await toastText(p)), 'רענון נתונים');
@@ -861,6 +864,49 @@ async function rateAll(p, vals) {
     await p.selectOption('[data-k="af"]', keys[keys.length - 1]); await settle(p);
     ok(await p.evaluate(() => ST.rep.cmp.at >= ST.rep.cmp.af), 'השוואה: "מ-" אחרי "עד" מתוקן אוטומטית');
     allErrors.push(...s34.errors); await s34.ctx.close();
+  }
+
+  sec('מצב כהה, שיחת משוב, שמירה אוטומטית');
+  {
+    const T35 = build(), S35 = new Server(T35.wb, [OUT + 'gas/SheetCode.gs', OUT + 'gas/WebApp.gs']);
+    const s35 = await open({ browser, T: T35, S: S35, init: () => { window.__AUTOSAVE_MS = 700; } }); const p = s35.page;
+    const bg0 = await p.evaluate(() => getComputedStyle(document.querySelector('.sheet')).backgroundColor);
+    await p.click('.rail [data-act="theme"]'); await settle(p);
+    const bg1 = await p.evaluate(() => getComputedStyle(document.querySelector('.sheet')).backgroundColor);
+    ok(await p.evaluate(() => isDark()) && bg0 !== bg1 && /מצב בהיר/.test(await txt(p, '.rail [data-act="theme"]')), 'מעבר למצב כהה: הרקע משתנה והכפתור מציע מצב בהיר');
+    await p.reload(); await p.waitForFunction(() => window.D && document.querySelector('.sheet'));
+    ok(await p.evaluate(() => isDark()), 'המצב הכהה נזכר אחרי טעינה מחדש');
+    await p.click('.rail [data-act="theme"]'); await settle(p);
+    ok(!(await p.evaluate(() => isDark())), 'חזרה למצב בהיר');
+    // שיחת משוב
+    const r = await p.evaluate(() => X.valid.find(o => o.dn && o.fb !== 'כן' && o.e && X.byMash[o.m].length >= 2).r);
+    await p.evaluate(r => go('obs', { r }), r); await settle(p); await p.waitForTimeout(200);
+    await p.click('[data-v="talk"]'); await settle(p); await p.waitForTimeout(300);
+    ok(await p.locator('.tk-s').count() === 6 && /מה עבד/.test(await txt(p, '#main')) && /מוקד לשיפור/.test(await txt(p, '#main')), 'תבנית שיחה: שישה שלבים');
+    ok(await p.locator('.tk-s').nth(1).locator('.tk-l li').count() === 2, 'שני הקריטריונים החזקים מוצגים ב"מה עבד"');
+    await p.fill('#tkGoals', 'לפתוח כל שיעור במטרה כתובה');
+    await p.click('[data-act="talkSave"]'); await settle(p);
+    ok(await p.evaluate(r => ST.view === 'obs' && X.byRow[r].fb === 'כן' && DETAIL[r].goals === 'לפתוח כל שיעור במטרה כתובה', r), 'שמירה: היעדים נשמרים והמשוב מסומן כהועבר');
+    ok(/לפתוח כל שיעור/.test(await txt(p, '#main')), 'היעדים מופיעים בתצפית');
+    // שמירה אוטומטית
+    const n0 = await p.evaluate(() => D.obs.length);
+    await p.evaluate(() => go('form', {})); await settle(p);
+    await p.waitForTimeout(1600);
+    ok(await p.evaluate(n => D.obs.length === n, n0), 'בלי מש"קית — אין שמירה אוטומטית');
+    const nm = T35.roster[5].name;
+    await pickOpt(p, 'pkMash', nm.split(' ')[1], nm);
+    await p.fill('#fKlass', 'ח2');
+    await p.waitForFunction(() => FORM && FORM.row && FORM.autoAt, null, { timeout: 5000 }).catch(() => {});
+    ok(await p.evaluate(n => D.obs.length === n + 1 && FORM.row && ST.view === 'form', n0), 'נשמרה טיוטה בגיליון בלי לצאת מהטופס');
+    ok(/נשמר אוטומטית/.test(await txt(p, '#fAuto')), 'מוצג "נשמר אוטומטית"');
+    const row = await p.evaluate(() => FORM.row);
+    await p.fill('#fKlass', 'ח3');
+    await p.waitForFunction(() => FORM && !FORM.dirty, null, { timeout: 5000 }).catch(() => {});
+    ok(await p.evaluate(n => D.obs.length === n + 1, n0) && await p.evaluate(r => X.byRow[r].k === 'ח3', row), 'שמירה נוספת מעדכנת את אותה שורה, לא יוצרת חדשה');
+    await rateAll(p, [4, 4, 4, 4, 4, 4]);
+    await p.click('[data-act="fSave"][data-fin="0"]'); await settle(p);
+    ok(await p.evaluate(n => D.obs.length === n + 1 && ST.view === 'obs', n0), 'שמירה ידנית אחרי שמירה אוטומטית — אין כפילות');
+    allErrors.push(...s35.errors); await s35.ctx.close();
   }
 
   sec('הזרקת קוד');

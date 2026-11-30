@@ -134,6 +134,15 @@ r = S.call(OBS, 'apiSetFeedback', [row1, fp1, 'כן']);
 ok(r.ok && main.getRange(row1, 38).getValue() === 'כן', 'סימון משוב נכתב');
 throws(() => S.call(OBS, 'apiSetFeedback', [row1, fp1, 'אולי']), /לא תקין/, 'ערך משוב לא חוקי');
 throws(() => S.call(OTHER, 'apiSetFeedback', [row1, fp1, 'כן']), /אין לך הרשאה/, 'זר לא מסמן משוב');
+{
+  r = S.call(OBS, 'apiSaveTalk', [row1, fp1, 'יעד: פתיחה עם מטרה', false]);
+  ok(r.ok && r.goals === 'יעד: פתיחה עם מטרה' && S.call(OBS, 'apiObservation', [row1, fp1]).x.goals === 'יעד: פתיחה עם מטרה', 'שיחת משוב: היעדים נשמרים בגיליון');
+  main.getRange(row1, 38).setValue('בהמשך');
+  r = S.call(OBS, 'apiSaveTalk', [row1, fp1, 'יעד: פתיחה עם מטרה', true]);
+  ok(r.fb === 'כן' && main.getRange(row1, 38).getValue() === 'כן', 'שיחת משוב: סימון שהמשוב הועבר');
+  throws(() => S.call(OTHER, 'apiSaveTalk', [row1, fp1, 'x', true]), /אין לך הרשאה/, 'זר לא שומר יעדים');
+  throws(() => S.call(OBS, 'apiSaveTalk', [row1, 'אחרת|2026-01-01', 'x', false]), /השתנתה/, 'שיחת משוב: טביעת אצבע שגויה נדחית');
+}
 
 section('משתמשים ותפקידים');
 let us = S.call(ADMIN, 'apiUsers');

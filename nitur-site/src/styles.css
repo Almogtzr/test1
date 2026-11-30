@@ -9,7 +9,7 @@
   --blue:#1C5CAB; --blue-mark:#2A78D6; --blue-wash:#E9F1FC; --blue-line:#BCD4F3;
   --red:#D03B3B; --red-wash:#FBEAEA; --orange:#EC835A; --orange-wash:#FDF0EA;
   --yellow:#FAB219; --yellow-wash:#FEF5DC; --green:#0CA30C; --green-wash:#E6F6E6;
-  --lime:#8CCB5E;
+  --lime:#8CCB5E; --lime-wash:#EEF7E6;
   --margin:#E7A7A7;
   --rail:#FFFFFF; --rail-ink:#465763;
   /* צבעי גשרים, מהלוגו */
@@ -643,3 +643,61 @@ body.stale .busy::after{content:"";position:absolute;inset-block:0;width:40%;bac
 .cmp-l.a{background:var(--wash)}
 .cmp-l.b{background:var(--g-cyan-wash)}
 .stack.big{height:26px}
+
+/* ---------- מצב כהה (בחירה אישית; ההדפסה תמיד בהירה) ---------- */
+.theme-t{display:inline-flex;align-items:center;gap:5px}
+.theme-t svg{width:14px;height:14px}
+@media screen{
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --ink:#E6EDF2; --ink-2:#B9C5CE; --ink-3:#9AA8B3;
+  --paper:#0F171D; --sheet:#17222A; --rule:#2E3C46; --rule-2:#23313A; --wash:#1C2932;
+  --blue:#8DBBF2; --blue-mark:#5B9BEA; --blue-wash:#17314F; --blue-line:#2D5079;
+  --red:#F28B8B; --red-wash:#3B2024; --orange:#F2A27E; --orange-wash:#3A2A20;
+  --yellow:#F5C04A; --yellow-wash:#38301A; --green:#6CD36C; --green-wash:#183320;
+  --lime:#9BD46F; --lime-wash:#22341C; --margin:#7A4545;
+  --rail:#131D24; --rail-ink:#B9C5CE;
+  --g-green:#93BA8C; --g-green-ink:#AED2A7; --g-green-wash:#1B2A1E;
+  --g-cyan:#2BBDF2; --g-cyan-ink:#7FD4F6; --g-cyan-wash:#11303D; --g-sky:#2A6A86;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 6px 18px -8px rgba(0,0,0,.5);
+  --btn:#2E6CC0;
+}
+[data-theme="dark"] body{background:var(--paper) linear-gradient(180deg,#132430 0,var(--paper) 320px) no-repeat}
+[data-theme="dark"] .btn.pri,[data-theme="dark"] .seg button.on,[data-theme="dark"] .rail nav .new,[data-theme="dark"] .tabbar .plus span.c{background:var(--btn);border-color:var(--btn);color:#fff}
+[data-theme="dark"] .rail nav .new:hover{background:#255BA6}
+[data-theme="dark"] .tabbar .dot,[data-theme="dark"] .rail nav .n,[data-theme="dark"] .tabs button .n{background:#C93A3A;color:#fff}
+[data-theme="dark"] .tip,[data-theme="dark"] .toast{background:#2B3B47;color:#F2F6F8}
+[data-theme="dark"] .toast.err{background:#9E2A2A}
+[data-theme="dark"] .ledger .f.good,[data-theme="dark"] .pf-c.up .ar,[data-theme="dark"] .st-state.ok{color:#7EDB7E}
+[data-theme="dark"] .chip.red,[data-theme="dark"] .sc.low,[data-theme="dark"] .pf-c.down .ar{color:#FFB4B4}
+[data-theme="dark"] .chart .thr-t{fill:#FFB4B4}
+[data-theme="dark"] .chip.orange{color:#FFC6AA}
+[data-theme="dark"] .chip.yellow,[data-theme="dark"] .wk i.p,[data-theme="dark"] .auto.warn .h,[data-theme="dark"] .stepper button.some .n,[data-theme="dark"] .st-state{color:#FFD98A}
+[data-theme="dark"] .chip.green,[data-theme="dark"] .sc.high,[data-theme="dark"] .wk i.f,[data-theme="dark"] .stepper button.done .n{color:#9EE79E}
+[data-theme="dark"] .act.red{--tone-ink:#FFB4B4}
+[data-theme="dark"] .act.yellow{--tone-ink:#FFD98A}
+[data-theme="dark"] .callout.warn,[data-theme="dark"] .auto.warn,[data-theme="dark"] .stepper button.some,[data-theme="dark"] .stepper button.some .n{border-color:#5E4E22}
+[data-theme="dark"] .callout.bad,[data-theme="dark"] .btn.danger{border-color:#6A3236}
+[data-theme="dark"] .callout.good,[data-theme="dark"] .stepper button.done,[data-theme="dark"] .stepper button.done .n{border-color:#2C5A33}
+[data-theme="dark"] .hero{border-color:#21404E;background:linear-gradient(120deg,#17222A 0%,var(--g-cyan-wash) 55%,var(--g-green-wash) 100%)}
+[data-theme="dark"] .hero .kicker{background:rgba(23,34,42,.75);border-color:#2C4630}
+[data-theme="dark"] .sheet.mine{border-color:#21404E}
+[data-theme="dark"] .stepper{background:linear-gradient(var(--paper) 80%,rgba(15,23,29,0))}
+[data-theme="dark"] .twrap::after{background:linear-gradient(to left,var(--sheet),rgba(23,34,42,0))}
+[data-theme="dark"] .stack i,[data-theme="dark"] .rate button.on:not(.r1):not(.na){color:#17252F}
+[data-theme="dark"] .s1{background:#E7A3A3}[data-theme="dark"] .s2{background:#EDBB9C}[data-theme="dark"] .s3{background:#EBD08A}[data-theme="dark"] .s4{background:#B9DC98}[data-theme="dark"] .s5{background:#8FCB8F}[data-theme="dark"] .s0{background:#4A5862}
+
+[data-theme="dark"] .form .step{color:#E39B9B}
+}
+
+/* תבנית שיחת משוב */
+.tk-s .hd{align-items:center}
+.tk-n{display:inline-flex;width:28px;height:28px;border-radius:50%;background:var(--g-green-wash);color:var(--g-green-ink);font-weight:700;align-items:center;justify-content:center;font-family:var(--serif)}
+.tk-l{margin:0 0 8px;padding-inline-start:20px;line-height:1.8}
+.tk-q{color:var(--ink-2);font-size:14px}
+.tk-tip{color:var(--g-cyan-ink);font-size:13.5px;margin:6px 0 0}
+.linkish{border:0;background:none;padding:0;color:var(--blue);text-decoration:underline;font:inherit}
+@media print{ .tk-lines{height:90px;background:repeating-linear-gradient(transparent 0 28px,#bbb 28px 29px)} #tkGoals{border:0;resize:none} }
+
+.auto-st{font-size:12px;color:var(--ink-3);min-height:0}
+.auto-st:empty{display:none}

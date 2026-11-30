@@ -19,7 +19,7 @@
   --blue:#1C5CAB; --blue-mark:#2A78D6; --blue-wash:#E9F1FC; --blue-line:#BCD4F3;
   --red:#D03B3B; --red-wash:#FBEAEA; --orange:#EC835A; --orange-wash:#FDF0EA;
   --yellow:#FAB219; --yellow-wash:#FEF5DC; --green:#0CA30C; --green-wash:#E6F6E6;
-  --lime:#8CCB5E;
+  --lime:#8CCB5E; --lime-wash:#EEF7E6;
   --margin:#E7A7A7;
   --rail:#FFFFFF; --rail-ink:#465763;
   /* צבעי גשרים, מהלוגו */
@@ -654,6 +654,64 @@ body.stale .busy::after{content:"";position:absolute;inset-block:0;width:40%;bac
 .cmp-l.b{background:var(--g-cyan-wash)}
 .stack.big{height:26px}
 
+/* ---------- מצב כהה (בחירה אישית; ההדפסה תמיד בהירה) ---------- */
+.theme-t{display:inline-flex;align-items:center;gap:5px}
+.theme-t svg{width:14px;height:14px}
+@media screen{
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --ink:#E6EDF2; --ink-2:#B9C5CE; --ink-3:#9AA8B3;
+  --paper:#0F171D; --sheet:#17222A; --rule:#2E3C46; --rule-2:#23313A; --wash:#1C2932;
+  --blue:#8DBBF2; --blue-mark:#5B9BEA; --blue-wash:#17314F; --blue-line:#2D5079;
+  --red:#F28B8B; --red-wash:#3B2024; --orange:#F2A27E; --orange-wash:#3A2A20;
+  --yellow:#F5C04A; --yellow-wash:#38301A; --green:#6CD36C; --green-wash:#183320;
+  --lime:#9BD46F; --lime-wash:#22341C; --margin:#7A4545;
+  --rail:#131D24; --rail-ink:#B9C5CE;
+  --g-green:#93BA8C; --g-green-ink:#AED2A7; --g-green-wash:#1B2A1E;
+  --g-cyan:#2BBDF2; --g-cyan-ink:#7FD4F6; --g-cyan-wash:#11303D; --g-sky:#2A6A86;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 6px 18px -8px rgba(0,0,0,.5);
+  --btn:#2E6CC0;
+}
+[data-theme="dark"] body{background:var(--paper) linear-gradient(180deg,#132430 0,var(--paper) 320px) no-repeat}
+[data-theme="dark"] .btn.pri,[data-theme="dark"] .seg button.on,[data-theme="dark"] .rail nav .new,[data-theme="dark"] .tabbar .plus span.c{background:var(--btn);border-color:var(--btn);color:#fff}
+[data-theme="dark"] .rail nav .new:hover{background:#255BA6}
+[data-theme="dark"] .tabbar .dot,[data-theme="dark"] .rail nav .n,[data-theme="dark"] .tabs button .n{background:#C93A3A;color:#fff}
+[data-theme="dark"] .tip,[data-theme="dark"] .toast{background:#2B3B47;color:#F2F6F8}
+[data-theme="dark"] .toast.err{background:#9E2A2A}
+[data-theme="dark"] .ledger .f.good,[data-theme="dark"] .pf-c.up .ar,[data-theme="dark"] .st-state.ok{color:#7EDB7E}
+[data-theme="dark"] .chip.red,[data-theme="dark"] .sc.low,[data-theme="dark"] .pf-c.down .ar{color:#FFB4B4}
+[data-theme="dark"] .chart .thr-t{fill:#FFB4B4}
+[data-theme="dark"] .chip.orange{color:#FFC6AA}
+[data-theme="dark"] .chip.yellow,[data-theme="dark"] .wk i.p,[data-theme="dark"] .auto.warn .h,[data-theme="dark"] .stepper button.some .n,[data-theme="dark"] .st-state{color:#FFD98A}
+[data-theme="dark"] .chip.green,[data-theme="dark"] .sc.high,[data-theme="dark"] .wk i.f,[data-theme="dark"] .stepper button.done .n{color:#9EE79E}
+[data-theme="dark"] .act.red{--tone-ink:#FFB4B4}
+[data-theme="dark"] .act.yellow{--tone-ink:#FFD98A}
+[data-theme="dark"] .callout.warn,[data-theme="dark"] .auto.warn,[data-theme="dark"] .stepper button.some,[data-theme="dark"] .stepper button.some .n{border-color:#5E4E22}
+[data-theme="dark"] .callout.bad,[data-theme="dark"] .btn.danger{border-color:#6A3236}
+[data-theme="dark"] .callout.good,[data-theme="dark"] .stepper button.done,[data-theme="dark"] .stepper button.done .n{border-color:#2C5A33}
+[data-theme="dark"] .hero{border-color:#21404E;background:linear-gradient(120deg,#17222A 0%,var(--g-cyan-wash) 55%,var(--g-green-wash) 100%)}
+[data-theme="dark"] .hero .kicker{background:rgba(23,34,42,.75);border-color:#2C4630}
+[data-theme="dark"] .sheet.mine{border-color:#21404E}
+[data-theme="dark"] .stepper{background:linear-gradient(var(--paper) 80%,rgba(15,23,29,0))}
+[data-theme="dark"] .twrap::after{background:linear-gradient(to left,var(--sheet),rgba(23,34,42,0))}
+[data-theme="dark"] .stack i,[data-theme="dark"] .rate button.on:not(.r1):not(.na){color:#17252F}
+[data-theme="dark"] .s1{background:#E7A3A3}[data-theme="dark"] .s2{background:#EDBB9C}[data-theme="dark"] .s3{background:#EBD08A}[data-theme="dark"] .s4{background:#B9DC98}[data-theme="dark"] .s5{background:#8FCB8F}[data-theme="dark"] .s0{background:#4A5862}
+
+[data-theme="dark"] .form .step{color:#E39B9B}
+}
+
+/* תבנית שיחת משוב */
+.tk-s .hd{align-items:center}
+.tk-n{display:inline-flex;width:28px;height:28px;border-radius:50%;background:var(--g-green-wash);color:var(--g-green-ink);font-weight:700;align-items:center;justify-content:center;font-family:var(--serif)}
+.tk-l{margin:0 0 8px;padding-inline-start:20px;line-height:1.8}
+.tk-q{color:var(--ink-2);font-size:14px}
+.tk-tip{color:var(--g-cyan-ink);font-size:13.5px;margin:6px 0 0}
+.linkish{border:0;background:none;padding:0;color:var(--blue);text-decoration:underline;font:inherit}
+@media print{ .tk-lines{height:90px;background:repeating-linear-gradient(transparent 0 28px,#bbb 28px 29px)} #tkGoals{border:0;resize:none} }
+
+.auto-st{font-size:12px;color:var(--ink-3);min-height:0}
+.auto-st:empty{display:none}
+
 </style>
 </head>
 <body>
@@ -689,7 +747,7 @@ var ST = {
 };
 var ACT = {}, VIEWS = {}, CH = {}, INP = {};
 /* גרסת הממשק — חייבת להיות זהה ל-WEB.VERSION בשרת. BUILD נכתב בזמן הבנייה. */
-var UI_VERSION = '3.2', BUILD = '2026-11-30 (b17bb7b)';
+var UI_VERSION = '3.2', BUILD = '2026-11-30 (2091382)';
 
 function $(s, el) { return (el || document).querySelector(s); }
 function $$(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }
@@ -740,6 +798,9 @@ var IC = {
   more: '<circle cx="5" cy="12" r="1.300"/><circle cx="12" cy="12" r="1.300"/><circle cx="19" cy="12" r="1.300"/>',
   back: '<path d="M9 6l6 6-6 6"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',
+  moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  talk: '<path d="M4 5h16v10H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
   send: '<path d="M21 3 10 14"/><path d="M21 3 14.5 21l-4.5-7-7-4.5z"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
   refresh: '<path d="M20 11a8 8 0 1 0-2.300 6.300"/><path d="M20 5v6h-6"/>',
@@ -953,7 +1014,7 @@ function dots(v) {
 function crCell(v) {
   if (v === null || v === undefined) return '—';
   var r = Math.max(1, Math.min(5, Math.round(v)));
-  var bg = ['', 'var(--red-wash)', 'var(--orange-wash)', 'var(--yellow-wash)', '#EEF7E6', 'var(--green-wash)'][r];
+  var bg = ['', 'var(--red-wash)', 'var(--orange-wash)', 'var(--yellow-wash)', 'var(--lime-wash)', 'var(--green-wash)'][r];
   return '<span class="cr" style="background:' + bg + '">' + (Math.round(v * 10) / 10) + '</span>';
 }
 
@@ -1955,7 +2016,7 @@ function loadDetail(r) {
   call('apiObservation', Number(r), fpOf(o)).then(function (full) {
     delete DETAIL['_' + r];
     DETAIL[r] = full.x;
-    if ((ST.view === 'obs' && String(ST.p.r) === String(r)) || (ST.view === 'form' && FORM && String(FORM.prevR) === String(r))) render();
+    if (((ST.view === 'obs' || ST.view === 'talk') && String(ST.p.r) === String(r)) || (ST.view === 'form' && FORM && String(FORM.prevR) === String(r))) render();
   }).catch(function (e) {
     delete DETAIL['_' + r];
     DETAIL[r] = { err: cleanErr(e), details: [] };
@@ -1977,6 +2038,7 @@ VIEWS.obs = function () {
     (o.e ? '<button type="button" class="btn pri" data-act="editObs" data-r="' + o.r + '">' + ic('edit') + (o.dn ? 'עריכה' : 'המשך מילוי') + '</button>' : '') +
     (o.doc ? '<a class="btn" href="' + esc(o.doc) + '" target="_blank" rel="noopener">' + ic('doc') + 'דוח משוב</a>' : '') +
     (o.dn && D.user.canWrite ? '<button type="button" class="btn" data-act="sendFb" data-r="' + o.r + '">' + ic('send') + 'שלח למש"קית</button>' : '') +
+    (o.dn ? '<button type="button" class="btn" data-act="go" data-v="talk" data-r="' + o.r + '">' + ic('talk') + 'הכנה לשיחת משוב</button>' : '') +
     '<button type="button" class="btn" data-act="print">' + ic('print') + 'הדפסה</button>' +
     (D.user.isAdmin ? '<button type="button" class="btn danger" data-act="delObs" data-r="' + o.r + '">' + ic('trash') + 'מחיקה</button>' : '') +
     '</div></div>';
@@ -2106,6 +2168,63 @@ ACT.bestSave = function (el) {
   }).catch(function (e) { el.disabled = false; fail(e); });
 };
 
+
+/* ---------- תבנית לשיחת משוב ----------
+   מבנה קבוע לשיחה עם המש"קית, בנוי מהתצפית עצמה: מה עבד, מוקד אחד לשיפור,
+   מה קרה עם היעדים הקודמים, ויעדים חדשים שנשמרים לתצפית הבאה. */
+VIEWS.talk = function () {
+  var o = X.byRow[ST.p.r], cfg = D.cfg, cr = cfg.criteria;
+  var back = '<button type="button" class="back no-print" data-act="go" data-v="obs" data-r="' + (o ? o.r : '') + '">' + ic('back') + 'חזרה לתצפית</button>';
+  if (!o) return back + '<div class="sheet"><div class="empty">התצפית לא נמצאה.</div></div>';
+  var x = DETAIL[o.r];
+  if (!x) { loadDetail(o.r); return back + '<div class="sheet"><div class="spin">טוען…</div></div>'; }
+  if (x.err) return back + '<div class="sheet"><div class="empty">' + esc(x.err) + '</div></div>';
+  var t = function (v) { return v && v !== '-' ? String(v) : ''; };
+  var idx = cr.map(function (c, i) { return i; }).filter(function (i) { return typeof o.c[i] === 'number'; });
+  var hi = idx.slice().sort(function (a, b) { return o.c[b] - o.c[a]; }).slice(0, 2);
+  var lo = idx.slice().sort(function (a, b) { return o.c[a] - o.c[b]; }).filter(function (i) { return hi.indexOf(i) === -1; }).slice(0, 2);
+  var critLi = function (i) {
+    return '<li><b>' + esc(cr[i].label) + '</b> — ' + o.c[i] + ' מתוך 5' + (t(x.details && x.details[i]) ? '<div class="tk-q">"' + esc(t(x.details[i])) + '"</div>' : '') + '</li>';
+  };
+  var step = function (n, title, min, body) {
+    return '<section class="sheet tk-s"><div class="hd"><span class="tk-n">' + n + '</span><h2>' + title + '</h2><span class="note">' + min + '</span></div><div class="bd">' + body + '</div></section>';
+  };
+  var prev = X.byMash[o.m] ? X.byMash[o.m].filter(function (p) { return p.dn && p.d && p.d < o.d && p.r !== o.r; }).slice(-1)[0] : null;
+  var h = back + '<div class="ph"><div class="ph-t"><h1>הכנה לשיחת משוב</h1><p class="lead">' + esc(o.m) + ' · תצפית מ-' + fmtD(o.d) + (o.ob ? ' · ' + esc(o.ob) : '') + ' · ציון ' + f1(o.s) + '</p></div>' +
+    '<span class="sp"></span><button type="button" class="btn no-print" data-act="print">' + ic('print') + 'הדפסה</button></div>';
+  h += '<div class="callout no-print"><div class="x">שיחה של 15–20 דקות, עדיף עד שבוע מהתצפית. מוקד אחד לשיפור עדיף על רשימה ארוכה. המש"קית מדברת יותר ממך.</div></div>';
+  h += step(1, 'פתיחה', '2 דקות', '<ul class="tk-l"><li>"איך הרגשת בשיעור? מה לדעתך הלך טוב?"</li><li>"היה רגע שהיית רוצה לעשות אחרת?"</li></ul>');
+  h += step(2, 'מה עבד', '4 דקות', (hi.length ? '<ul class="tk-l">' + hi.map(critLi).join('') + '</ul>' : '') +
+    (t(x.keep) ? '<div class="txt-b"><h3>נקודות לשימור</h3><div class="txt">' + esc(t(x.keep)) + '</div></div>' : '') +
+    '<p class="tk-tip">לתת דוגמה ספציפית מהשיעור — לא רק "היה טוב".</p>');
+  h += step(3, 'מוקד לשיפור', '6 דקות', (lo.length ? '<ul class="tk-l">' + lo.map(critLi).join('') + '</ul>' : '') +
+    (t(x.improve) ? '<div class="txt-b"><h3>נקודות לשיפור</h3><div class="txt">' + esc(t(x.improve)) + '</div></div>' : '') +
+    (lo.length && (cr[lo[0]].bank || []).length ? '<div class="txt-b"><h3>רעיונות מבנק ההמלצות — ' + esc(cr[lo[0]].label) + '</h3><ul class="tk-l">' + cr[lo[0]].bank.slice(0, 3).map(function (b) { return '<li>' + esc(b) + '</li>'; }).join('') + '</ul></div>' : '') +
+    '<p class="tk-tip">לשאול לפני שמציעים: "מה לדעתך יכול לעזור כאן?"</p>');
+  var fo = (o.fo ? '<p><span class="chip ' + followCls(o.fo) + '">' + esc(o.fo) + '</span></p>' : '') + (t(x.followNote) ? '<div class="txt">' + esc(t(x.followNote)) + '</div>' : '');
+  h += step(4, 'מה קרה עם היעדים הקודמים', '3 דקות', fo || (prev ? '<p class="muted">בתצפית הזו לא סומן מעקב. אפשר לפתוח את <button type="button" class="linkish" data-act="go" data-v="obs" data-r="' + prev.r + '">התצפית הקודמת מ-' + fmtD(prev.d) + '</button>.</p>' : '<p class="muted">זו התצפית הראשונה עליה — אין יעדים קודמים.</p>'));
+  var can = o.e || D.user.canWrite;
+  h += step(5, 'סיכום ויעדים', '3 דקות',
+    '<p class="sub">1–2 יעדים ממוקדים ומדידים, בניסוח של המש"קית. הם יוצגו בתצפית הבאה עליה.</p>' +
+    '<textarea id="tkGoals" class="in" rows="4" aria-label="יעדים שסוכמו"' + (can ? '' : ' disabled') + ' placeholder="למשל: לפתוח כל שיעור במטרה כתובה על הלוח">' + esc(t(x.goals)) + '</textarea>' +
+    '<div class="print-only tk-lines"></div>' +
+    (can ? '<div class="row-btns no-print">' + (o.fb !== 'כן' ? '<label class="chk"><input type="checkbox" id="tkMark" checked> השיחה התקיימה — לסמן שהמשוב הועבר</label>' : '') +
+      '<button type="button" class="btn pri" data-act="talkSave" data-r="' + o.r + '">' + ic('check') + 'שמור</button></div>' : ''));
+  h += step(6, 'סגירה', '1 דקה', '<ul class="tk-l"><li>"מה את לוקחת מהשיחה?"</li><li>לקבוע מתי התצפית הבאה ומה נבדוק בה.</li></ul>');
+  return h;
+};
+ACT.talkSave = function (el) {
+  var o = X.byRow[el.dataset.r]; if (!o) return;
+  var goals = ($('#tkGoals') || {}).value || '', mark = !!($('#tkMark') && $('#tkMark').checked);
+  el.disabled = true;
+  call('apiSaveTalk', o.r, fpOf(o), goals, mark).then(function (res) {
+    if (DETAIL[o.r]) DETAIL[o.r].goals = res.goals;
+    if (res.fb) o.fb = res.fb; if (res.fd) o.fd = res.fd;
+    recompute(); go('obs', { r: o.r });
+    toast(mark ? 'היעדים נשמרו והמשוב סומן כהועבר' : 'היעדים נשמרו');
+  }).catch(function (e) { el.disabled = false; fail(e); });
+};
+
 /* ==========================================================================
    טופס התצפית
    ========================================================================== */
@@ -2182,6 +2301,7 @@ var _draftT = null;
 function formTouch() {
   if (!FORM) return;
   FORM.dirty = true;
+  FORM.ver = (FORM.ver || 0) + 1;
   updSteps();
   clearTimeout(_draftT);
   _draftT = setTimeout(function () {
@@ -2302,7 +2422,7 @@ VIEWS.form = function () {
   h += '<div class="fld"><label for="fGoals">יעדים שסוכמו עם המש"קית <span class="opt">יוצגו בתצפית הבאה עליה</span></label><textarea id="fGoals" class="in" data-f="goals" placeholder="1–2 יעדים ממוקדים לתקופה הקרובה">' + esc(f.goals) + '</textarea></div>';
   h += '</div></div>';
 
-  h += '<div class="savebar"><div class="s"><div id="fScore">' + scoreBar() + '</div><div class="miss-line" id="fMissing" aria-live="polite"></div></div>' +
+  h += '<div class="savebar"><div class="s"><div id="fScore">' + scoreBar() + '</div><div class="miss-line" id="fMissing" aria-live="polite"></div><div class="auto-st" id="fAuto" aria-live="polite">' + autoLine() + '</div></div>' +
     (FORM.wasDone
       ? '<button type="button" class="btn pri" data-act="fSave" data-fin="1"' + (FORM.saving ? ' disabled' : '') + '>שמור שינויים</button>'
       : '<button type="button" class="btn" data-act="fSave" data-fin="0"' + (FORM.saving ? ' disabled' : '') + '>שמור טיוטה</button>' +
@@ -2653,6 +2773,45 @@ ACT.fJump = function (el) {
   var f = t.querySelector('button.in,input,select,textarea,.rate button');
   if (f) setTimeout(function () { try { f.focus({ preventScroll: true }); } catch (e) {} }, 350);
 };
+
+
+/* ---------- שמירה אוטומטית לשרת ----------
+   כל דקה, אם יש שינויים ונבחרו מש"קית ותאריך — נשמרת טיוטה בגיליון בשקט,
+   בלי לצאת מהטופס. כך גם אם הטלפון נסגר, התצפית לא הולכת לאיבוד.
+   תצפית שכבר הסתיימה לא נשמרת אוטומטית (עריכה שלה נשמרת רק בלחיצה). */
+var AUTO_MS = window.__AUTOSAVE_MS || 60000;
+function autoLine() {
+  if (!FORM) return '';
+  if (FORM.autoErr) return 'השמירה האוטומטית נכשלה — שמור ידנית';
+  return FORM.autoAt ? 'נשמר אוטומטית ב-' + FORM.autoAt : '';
+}
+function autoSave() {
+  var F = FORM;
+  if (!F || !F.dirty || F.saving || F.loading || F.saved || F.autoBusy || F.wasDone || F.noAuto) return;
+  if (!F.f.mashakit || !F.f.date || ST.view !== 'form') return;
+  var ver = F.ver;
+  F.autoBusy = true;
+  call('apiSave', { row: F.row, fp: F.fp, v: F.v, finish: false, force: false, auto: true, f: F.f }).then(function (res) {
+    F.autoBusy = false;
+    if (FORM !== F) return;
+    if (res && res.dup) { F.noAuto = true; return; }
+    var o = res.obs;
+    DETAIL[o.r] = o.x;
+    F.v = o.x && o.x.v || null; delete o.x;
+    var at = -1;
+    D.obs.forEach(function (x, i) { if (x.r === o.r) at = i; });
+    if (at >= 0) D.obs[at] = o; else D.obs.push(o);
+    F.row = o.r; F.fp = fpOf(o); F.key = 'r' + o.r; F.autoErr = false;
+    if (F.ver === ver) { F.dirty = false; lsDel(DRAFT_KEY); }
+    var d = new Date(); F.autoAt = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+    recompute();
+    var el = document.getElementById('fAuto'); if (el) el.textContent = autoLine();
+  }).catch(function () {
+    F.autoBusy = false; F.autoErr = true;
+    var el = document.getElementById('fAuto'); if (el) el.textContent = autoLine();
+  });
+}
+setInterval(autoSave, AUTO_MS);
 
 /* ==========================================================================
    מסכים: מש"קיות, כרטיס מש"קית
@@ -3955,7 +4114,8 @@ function buildChrome() {
   rail += '</nav><div class="me"><b title="' + esc(u.email) + '">' + esc(who) + '</b>' + esc(u.role) + (u.role === 'מנה"ד מחוזי' && u.scope ? ', ' + esc(u.scope) : '') +
     '<br><button type="button" data-act="refresh">רענן נתונים</button>' +
     (u.via === 'code' ? ' · <button type="button" data-act="logout">יציאה</button>' : '') +
-    '<br><button type="button" data-act="go" data-v="a11y">הצהרת נגישות</button></div>';
+    '<br><button type="button" data-act="go" data-v="a11y">הצהרת נגישות</button>' +
+    '<br><button type="button" class="theme-t" data-act="theme" aria-pressed="' + isDark() + '">' + ic(isDark() ? 'sun' : 'moon') + (isDark() ? 'מצב בהיר' : 'מצב כהה') + '</button></div>';
   $('#rail').innerHTML = rail;
 
   $('#topbar').innerHTML = logoImg('top-logo') + '<div class="brand">' + esc(D.cfg.title) + '</div>' +
@@ -3991,6 +4151,7 @@ ACT.moreMenu = function () {
       '<button type="button" class="opt" data-act="refresh"><b>רענן נתונים</b><span>טוען מחדש מהגיליון</span></button>' +
       (D.user.via === 'code' ? '<button type="button" class="opt" data-act="logout"><b>יציאה</b><span>' + esc(D.user.email) + '</span></button>' : '') +
       '<button type="button" class="opt" data-act="appHow"><b>התקנה כאפליקציה</b><span>אייקון במסך הבית של הטלפון</span></button>' +
+      '<button type="button" class="opt" data-act="theme" aria-pressed="' + isDark() + '"><b>' + (isDark() ? 'מצב בהיר' : 'מצב כהה') + '</b><span>' + (isDark() ? 'חזרה לרקע לבן' : 'רקע כהה, נוח בערב ובחושך') + '</span></button>' +
       '<button type="button" class="opt" data-act="go" data-v="a11y"><b>הצהרת נגישות</b><span>נגישות האתר ופנייה בנושא</span></button></div>' +
       '<div class="df"><span class="sub">' + esc(D.user.email || 'אורח') + ' · ' + esc(D.user.role) + ' · גרסה ' + esc(UI_VERSION) + '</span></div>'
   });
@@ -4277,6 +4438,24 @@ document.addEventListener('keydown', function (ev) {
   if (t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT') return;
   ev.preventDefault(); ACT.gSearch();
 });
+
+
+/* ---------- מצב כהה: בחירה אישית, נשמרת במכשיר ---------- */
+function isDark() { return document.documentElement.getAttribute('data-theme') === 'dark'; }
+function applyTheme(t) {
+  if (t === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+  else document.documentElement.removeAttribute('data-theme');
+  var m = document.querySelector('meta[name="theme-color"]');
+  if (m) m.setAttribute('content', t === 'dark' ? '#0F171D' : '#6C9066');
+}
+try { applyTheme(localStorage.getItem('nitur_theme')); } catch (e) { }
+ACT.theme = function () {
+  var t = isDark() ? 'light' : 'dark';
+  applyTheme(t);
+  try { localStorage.setItem('nitur_theme', t); } catch (e) { }
+  if (_dlg) closeDlg(null);
+  buildChrome(); render();
+};
 
 </script>
 </body>

@@ -62,6 +62,7 @@ async function open(opts) {
   await page.addInitScript(SHIM);
   // בבדיקות: הודעות נשארות על המסך יותר זמן, כדי שמחשב איטי לא יפספס אותן
   await page.addInitScript(() => { window.__TOAST_MS = 20000; });
+  if (opts.init) await page.addInitScript(opts.init);
   await page.addInitScript(e => { window.__EMAIL = e; }, opts.email === undefined ? 'almogt@cyber.org.il' : opts.email);
   await page.goto('file://' + HTML);
   await page.waitForFunction(() => !document.getElementById('gate') || document.getElementById('gate').hidden || /אין הרשאה|לא זוהה|נסה שוב|כניסה לאתר|קוד בן 6/.test(document.getElementById('gateMsg').textContent), null, { timeout: 15000 });
