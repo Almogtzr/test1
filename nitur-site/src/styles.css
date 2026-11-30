@@ -393,6 +393,19 @@ td .cr{display:inline-block;min-width:34px;padding:1px 5px;border-radius:3px;tex
   .print-only{display:block}
   .ledger{border-color:#999}
   a{color:inherit}
+  .print-head{display:flex!important;align-items:center;gap:14px;border-bottom:2px solid var(--g-green);padding-bottom:8px;margin-bottom:14px}
+  .print-head .ph-logo{height:46px;width:auto}
+  .print-head b{display:block;font-family:var(--serif);font-size:20px}
+  .print-head span{font-size:11px;color:#444}
+  .tabs,.stepper,.dash .btn,.sheet .hd .btn,.twrap::after{display:none!important}
+  .tw{overflow:visible!important}
+  table.t{font-size:11px}
+  table.t th,table.t td{padding:4px 6px}
+  table.t tr{break-inside:avoid}
+  .tw table.t th:first-child,.tw table.t td:first-child{position:static!important;box-shadow:none!important}
+  .dash,.cols{display:block!important}
+  .dash>.sheet,.cols>*{margin-bottom:10px}
+  @page{margin:14mm 12mm}
 }
 
 
@@ -601,3 +614,18 @@ body.stale .busy::after{content:"";position:absolute;inset-block:0;width:40%;bac
 .miss-line{font-size:12px;color:var(--ink-2);margin-top:2px}
 .rate-ends{margin-top:5px}
 .rate button{min-height:52px}
+
+/* חיפוש גלובלי */
+.gsearch{display:flex;align-items:center;gap:8px;margin:0 16px 12px;padding:8px 12px;border:1px solid var(--rule);border-radius:10px;background:var(--wash);color:var(--ink-2);font-size:14px;text-align:start}
+.gsearch svg{width:17px;height:17px}
+.gsearch span{flex:1}
+.gsearch kbd{font-family:inherit;font-size:11px;border:1px solid var(--rule);border-radius:4px;padding:0 5px;background:var(--sheet)}
+.gsearch:hover{border-color:var(--g-cyan)}
+.top-search{border:0;background:none;padding:6px;color:var(--ink-2);display:flex}
+.top-search svg{width:22px;height:22px}
+.gs-g{font-size:12px;font-weight:700;color:var(--g-green-ink);padding:10px 16px 4px;border-top:1px solid var(--rule-2)}
+.gs-g:first-child{border-top:0}
+.gs-hint{padding:16px}
+/* כותרת עם בורר תקופה */
+.sec-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.sec-row .sec-t{margin:0}

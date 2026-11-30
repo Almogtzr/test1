@@ -475,12 +475,13 @@ REP.follow = function () {
 
 
 /* שינוי בין תצפיות רצופות של אותה מש"קית (משמש בדוח ובמסך הבית) */
-function pairStats() {
+function pairStats(keep) {
   var cr = D.cfg.criteria, pairs = 0, up = 0, dsum = 0, cd = cr.map(function () { return { n: 0, sum: 0, up: 0 }; });
   Object.keys(X.byMash).forEach(function (n) {
     var l = X.byMash[n].filter(function (o) { return o.dn && o.d; }).slice().sort(function (a, b) { return a.d < b.d ? -1 : (a.d > b.d ? 1 : a.r - b.r); });
     for (var i = 1; i < l.length; i++) {
       var p = l[i - 1], c = l[i];
+      if (keep && !keep(c)) continue;
       if (p.s !== null && c.s !== null) { pairs++; dsum += c.s - p.s; if (c.s > p.s) up++; }
       cr.forEach(function (x, k) {
         if (typeof p.c[k] === 'number' && typeof c.c[k] === 'number') { cd[k].n++; cd[k].sum += c.c[k] - p.c[k]; if (c.c[k] > p.c[k]) cd[k].up++; }

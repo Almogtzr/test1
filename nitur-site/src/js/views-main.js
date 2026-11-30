@@ -125,7 +125,13 @@ VIEWS.home = function () {
 
 /* ---------- דשבורד: נקודות עניין לכולם ---------- */
 function dashboard() {
-  var cfg = D.cfg, cr = cfg.criteria, nat = X.nat, list = X.valid;
+  var cfg = D.cfg, cr = cfg.criteria, per = ST.dashP || 'all';
+  var list = X.valid.filter(function (o) { return inPeriod(o, per); });
+  var nat = agg(list);
+  if (!list.length) {
+    return '<div class="sec-row"><h2 class="sec-t">במבט רחב</h2>' + seg('dashP', per, PERIODS) + '</div>' +
+      '<div class="sheet"><div class="empty">אין תצפיות בתקופה הזו.</div></div>';
+  }
   var card = function (cls, title, body, more) {
     return '<div class="sheet dw ' + cls + '"><div class="hd"><h2>' + title + '</h2><span class="sp"></span>' + (more || '') + '</div><div class="bd">' + body + '</div></div>';
   };
@@ -160,7 +166,7 @@ function dashboard() {
       '<p class="dw-foot">' + (due.length - done) + ' משובים עוד לא סומנו</p>', link('listFilter', 'לרשימה', 'data-st="nofb"')));
   }
   // 5. שיפור בין תצפיות
-  var PS = pairStats();
+  var PS = pairStats(function (o) { return inPeriod(o, per); });
   if (PS.pairs) {
     var upc = Math.round(PS.up / PS.pairs * 100), best = null, bi = -1;
     PS.cd.forEach(function (x, i) { if (x.n && (best === null || x.sum / x.n > best)) { best = x.sum / x.n; bi = i; } });
@@ -179,9 +185,10 @@ function dashboard() {
     '<p class="dw-foot">' + Object.keys(obs).length + ' מתצפתים פעילים' + (top.length ? '. הכי פעילים: ' + top.map(function (n) { return esc(n) + ' (' + obs[n] + ')'; }).join(', ') : '') + '</p>',
     link('repMonthGo', 'לפירוט החודש', 'data-k="' + mk + '"')));
 
-  return '<h2 class="sec-t">במבט רחב</h2><div class="dash">' + w.join('') + '</div>';
+  return '<div class="sec-row"><h2 class="sec-t">במבט רחב</h2>' + seg('dashP', per, PERIODS) + '</div><div class="dash">' + w.join('') + '</div>';
 }
 ACT.repTab = function (el) { ST.tab.rep = el.dataset.t; go('rep'); };
+ACT.dashP = function (el) { ST.dashP = el.dataset.val; render(); };
 ACT.repMonthGo = function (el) { ST.tab.rep = 'month'; ST.rep.month = el.dataset.k; go('rep'); };
 ACT.homeChart = function (el) { ST.homeChart = el.dataset.val; render(); };
 function alertLi(a) {

@@ -789,6 +789,41 @@ async function rateAll(p, vals) {
     allErrors.push(...s32.errors); await s32.ctx.close();
   }
 
+  sec('דשבורד לפי תקופה, כותרת הדפסה וחיפוש');
+  {
+    const s33 = await open({ browser, T, S }); const p = s33.page;
+    ok(await p.locator('.sec-row [data-act="dashP"]').count() === 3, 'בורר תקופה בדשבורד: הכל / החודש / 3 חודשים');
+    const nAll = await p.evaluate(() => X.valid.length), nM = await p.evaluate(() => X.valid.filter(o => inPeriod(o, 'm')).length);
+    await p.click('[data-act="dashP"][data-val="m"]'); await settle(p);
+    ok(await p.evaluate(() => ST.dashP === 'm') && await p.locator('[data-act="dashP"][data-val="m"].on').count() === 1, 'בחירת "החודש" נשמרת ומסומנת');
+    ok(nM === 0 ? /אין תצפיות בתקופה/.test(await txt(p, '#main')) : await p.locator('.dash .dw').count() === 6, 'הדשבורד מסונן לתקופה (' + nM + ' מתוך ' + nAll + ')');
+    await p.click('[data-act="dashP"][data-val="all"]'); await settle(p);
+    ok(/הופק/.test(await p.evaluate(() => document.getElementById('printHead').textContent)) && await p.locator('#printHead img').count() === 1, 'כותרת הדפסה עם לוגו ותאריך הפקה');
+    ok(!(await p.locator('#printHead').isVisible()), 'כותרת ההדפסה מוסתרת על המסך');
+    await p.evaluate(() => { ST.tab.rep = 'crit'; go('rep'); }); await settle(p);
+    ok(/דוחות|קריטריון/.test(await p.evaluate(() => document.getElementById('printHead').textContent)), 'כותרת ההדפסה מתעדכנת לפי הדוח והלשונית');
+    await p.emulateMedia({ media: 'print' });
+    ok(await p.locator('#printHead').isVisible() && !(await p.locator('.rail').isVisible()), 'בהדפסה: הכותרת מופיעה והתפריט נעלם');
+    await p.emulateMedia({ media: 'screen' });
+    await p.evaluate(() => go('home')); await settle(p);
+    await p.keyboard.press('/'); await p.waitForTimeout(200);
+    ok(await p.locator('#gsQ').count() === 1, 'מקש / פותח חיפוש');
+    const m = await p.evaluate(() => X.valid[0].m), sc = await p.evaluate(() => X.valid.find(o => o.sc).sc);
+    await p.fill('#gsQ', m.split(' ')[0]); await p.waitForTimeout(150);
+    ok(await p.locator('#gsRes [data-v="card"]').count() >= 1 && /מש"קיות/.test(await txt(p, '#gsRes')), 'חיפוש לפי שם מוצא מש"קית');
+    await p.locator('#gsRes [data-v="card"]').first().click(); await settle(p);
+    ok(await p.evaluate(() => ST.view === 'card'), 'לחיצה על תוצאה פותחת את הכרטיס');
+    await p.click('.gsearch'); await p.waitForTimeout(200);
+    await p.fill('#gsQ', sc); await p.waitForTimeout(150);
+    ok(/בתי ספר/.test(await txt(p, '#gsRes')), 'חיפוש לפי בית ספר');
+    await p.locator('#gsRes [data-act="gsList"]').first().click(); await settle(p);
+    ok(await p.evaluate(s => ST.view === 'list' && ST.list.q === s, sc), 'בית ספר פותח את רשימת התצפיות מסוננת');
+    await p.click('.gsearch'); await p.waitForTimeout(200);
+    await p.fill('#gsQ', 'זזזזזז'); await p.waitForTimeout(150);
+    ok(/לא נמצא/.test(await txt(p, '#gsRes')), 'אין תוצאות — הודעה');
+    allErrors.push(...s33.errors); await s33.ctx.close();
+  }
+
   sec('הזרקת קוד');
   const T2 = build({ obs: 4, edge: false });
   T2.wb.getSheetByName('ניטור תצפיות').getRange(5, 3).setValue('<img src=x onerror="window.__xss=1">');

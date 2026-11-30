@@ -13,7 +13,8 @@ function navItems() { return NAV.filter(function (n) { return n[0] !== 'adm' || 
 
 function buildChrome() {
   var u = D.user, who = u.name || (u.email ? u.email.split('@')[0] : 'אורח');
-  var rail = '<div class="rail-top">' + logoImg('rail-logo') + '<div class="brand">' + esc(D.cfg.title) + '</div></div><nav aria-label="ניווט ראשי">';
+  var rail = '<div class="rail-top">' + logoImg('rail-logo') + '<div class="brand">' + esc(D.cfg.title) + '</div></div>' +
+    '<button type="button" class="gsearch" data-act="gSearch">' + ic('search') + '<span>חיפוש</span><kbd>/</kbd></button><nav aria-label="ניווט ראשי">';
   if (u.canWrite) rail += '<button type="button" class="new" data-act="newObs">' + ic('plus') + 'תצפית חדשה</button>';
   navItems().forEach(function (n) {
     if (n[0] === 'adm') rail += '<div class="gap"></div>';
@@ -25,7 +26,8 @@ function buildChrome() {
     '<br><button type="button" data-act="go" data-v="a11y">הצהרת נגישות</button></div>';
   $('#rail').innerHTML = rail;
 
-  $('#topbar').innerHTML = logoImg('top-logo') + '<div class="brand">' + esc(D.cfg.title) + '</div><div class="me"><b>' + esc(who) + '</b>' + esc(u.role) + '</div>';
+  $('#topbar').innerHTML = logoImg('top-logo') + '<div class="brand">' + esc(D.cfg.title) + '</div>' +
+    '<button type="button" class="top-search" data-act="gSearch" aria-label="חיפוש">' + ic('search') + '</button><div class="me"><b>' + esc(who) + '</b>' + esc(u.role) + '</div>';
 
   var tb = '<button type="button" data-nav="home" data-act="go" data-v="home">' + ic('home') + 'בית</button>' +
     '<button type="button" data-nav="list" data-act="go" data-v="list">' + ic('list') + 'תצפיות</button>';
@@ -36,6 +38,7 @@ function buildChrome() {
 }
 function afterRender() {
   twInit();
+  printHead();
   if (ST.view === 'form' && typeof updSteps === 'function') updSteps();
   if (!X) return;
   var crit = X.alerts.filter(function (a) { return a.sev === 1; }).length;
@@ -272,3 +275,73 @@ function appTipHtml() {
   return '<div class="callout apptip no-print"><div class="x"><b>רוצים את ניטור התצפיות כאפליקציה בטלפון?</b><br>אפשר להוסיף אייקון למסך הבית ולפתוח בלחיצה אחת.' +
     '<div class="row-btns"><button type="button" class="btn sm pri" data-act="appHow">איך מוסיפים</button><button type="button" class="btn sm" data-act="appTipClose">לא עכשיו</button></div></div></div>';
 }
+
+
+/* ---------- כותרת להדפסה: לוגו, שם הדוח, מסננים, תאריך ומי הפיק ---------- */
+function printHead() {
+  var el = document.getElementById('printHead');
+  if (!el || !D) return;
+  var h1 = $('#main h1, #main .name');
+  var title = h1 ? h1.textContent.trim() : '';
+  var tab = $('#main .tabs button.on');
+  var filt = $$('#main .bar select').map(function (s) { var o = s.options[s.selectedIndex]; return o && o.value ? o.textContent.trim() : ''; })
+    .concat($$('#main .bar .seg button.on').map(function (b) { return b.textContent.trim(); }))
+    .filter(function (x) { return x; });
+  el.innerHTML = logoImg('ph-logo') + '<div><b>' + esc(title + (tab ? ' — ' + tab.textContent.trim() : '')) + '</b>' +
+    '<span>ניטור תצפיות · תוכנית גשרים · הופק ' + fmtD(D.today) + (D.user.email ? ' · ' + esc(D.user.email) : '') +
+    (filt.length ? ' · ' + esc(filt.join(' · ')) : '') + '</span></div>';
+}
+
+
+/* ---------- חיפוש גלובלי: מש"קית, בית ספר, רשות, מתצפת, מנה"ד או תצפית ---------- */
+ACT.gSearch = function () {
+  openDlg({
+    title: 'חיפוש',
+    html: '<div class="search"><input class="in" type="search" id="gsQ" data-focus placeholder="שם מש&quot;קית, בית ספר, רשות, מתצפת, מנה&quot;ד…" autocomplete="off" aria-label="חיפוש"></div>' +
+      '<div class="opts gs-res" id="gsRes" role="list"><div class="muted gs-hint">הקלד לפחות 2 אותיות</div></div>'
+  });
+  var inp = document.getElementById('gsQ');
+  if (inp) inp.addEventListener('input', function () { gsRun(inp.value); });
+};
+function gsRun(q) {
+  var box = document.getElementById('gsRes'); if (!box) return;
+  q = norm(q).toLowerCase();
+  if (q.length < 2) { box.innerHTML = '<div class="muted gs-hint">הקלד לפחות 2 אותיות</div>'; return; }
+  var hit = function (s) { return s && norm(s).toLowerCase().indexOf(q) !== -1; };
+  var out = [];
+  var seen = {};
+  var add = function (g, t, s, attrs) { var k = g + '|' + t; if (seen[k]) return; seen[k] = 1; out.push({ g: g, t: t, s: s, a: attrs }); };
+  Object.keys(X.people || {}).concat(Object.keys(X.byMash || {})).forEach(function (n) {
+    if (hit(n)) { var p = person(n); add('מש"קיות', n, (p.ra || []).join(' / '), 'data-act="go" data-v="card" data-n="' + esc(n) + '"'); }
+  });
+  X.valid.forEach(function (o) {
+    if (hit(o.sc)) add('בתי ספר', o.sc, o.ra || '', 'data-act="gsList" data-q="' + esc(o.sc) + '"');
+    if (hit(o.ra)) add('רשויות', o.ra, '', 'data-act="gsList" data-q="' + esc(o.ra) + '"');
+    if (hit(o.ob)) add('מתצפתים', o.ob, o.ro || '', 'data-act="gsList" data-q="' + esc(o.ob) + '"');
+    if (hit(o.mn)) add('מנה"דים', o.mn, '', 'data-act="gsList" data-q="' + esc(o.mn) + '"');
+  });
+  X.valid.filter(function (o) { return hit(o.m) || hit(o.sc) || hit(o.ob); }).slice(0, 8).forEach(function (o) {
+    add('תצפיות', o.m + ' · ' + fmtD(o.d), [o.sc, o.ob].filter(Boolean).join(' · '), 'data-act="go" data-v="obs" data-r="' + o.r + '"');
+  });
+  if (!out.length) { box.innerHTML = '<div class="muted gs-hint">לא נמצא דבר</div>'; return; }
+  var order = ['מש"קיות', 'בתי ספר', 'רשויות', 'מנה"דים', 'מתצפתים', 'תצפיות'], h = '';
+  order.forEach(function (g) {
+    var l = out.filter(function (x) { return x.g === g; }).slice(0, 6);
+    if (!l.length) return;
+    h += '<div class="gs-g">' + esc(g) + '</div>' + l.map(function (x) {
+      return '<button type="button" class="opt" role="listitem" ' + x.a + '><b>' + esc(x.t) + '</b>' + (x.s ? '<span>' + esc(x.s) + '</span>' : '') + '</button>';
+    }).join('');
+  });
+  box.innerHTML = h;
+}
+ACT.gsList = function (el) {
+  closeDlg(null);
+  ST.list = { q: el.dataset.q, ra: '', pl: '', sh: '', st: '', when: '', ob: '', limit: 50 };
+  go('list');
+};
+document.addEventListener('keydown', function (ev) {
+  if (ev.key !== '/' || _dlg || !D) return;
+  var t = ev.target && ev.target.tagName;
+  if (t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT') return;
+  ev.preventDefault(); ACT.gSearch();
+});
