@@ -16,7 +16,7 @@ function chain(target) {
 function chainSelf(t) { return t.__proxy || t; }
 
 let MTIME = Date.now();
-function touch() { MTIME += 1000; }
+function touch() { MTIME = Math.max(MTIME + 1, Date.now()); }
 
 class Sheet {
   constructor(name, rows, maxRows, maxCols) {

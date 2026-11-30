@@ -420,20 +420,104 @@ function wFresh_() {
     }
     try { c.put('W2_DRV', f, WEB.DRIVE_CHECK_SEC); } catch (err) {}
   }
-  _W_FRESH = s + '_' + f;
+  _W_FRESH = s + '_' + wDrvBase_(p, f);
   return _W_FRESH;
 }
 
+/* "מתי הקובץ שונה" בדרייב משתנה גם כשהאתר עצמו כותב. אם השינוי קרה מיד אחרי
+   כתיבה של האתר (W_SELF_T), החותם נשאר — את השינוי הזה כבר עדכנו במטמון.
+   רק שינוי שלא בא מהאתר (עריכה ידנית בגיליון, הסקריפט היומי) מאפס את המטמון. */
+const W_SELF_WINDOW = 20000;
+function wDrvBase_(p, f) {
+  let base = p.getProperty('W_DRV_BASE');
+  if (base === f) return base;
+  const ft = Number(f), self = Number(p.getProperty('W_SELF_T') || 0);
+  if (base !== null && !isNaN(ft) && self && ft <= self + W_SELF_WINDOW && ft >= Number(p.getProperty('W_SELF_FROM') || 0)) return base;
+  p.setProperty('W_DRV_BASE', f);
+  return f;
+}
+function wSelfWrite_() {
+  const p = wProps_(), now = Date.now();
+  // תחילת רצף הכתיבות: מכאן ואילך שינוי בדרייב שייך לנו (עד 20 שניות אחרי הכתיבה האחרונה)
+  if (now - Number(p.getProperty('W_SELF_T') || 0) > W_SELF_WINDOW) p.setProperty('W_SELF_FROM', String(now - 2000));
+  p.setProperty('W_SELF_T', String(now));
+}
+
 function wBump_() {
-  wProps_().setProperty('WEB_STAMP', String(Date.now()));
+  wSelfWrite_();
+  const p = wProps_();
+  p.setProperty('WEB_STAMP', String(Date.now()));
+  p.setProperty('WEB_OSTAMP', String(Date.now()));
   _W_FRESH = null;
   try { clearObsCache_(); } catch (err) {}
   try { clearMappingCache_(); } catch (err) {}
 }
 
+/* חותם נפרד לתצפיות: כתיבת תצפית לא מאפסת את המשתמשים, השיוך והרשימות. */
+function wObsStamp_() {
+  const p = wProps_();
+  let s = p.getProperty('WEB_OSTAMP');
+  if (!s) { s = String(Date.now()); p.setProperty('WEB_OSTAMP', s); }
+  return s;
+}
+function wStampAll_() { return wFresh_() + '_' + wObsStamp_(); }
+
+/* אחרי כתיבת תצפית: מעדכנים במטמון רק את השורה שהשתנתה, במקום לקרוא את כל הגיליון.
+   patch(list) מקבל את הרשימה ומחזיר אותה מעודכנת. רץ בתוך הנעילה של הכתיבה. */
+function wObsChanged_(patch) {
+  const oldKey = 'W2_OBS_' + wFresh_() + '_' + wObsStamp_();
+  const list = wCacheGet_(oldKey);
+  wSelfWrite_();
+  wProps_().setProperty('WEB_OSTAMP', String(Date.now()) + 'o');
+  try { clearObsCache_(); } catch (err) {}
+  if (list) {
+    try { wCachePut_('W2_OBS_' + wFresh_() + '_' + wObsStamp_(), patch(list)); } catch (err) {}
+  }
+}
+function wObsPut_(o) {
+  const clean = {};
+  Object.keys(o).forEach(function (k) { if (k !== 'e' && k !== 'x') clean[k] = o[k]; });
+  return function (list) {
+    const out = list.filter(function (x) { return x.r !== clean.r; });
+    out.push(clean);
+    out.sort(function (a, b) { return a.r - b.r; });
+    return out;
+  };
+}
+
+function wCacheGet_(key) {
+  const cache = wCache_();
+  try {
+    const n = Number(cache.get(key + '_n') || 0);
+    if (n > 0) {
+      const keys = [];
+      for (let i = 0; i < n; i++) keys.push(key + '_' + i);
+      const got = cache.getAll(keys);
+      let txt = '';
+      for (let i = 0; i < n; i++) {
+        if (got[keys[i]] === undefined || got[keys[i]] === null) return null;
+        txt += got[keys[i]];
+      }
+      return JSON.parse(txt);
+    }
+  } catch (err) {}
+  return null;
+}
+function wCachePut_(key, val) {
+  const SIZE = 90000;
+  const txt = JSON.stringify(val);
+  const parts = {};
+  let n = 0;
+  for (let i = 0; i < txt.length; i += SIZE) { parts[key + '_' + n] = txt.substr(i, SIZE); n++; }
+  if (n <= 40) {
+    parts[key + '_n'] = String(n);
+    wCache_().putAll(parts, WEB.CACHE_MIN * 60);
+  }
+}
+
 function wCached_(name, fn) {
   const cache = wCache_();
-  const key = 'W2_' + name + '_' + wFresh_();
+  const key = 'W2_' + name + '_' + wFresh_() + (name === 'OBS' ? '_' + wObsStamp_() : '');
   const SIZE = 90000;
 
   try {
@@ -1174,7 +1258,7 @@ function apiInit() {
     }),
     today: Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd'),
     newMash: wNewMash_(roster, tz),
-    stamp: wFresh_()
+    stamp: wStampAll_()
   };
 }
 
@@ -1536,15 +1620,15 @@ function apiSave(p) {
       wLog_(u, row, log);
     }
 
-    wBump_();
 
     const after = wReadRow_(sh, C, row);
     const o = wRowToObs_(after, C, row, tz);
     o.e = true;
     o.x = wDetail_(after, C, o);
+    wObsChanged_(wObsPut_(o));
     try { wLowTwiceAlert_(o); } catch (err) {}
     o.x.v = wRowVer_(sh, C, row, after);
-    return { ok: true, isNew: isNew, obs: o, stamp: wFresh_() };
+    return { ok: true, isNew: isNew, obs: o, stamp: wStampAll_() };
 
   } finally {
     lock.releaseLock();
@@ -1589,11 +1673,11 @@ function apiSetFeedback(row, fp, value) {
     }
     SpreadsheetApp.flush();
     wLog_(u, n, log);
-    wBump_();
+    wObsChanged_(function (list) { list.forEach(function (x) { if (x.r === n) { x.fb = v; if (fd) x.fd = fd; } }); return list; });
   } finally {
     lock.releaseLock();
   }
-  return { ok: true, row: n, fb: v, fd: fd, stamp: wFresh_() };
+  return { ok: true, row: n, fb: v, fd: fd, stamp: wStampAll_() };
 }
 
 
@@ -1643,8 +1727,8 @@ function apiDelete(row, fp) {
     SpreadsheetApp.flush();
     wLog_(u, n, [{ a1: 'שורה ' + n, field: 'תצפית נמחקה',
                    oldV: o.m + ' — ' + o.d + ' — ' + o.ob, newV: '' }]);
-    wBump_();
-    return { ok: true, row: n, stamp: wFresh_() };
+    wObsChanged_(function (list) { return list.filter(function (x) { return x.r !== n; }); });
+    return { ok: true, row: n, stamp: wStampAll_() };
 
   } finally {
     lock.releaseLock();
@@ -2632,11 +2716,11 @@ function apiSaveTalk(row, fp, goals, mark) {
       }
     }
     SpreadsheetApp.flush();
-    if (log.length) { wLog_(u, n, log); wBump_(); }
+    if (log.length) { wLog_(u, n, log); wObsChanged_(function (list) { list.forEach(function (x) { if (x.r === n) { x.fb = fb; if (fd) x.fd = fd; } }); return list; }); }
   } finally {
     lock.releaseLock();
   }
-  return { ok: true, row: n, goals: g, fb: fb, fd: fd, stamp: wFresh_() };
+  return { ok: true, row: n, goals: g, fb: fb, fd: fd, stamp: wStampAll_() };
 }
 
 
@@ -2647,9 +2731,9 @@ const W_USE_DAYS = 60;
 function apiPing(dev) {
   const u = wUser_();
   if (!u.ok) return { ok: false };
-  const lock = LockService.getDocumentLock();
-  if (!lock.tryLock(3000)) return { ok: false };
-  try {
+  // בלי נעילה: ספירה היא סטטיסטיקה, ואסור לה לעכב שמירה של תצפית.
+  // במקרה נדיר של שתי כניסות באותו רגע אחת עלולה לא להיספר.
+  {
     const p = wProps_(), tz = wTz_();
     const day = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
     const key = 'W_USE_' + day;
@@ -2665,7 +2749,7 @@ function apiPing(dev) {
       const cut = Utilities.formatDate(new Date(Date.now() - W_USE_DAYS * 86400000), tz, 'yyyy-MM-dd');
       p.getKeys().forEach(function (k) { if (k.indexOf('W_USE_') === 0 && k.slice(6) < cut) p.deleteProperty(k); });
     }
-  } finally { lock.releaseLock(); }
+  }
   return { ok: true };
 }
 function apiUsage() {

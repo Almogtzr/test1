@@ -763,7 +763,7 @@ var ST = {
 };
 var ACT = {}, VIEWS = {}, CH = {}, INP = {};
 /* גרסת הממשק — חייבת להיות זהה ל-WEB.VERSION בשרת. BUILD נכתב בזמן הבנייה. */
-var UI_VERSION = '3.3', BUILD = '2026-11-30 (849b607)';
+var UI_VERSION = '3.3', BUILD = '2026-11-30 (5377836)';
 
 function $(s, el) { return (el || document).querySelector(s); }
 function $$(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }
@@ -2797,10 +2797,10 @@ ACT.fJump = function (el) {
 
 
 /* ---------- שמירה אוטומטית לשרת ----------
-   כל דקה, אם יש שינויים ונבחרו מש"קית ותאריך — נשמרת טיוטה בגיליון בשקט,
+   כל 2 דקות, אם יש שינויים ונבחרו מש"קית ותאריך — נשמרת טיוטה בגיליון בשקט,
    בלי לצאת מהטופס. כך גם אם הטלפון נסגר, התצפית לא הולכת לאיבוד.
    תצפית שכבר הסתיימה לא נשמרת אוטומטית (עריכה שלה נשמרת רק בלחיצה). */
-var AUTO_MS = window.__AUTOSAVE_MS || 60000;
+var AUTO_MS = window.__AUTOSAVE_MS || 120000;
 function autoLine() {
   if (!FORM) return '';
   if (FORM.autoErr) return 'השמירה האוטומטית נכשלה — שמור ידנית';
