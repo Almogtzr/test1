@@ -8,7 +8,7 @@ var NAV = [
 ];
 /* הלוגו נטמע פעם אחת בדף (במסך הכניסה) ומשם משוכפל */
 function logoSrc() { var i = document.getElementById('logoSrc'); return i ? i.getAttribute('src') : ''; }
-function logoImg(cls) { var s = logoSrc(); return s ? '<img class="' + cls + '" src="' + s + '" alt="גשרים — מדעי המחשב">' : ''; }
+function logoImg(cls) { var s = logoSrc(); return s ? '<img class="' + cls + '" src="' + s + '" alt="גשרים">' : ''; }
 function navItems() { return NAV.filter(function (n) { return n[0] !== 'adm' || D.user.isAdmin; }); }
 
 function buildChrome() {

@@ -43,7 +43,7 @@ function todayLine() {
 }
 function hero(first) {
   return '<section class="hero">' +
-    '<div class="hero-t"><div class="kicker">תוכנית גשרים · מדעי המחשב</div>' +
+    '<div class="hero-t"><div class="kicker">תוכנית גשרים</div>' +
     '<h1>ניטור תצפיות</h1>' +
     '<p class="hello">' + (first ? 'שלום, <b>' + esc(first) + '</b> · ' : '') + esc(todayLine()) + '</p>' +
     '<p class="lead">' + scopeLine() + '</p></div>' +

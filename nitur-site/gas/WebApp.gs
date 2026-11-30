@@ -1769,7 +1769,7 @@ function wFeedbackHtml_(o, x, C, tz) {
       wEsc_(x.details[i] && x.details[i] !== '-' ? x.details[i] : '') + '</td></tr>';
   });
   return '<div dir="rtl" style="font-family:Arial,sans-serif;font-size:14px;color:#17252F;line-height:1.55;max-width:680px">' +
-    '<div style="color:#4A6A45;font-size:13px">תוכנית גשרים · מדעי המחשב</div>' +
+    '<div style="color:#4A6A45;font-size:13px">תוכנית גשרים</div>' +
     '<h2 style="font-size:22px;margin:4px 0 12px">משוב תצפית — ' + wEsc_(o.m) + '</h2>' +
     '<table style="border-collapse:collapse;margin-bottom:8px">' +
     row('תאריך', o.d ? Utilities.formatDate(wDate_(o.d, tz), tz, 'dd/MM/yyyy') : '') +
@@ -1973,7 +1973,7 @@ function wJobWeekly() {
       (bad ? ';color:#B42828' : '') + '">' + wEsc_(v) + '</td></tr>';
   };
   const html = '<div dir="rtl" style="font-family:Arial,sans-serif;font-size:14px;color:#17252F;line-height:1.6;max-width:640px">' +
-    '<div style="color:#4A6A45;font-size:13px">תוכנית גשרים · מדעי המחשב</div>' +
+    '<div style="color:#4A6A45;font-size:13px">תוכנית גשרים</div>' +
     '<h2 style="margin:4px 0 12px">סיכום שבועי — ניטור תצפיות</h2>' +
     '<table style="border-collapse:collapse;border:1px solid #D9E0DE">' +
     row('תצפיות ב-7 הימים האחרונים', String(w.week)) +
