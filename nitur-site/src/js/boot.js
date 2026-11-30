@@ -36,6 +36,7 @@ function buildChrome() {
 }
 function afterRender() {
   twInit();
+  if (ST.view === 'form' && typeof updSteps === 'function') updSteps();
   if (!X) return;
   var crit = X.alerts.filter(function (a) { return a.sev === 1; }).length;
   ['#railN', '#tabN'].forEach(function (id) {

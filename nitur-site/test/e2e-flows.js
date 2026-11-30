@@ -768,6 +768,27 @@ async function rateAll(p, vals) {
     allErrors.push(...s31.errors); await s31.ctx.close();
   }
 
+  sec('טופס: סרגל שלבים וסטטוס חי');
+  {
+    const T32 = build(), S32 = new Server(T32.wb, [OUT + 'gas/SheetCode.gs', OUT + 'gas/WebApp.gs']);
+    const s32 = await open({ browser, T: T32, S: S32 }); const p = s32.page;
+    await p.evaluate(() => go('form', {})); await settle(p);
+    ok(await p.locator('.stepper button').count() === 5, 'חמישה שלבים בסרגל');
+    ok(/0 מתוך 5/.test(await txt(p, '#fMissing')), 'סרגל השמירה: 0 מתוך 5 שלבים');
+    const r = T32.roster[14];
+    await pickOpt(p, 'pkMash', r.name.split(' ')[1], r.name);
+    await pickOpt(p, 'pkSchool', '', 'מקיף א');
+    ok(await p.evaluate(() => document.getElementById('sp1').classList.contains('done')) && /הושלם/.test(await txt(p, '#ss1')), 'שלב 1 מסומן כהושלם, בסרגל ובכותרת');
+    await p.fill('#fKlass', 'ז3');
+    ok(/חסר: .*שיפט/.test(await txt(p, '#ss2')) && !/כיתה/.test(await txt(p, '#ss2')), 'בכותרת שלב 2 מוצג מה עוד חסר, ומתעדכן תוך כדי הקלדה');
+    await rateAll(p, [4, 4, 4, 4, 4, 3]);
+    ok(await p.evaluate(() => document.getElementById('sp4').classList.contains('done')), 'אחרי שכל הציונים מולאו — שלב 4 הושלם');
+    await p.click('[data-act="fJump"][data-s="5"]'); await p.waitForTimeout(500);
+    ok(await p.evaluate(() => { const r = document.getElementById('st5').getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; }), 'לחיצה על שלב בסרגל קופצת אליו');
+    ok(await p.locator('.rub[data-rub="0"] .rate-ends').count() === 1 && /חלש/.test(await txt(p, '.rub[data-rub="0"] .rate-ends')), 'קצוות הסולם מסומנים: חלש / מצוין');
+    allErrors.push(...s32.errors); await s32.ctx.close();
+  }
+
   sec('הזרקת קוד');
   const T2 = build({ obs: 4, edge: false });
   T2.wb.getSheetByName('ניטור תצפיות').getRange(5, 3).setValue('<img src=x onerror="window.__xss=1">');
