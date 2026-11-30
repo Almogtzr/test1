@@ -2200,10 +2200,29 @@ const W_UPD = {
 
 /** להרצה ידנית מהעורך, פעם אחת: מבקש את ההרשאות החדשות. */
 function wUpdateAuthorize() {
-  ScriptApp.getOAuthToken();
-  UrlFetchApp.fetch('https://script.googleapis.com/v1/projects/' + ScriptApp.getScriptId() + '/content',
+  const r = UrlFetchApp.fetch('https://script.googleapis.com/v1/projects/' + ScriptApp.getScriptId() + '/content',
     { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
-  return 'מוכן';
+  const code = r.getResponseCode();
+  let msg = '';
+  try { msg = (JSON.parse(r.getContentText() || '{}').error || {}).message || ''; } catch (err) {}
+  const out = code === 200
+    ? 'מוכן ✓ — העדכון בלחיצה יעבוד. עכשיו: פריסה ← נהל פריסות ← עריכה ← גרסה חדשה ← פרוס.'
+    : 'עדיין לא מוכן (' + code + '): ' + wUpdHint_(msg) + (msg ? '\nהודעת Google: ' + msg : '');
+  console.log(out);
+  return out;
+}
+
+/** הסבר בעברית לשגיאת הרשאה של Apps Script API, לפי ההודעה של Google. */
+function wUpdHint_(msg) {
+  const m = wS_(msg);
+  if (/has not been used|is disabled|SERVICE_DISABLED|accessNotConfigured/i.test(m)) {
+    return 'ה-API כבוי. היכנס ל-script.google.com/home/usersettings, הפעל את "Google Apps Script API", חכה כמה דקות ונסה שוב.';
+  }
+  if (/insufficient|scope/i.test(m)) {
+    return 'חסרות הרשאות. ודא שב-appsscript.json יש את script.projects ואת script.deployments, הרץ בעורך את wUpdateAuthorize ואשר, ואז צור גרסה חדשה בפריסה (פריסה ← נהל פריסות ← עריכה ← גרסה חדשה).';
+  }
+  return 'צריך להפעיל את "Google Apps Script API" (script.google.com/home/usersettings), להוסיף את ההרשאות script.projects ו-script.deployments ל-appsscript.json, ' +
+    'להריץ פעם אחת את wUpdateAuthorize בעורך, ואז ליצור גרסה חדשה בפריסה.';
 }
 
 function wUpdRef_() {
@@ -2247,8 +2266,8 @@ function wGasApi_(method, path, body) {
   let data = {};
   try { data = JSON.parse(r.getContentText() || '{}'); } catch (err) {}
   if (code === 403 || code === 401) {
-    throw new Error('אין הרשאה לעדכן את הפרויקט. צריך להפעיל את "Google Apps Script API" בהגדרות, ' +
-      'להוסיף את ההרשאות script.projects ו-script.deployments ל-appsscript.json, ולהריץ פעם אחת את wUpdateAuthorize בעורך.');
+    const gm = (data.error && data.error.message) ? data.error.message : '';
+    throw new Error('אין הרשאה לעדכן את הפרויקט (' + code + '). ' + wUpdHint_(gm) + (gm ? ' | הודעת Google: ' + gm : ''));
   }
   if (code < 200 || code >= 300) {
     throw new Error('Apps Script API החזיר שגיאה ' + code + ((data.error && data.error.message) ? ': ' + data.error.message : '') + '.');
