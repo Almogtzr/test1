@@ -29,9 +29,7 @@
    2. קובץ HTML בשם WebAppUI — הדבק את הקובץ השני.
    3. פריסה -> פריסה חדשה -> אפליקציית אינטרנט:
          הפעל בתור        אני
-         למי יש גישה      כל מי שיש לו חשבון Google
-                          (משתמשי cyber.org.il מזוהים אוטומטית,
-                          כל השאר נכנסים עם קוד במייל)
+         למי יש גישה      כל מי שב-cyber.org.il
    4. בכל עדכון קוד: פריסה -> נהל פריסות -> עריכה -> גרסה חדשה.
 
    "הפעל בתור: אני" הוא לב העניין. הסקריפט ניגש לגיליון
@@ -50,14 +48,11 @@
      מתצפת          רואה את התצפיות שהוא עצמו הזין
 
    מי שאינו רשום בגיליון המשתמשים ושייך לארגון מקבל "מתצפת".
-   מי שמחוץ לארגון נכנס עם קוד חד-פעמי למייל, ומקבל את
-   WEB.OUTSIDE_ROLE (ברירת מחדל: מתצפת). ריק = רק מי שנוסף בניהול.
 
    אבטחה
    -------
-   הזהות נלקחת מהסשן של Google, או — למי שמחוץ לארגון — מאסימון
-   כניסה שהשרת הנפיק אחרי אימות קוד שנשלח למייל. הדפדפן לא
-   קובע זהות בעצמו, ולכן אי אפשר לזייף אותה. כל פונקציה שנקראת מהאתר מתחילה בזיהוי, וכל
+   הזהות נלקחת מהסשן של Google ולא מהדפדפן, ולכן אי אפשר
+   לזייף אותה. כל פונקציה שנקראת מהאתר מתחילה בזיהוי, וכל
    סינון ההרשאות נעשה כאן בשרת — הדפדפן מקבל רק את מה
    שמותר לו לראות.
 
@@ -78,22 +73,9 @@ const WEB = {
   VERSION: '2.0',
   TITLE: 'ניטור תצפיות',
 
-  // משתמשי הדומיינים האלה מזוהים אוטומטית דרך Google.
+  // מי שאינו מהדומיינים האלה ואינו רשום בגיליון המשתמשים — נחסם,
+  // גם אם הפריסה הוגדרה בטעות כפתוחה לכולם.
   DOMAINS: ['cyber.org.il'],
-
-  // מי שמחוץ לדומיינים נכנס עם קוד חד-פעמי שנשלח למייל שלו.
-  // איזה תפקיד הוא מקבל אם הוא לא רשום בגיליון המשתמשים:
-  //   'מתצפת' = כל מי שאימת את המייל שלו נכנס, ורואה רק את מה שהוא הזין
-  //   ''      = נכנסים רק מי שמנהל הוסיף בניהול -> משתמשים
-  // אפשר לשנות בלי להדביק קוד מחדש: מאפיין סקריפט W_OUTSIDE_ROLE.
-  OUTSIDE_ROLE: 'מתצפת',
-
-  // כניסה בקוד: תוקף הקוד, ניסיונות, קצב שליחה ותוקף הכניסה
-  CODE_MIN: 10,
-  CODE_TRIES: 5,
-  CODE_GAP_SEC: 60,
-  CODE_PER_HOUR: 5,
-  LOGIN_DAYS: 30,
 
   USERS_SHEET: 'משתמשי האתר',
   USERS_HEAD: ['אימייל', 'שם', 'תפקיד', 'היקף', 'עודכן'],
@@ -396,13 +378,11 @@ function wUsersMap_() {
  * לעולם לא נופלים חזרה לזהות של בעל הסקריפט.
  */
 function wUser_() {
-  let email = '', via = 'google';
+  let email = '';
   try { email = wS_(Session.getActiveUser().getEmail()).toLowerCase(); }
   catch (err) {}
-  // אין זהות מ-Google: זהות שאומתה בקוד שנשלח למייל (ראו apiAs), ורק היא
-  if (!email && W_AUTH.email) { email = W_AUTH.email; via = 'code'; }
 
-  const u = { email: email, name: '', role: '', scope: '', ok: false, why: '', via: via };
+  const u = { email: email, name: '', role: '', scope: '', ok: false, why: '' };
   if (!email) { u.why = 'noid'; return u; }
 
   const admins = (CFG.ADMIN_EMAILS || [])
@@ -417,7 +397,6 @@ function wUser_() {
   if (admins.indexOf(email) !== -1) u.role = 'מנהל';
   else if (rec && WEB.ROLES.indexOf(rec.role) !== -1) u.role = rec.role;
   else if (inDomain) u.role = WEB.DEFAULT_ROLE;
-  else if (wOutsideRole_()) u.role = wOutsideRole_();
   else { u.why = 'domain'; return u; }
 
   u.ok = true;
@@ -441,158 +420,6 @@ function wNeedAdmin_() {
   const u = wNeed_();
   if (!u.isAdmin) throw new Error('הפעולה הזו פתוחה למנהלי המערכת בלבד.');
   return u;
-}
-
-
-/* ============================================================================
-   כניסה בקוד חד-פעמי (למי שמחוץ לארגון)
-   ----------------------------------------------------------------------------
-   Google מוסר לסקריפט את המייל רק של משתמשים מהארגון. כל השאר
-   מקלידים מייל, מקבלים קוד חד-פעמי, ומקבלים אסימון כניסה.
-   הדפדפן שולח את האסימון בכל קריאה דרך apiAs, והשרת מתרגם
-   אותו בחזרה למייל. הדפדפן לא יכול לקבוע זהות בעצמו: בלי
-   אסימון תקף שהשרת הנפיק — אין זהות.
-   ============================================================================ */
-
-/* הזהות שאומתה בקריאה הנוכחית. כל קריאה ל-Apps Script היא הרצה נפרדת,
-   ולכן זה מתאפס בכל קריאה. */
-const W_AUTH = { email: '' };
-
-/* הפונקציות שמותר להריץ דרך apiAs */
-const W_API_NAMES = ['apiInit', 'apiRefresh', 'apiObservation', 'apiSave', 'apiSetFeedback',
-  'apiDelete', 'apiLog', 'apiUsers', 'apiUserSave', 'apiUserDelete', 'apiSyncRoster',
-  'apiPresentation'];
-
-function wOutsideRole_() {
-  let v = null;
-  try { v = wProps_().getProperty('W_OUTSIDE_ROLE'); } catch (err) {}
-  const role = (v === null || v === undefined) ? WEB.OUTSIDE_ROLE : wS_(v);
-  return (role && WEB.ROLES.indexOf(role) !== -1 && role !== 'מנהל') ? role : '';
-}
-
-function wEmailOk_(e) {
-  return /^[^@\s<>"',;]+@[^@\s<>"',;]+\.[a-z]{2,}$/i.test(e) && e.length <= 120;
-}
-
-function wInDomain_(e) {
-  return (WEB.DOMAINS || []).some(function (d) {
-    return e.slice(-(d.length + 1)) === '@' + String(d).toLowerCase();
-  });
-}
-
-function wRandHex_(n) {
-  let s = '';
-  while (s.length < n) s += Utilities.getUuid().replace(/-/g, '');
-  return s.slice(0, n);
-}
-
-/** שלב 1: שליחת קוד למייל. */
-function apiLoginStart(email) {
-  const e = wS_(email).toLowerCase();
-  if (!wEmailOk_(e)) throw new Error('כתובת אימייל לא תקינה.');
-  if (!wOutsideRole_() && !wUsersMap_()[e] && !wInDomain_(e)) {
-    throw new Error('לכתובת הזו אין הרשאה לאתר. פנה למנהל המערכת.');
-  }
-  const cache = CacheService.getScriptCache();
-  const now = Date.now();
-  let st = null;
-  try { st = JSON.parse(cache.get('wotp_' + e) || 'null'); } catch (err) {}
-  if (st && now - st.t < WEB.CODE_GAP_SEC * 1000) {
-    throw new Error('קוד כבר נשלח. חכה דקה ונסה שוב.');
-  }
-  let sent = [];
-  try { sent = JSON.parse(cache.get('wotpn_' + e) || '[]'); } catch (err) {}
-  sent = sent.filter(function (t) { return now - t < 3600000; });
-  if (sent.length >= WEB.CODE_PER_HOUR) {
-    throw new Error('נשלחו יותר מדי קודים לכתובת הזו. נסה שוב בעוד שעה.');
-  }
-  if (MailApp.getRemainingDailyQuota() < 1) {
-    throw new Error('מכסת המיילים היומית נגמרה. נסה שוב מחר.');
-  }
-
-  const code = String(parseInt(wRandHex_(8), 16) % 1000000);
-  const pad = ('000000' + code).slice(-6);
-  MailApp.sendEmail({
-    to: e,
-    name: WEB.TITLE,
-    subject: 'קוד כניסה לאתר ' + WEB.TITLE + ': ' + pad,
-    body: 'קוד הכניסה שלך: ' + pad + '\n\nהקוד תקף ל-' + WEB.CODE_MIN +
-          ' דקות. אם לא ביקשת להיכנס, אפשר להתעלם מההודעה.',
-    htmlBody: '<div dir="rtl" style="font-family:Arial,sans-serif;font-size:15px;color:#1b1b1b;line-height:1.6">' +
-      'קוד הכניסה שלך לאתר ' + WEB.TITLE + ':<div style="font-size:28px;font-weight:bold;letter-spacing:6px;margin:12px 0" dir="ltr">' + pad + '</div>' +
-      'הקוד תקף ל-' + WEB.CODE_MIN + ' דקות. אם לא ביקשת להיכנס, אפשר להתעלם מההודעה.</div>'
-  });
-  sent.push(now);
-  cache.put('wotp_' + e, JSON.stringify({ c: pad, t: now, n: 0 }), WEB.CODE_MIN * 60);
-  cache.put('wotpn_' + e, JSON.stringify(sent), 3600);
-  return { ok: true, email: e, minutes: WEB.CODE_MIN };
-}
-
-/** שלב 2: אימות הקוד. מחזיר אסימון כניסה. */
-function apiLoginVerify(email, code) {
-  const e = wS_(email).toLowerCase();
-  const c = wS_(code).replace(/\D/g, '');
-  const cache = CacheService.getScriptCache();
-  let st = null;
-  try { st = JSON.parse(cache.get('wotp_' + e) || 'null'); } catch (err) {}
-  if (!st || Date.now() - st.t > WEB.CODE_MIN * 60000) {
-    throw new Error('הקוד פג או לא נשלח. בקש קוד חדש.');
-  }
-  if (st.c !== c) {
-    st.n++;
-    if (st.n >= WEB.CODE_TRIES) {
-      cache.remove('wotp_' + e);
-      throw new Error('יותר מדי ניסיונות שגויים. בקש קוד חדש.');
-    }
-    cache.put('wotp_' + e, JSON.stringify(st), WEB.CODE_MIN * 60);
-    throw new Error('הקוד שגוי. נשארו ' + (WEB.CODE_TRIES - st.n) + ' ניסיונות.');
-  }
-  cache.remove('wotp_' + e);
-
-  const props = wProps_();
-  const now = Date.now();
-  // ניקוי כניסות שפג תוקפן
-  try {
-    props.getKeys().forEach(function (k) {
-      if (k.indexOf('wtok_') !== 0) return;
-      let v = null;
-      try { v = JSON.parse(props.getProperty(k)); } catch (err) {}
-      if (!v || !(v.x > now)) props.deleteProperty(k);
-    });
-  } catch (err) {}
-  const token = wRandHex_(48);
-  props.setProperty('wtok_' + token, JSON.stringify({ e: e, x: now + WEB.LOGIN_DAYS * 86400000 }));
-  return { ok: true, token: token };
-}
-
-function wTokenEmail_(token) {
-  const t = wS_(token);
-  if (!/^[0-9a-f]{48}$/.test(t)) return '';
-  let v = null;
-  try { v = JSON.parse(wProps_().getProperty('wtok_' + t) || 'null'); } catch (err) {}
-  if (!v || !(v.x > Date.now()) || !wEmailOk_(wS_(v.e))) return '';
-  return wS_(v.e).toLowerCase();
-}
-
-/** כל קריאה של משתמש שנכנס בקוד עוברת כאן. */
-function apiAs(token, fn, args) {
-  const name = wS_(fn);
-  if (W_API_NAMES.indexOf(name) === -1) throw new Error('פעולה לא מוכרת.');
-  W_AUTH.email = wTokenEmail_(token);
-  const map = {
-    apiInit: apiInit, apiRefresh: apiRefresh, apiObservation: apiObservation, apiSave: apiSave,
-    apiSetFeedback: apiSetFeedback, apiDelete: apiDelete, apiLog: apiLog, apiUsers: apiUsers,
-    apiUserSave: apiUserSave, apiUserDelete: apiUserDelete, apiSyncRoster: apiSyncRoster,
-    apiPresentation: apiPresentation
-  };
-  return map[name].apply(null, Array.isArray(args) ? args : []);
-}
-
-/** יציאה: האסימון נמחק בשרת. */
-function apiLogout(token) {
-  const t = wS_(token);
-  if (/^[0-9a-f]{48}$/.test(t)) wProps_().deleteProperty('wtok_' + t);
-  return { ok: true };
 }
 
 
@@ -993,7 +820,7 @@ function apiInit() {
   return {
     ok: true,
     user: { email: u.email, name: u.name, role: u.role, scope: u.scope,
-            isAdmin: u.isAdmin, seesAll: u.seesAll, canWrite: u.canWrite, via: u.via },
+            isAdmin: u.isAdmin, seesAll: u.seesAll, canWrite: u.canWrite },
     cfg: {
       title: WEB.TITLE,
       version: WEB.VERSION,

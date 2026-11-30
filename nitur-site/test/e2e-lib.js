@@ -62,7 +62,7 @@ async function open(opts) {
   await page.addInitScript(SHIM);
   await page.addInitScript(e => { window.__EMAIL = e; }, opts.email === undefined ? 'almogt@cyber.org.il' : opts.email);
   await page.goto('file://' + HTML);
-  await page.waitForFunction(() => !document.getElementById('gate') || document.getElementById('gate').hidden || /אין הרשאה|לא זוהה|נסה שוב|קוד כניסה|כדי להיכנס/.test(document.getElementById('gateMsg').textContent), null, { timeout: 15000 });
+  await page.waitForFunction(() => !document.getElementById('gate') || document.getElementById('gate').hidden || /אין הרשאה|לא זוהה|נסה שוב/.test(document.getElementById('gateMsg').textContent), null, { timeout: 15000 });
   await page.evaluate(() => document.fonts.ready);
   return { page, ctx, browser, T, S, errors };
 }

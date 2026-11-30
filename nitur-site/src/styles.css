@@ -352,10 +352,6 @@ td .cr{display:inline-block;min-width:34px;padding:1px 5px;border-radius:3px;tex
 .gate{max-width:460px;margin:12vh auto 0;padding:0 20px;text-align:center}
 .gate h1{font-family:var(--serif);font-size:30px;margin-bottom:10px}
 .gate p{color:var(--ink-2);margin-bottom:8px}
-.gate .lg{display:flex;flex-direction:column;gap:10px;margin:18px auto 0;max-width:320px;text-align:start}
-.gate .lg .in{text-align:center;font-size:17px}
-.gate #lgCode{letter-spacing:6px;font-size:22px}
-.gate .lg-note{display:inline-block;color:var(--red);font-weight:600;margin-bottom:6px}
 .spin{padding:48px 16px;text-align:center;color:var(--ink-3)}
 
 /* ---------- הדפסה ---------- */
