@@ -136,7 +136,7 @@ throws(() => S.call(OTHER, 'apiSetFeedback', [row1, fp1, 'כן']), /אין לך 
 
 section('משתמשים ותפקידים');
 let us = S.call(ADMIN, 'apiUsers');
-ok(us.users.length === 2 && us.users.every(u => u.fixed), 'שני המנהלים הקבועים מוצגים');
+ok(us.users.length === 1 && us.users[0].email === ADMIN && us.users[0].fixed, 'המנהל הקבוע היחיד (אלמוג) מוצג');
 ok(us.names.indexOf('אביה בצלאל') !== -1, 'רשימת שמות לבחירה');
 throws(() => S.call(ADMIN, 'apiUserSave', [{ email: 'bad', role: 'מנה"ד' }]), /אימייל/, 'אימייל לא תקין');
 throws(() => S.call(ADMIN, 'apiUserSave', [{ email: 'a@cyber.org.il', role: 'מנה"ד' }]), /חובה לבחור שם/, 'מנה"ד בלי שם');
@@ -280,6 +280,12 @@ section('אתר פתוח: מנהל אחד, כל השאר "משתמש"');
   ok(S4.call('boss@cyber.org.il', 'apiInit').user.role === 'צופה', 'מי שנרשם בניהול מקבל את התפקיד שנקבע לו');
   throws(() => S4.call(ADMIN, 'apiUserSave', [{ email: 'x@y.com', role: 'אין כזה' }]), /תפקיד לא תקין/, 'תפקיד לא קיים נדחה');
   ok(S4.call(ADMIN, 'apiUserSave', [{ email: 'u1@gmail.com', role: 'משתמש' }]).users.some(u => u.role === 'משתמש'), 'אפשר לבחור "משתמש" בניהול');
+  ok(S4.call('ShiriKle@cyber.org.il'.toLowerCase(), 'apiInit').user.role === 'משתמש', 'רק אלמוג מנהל באתר (גם מי שב-CFG.ADMIN_EMAILS לא)');
+  throws(() => S4.call(ADMIN, 'apiUserSave', [{ email: 'boss2@cyber.org.il', role: 'מנהל' }]), /WEB.ADMINS/, 'אי אפשר למנות מנהל ממסך הניהול');
+  T4.wb.getSheetByName('משתמשי האתר').appendRow(['hack@cyber.org.il', '', 'מנהל', '', '']);
+  S4.call(ADMIN, 'apiRefresh');
+  ok(!S4.call('hack@cyber.org.il', 'apiInit').user.isAdmin, '"מנהל" שהוקלד ידנית בגיליון המשתמשים — לא מנהל');
+  ok(ad.cfg.userRoles.indexOf('מנהל') === -1, '"מנהל" לא מוצע בבחירת תפקיד');
   T4.wb.props.W_OPEN = '0';
   ok(S4.call('', 'apiInit').why === 'noid' && S4.call('stranger@gmail.com', 'apiInit').why === 'domain', 'W_OPEN=0 סוגר את האתר בחזרה');
   ok(S4.call(OBS, 'apiInit').user.role === 'מתצפת', 'במצב סגור — משתמש ארגוני חוזר להיות מתצפת');

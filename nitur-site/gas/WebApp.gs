@@ -39,7 +39,7 @@
    מי רואה מה
    ------------
    התפקיד נקבע בגיליון "משתמשי האתר", שמנוהל מתוך האתר עצמו
-   (ניהול -> משתמשים). מי שב-CFG.ADMIN_EMAILS הוא תמיד מנהל.
+   (ניהול -> משתמשים). מנהלי האתר: WEB.ADMINS בלבד.
 
      מנהל           רואה ועורך הכל
      צופה           רואה הכל, לא מזין ולא עורך
@@ -78,10 +78,14 @@ const WEB = {
   TITLE: 'ניטור תצפיות',
 
   // אתר פתוח: כל מי שנכנס (גם בלי חשבון מזוהה) מקבל את OPEN_ROLE —
-  // רואה הכל ומזין. מנהלים (CFG.ADMIN_EMAILS) ומי שנרשם בניהול מקבלים את
+  // רואה הכל ומזין. מנהלים (WEB.ADMINS) ומי שנרשם בניהול מקבלים את
   // התפקיד שלהם. לסגור בלי להדביק קוד: מאפיין סקריפט W_OPEN = 0, ואז חוזרים
   // הכללים הישנים (DOMAINS + DEFAULT_ROLE, וכל השאר נחסם).
   OPEN: true,
+
+  // מנהלי האתר — רק הם. (CFG.ADMIN_EMAILS בקוד הגיליון לא משפיע על האתר.)
+  // אי אפשר להפוך מישהו למנהל דרך מסך הניהול.
+  ADMINS: ['almogt@cyber.org.il'],
   OPEN_ROLE: 'משתמש',
   GUEST_NAME: 'אורח',
 
@@ -396,7 +400,7 @@ function wUser_() {
   const open = wOpen_();
   if (!email && !open) { u.why = 'noid'; return u; }
 
-  const admins = (CFG.ADMIN_EMAILS || [])
+  const admins = (WEB.ADMINS || [])
     .map(function (x) { return wS_(x).toLowerCase(); });
   const rec = email ? (wUsersMap_()[email] || null) : null;
   const inDomain = !!email && (WEB.DOMAINS || []).some(function (d) {
@@ -406,7 +410,7 @@ function wUser_() {
   if (rec) { u.name = rec.name; u.scope = rec.scope; }
 
   if (email && admins.indexOf(email) !== -1) u.role = 'מנהל';
-  else if (rec && WEB.ROLES.indexOf(rec.role) !== -1) u.role = rec.role;
+  else if (rec && rec.role !== 'מנהל' && WEB.ROLES.indexOf(rec.role) !== -1) u.role = rec.role;
   else if (open) u.role = WEB.OPEN_ROLE;
   else if (inDomain) u.role = WEB.DEFAULT_ROLE;
   else { u.why = 'domain'; return u; }
@@ -863,11 +867,12 @@ function apiInit() {
       plugot: CFG.PLUGAH_LIST || [],
       madmach: CFG.MADMACH_SHIFTS || [],
       activityRoles: [CFG.ROLE_MANHAD, CFG.ROLE_MEFAKEDET],
+      open: wOpen_(),
       feedback: WEB.FEEDBACK,
       boostFn: WEB.BOOST_FN,
       noBoost: WEB.NO_BOOST,
       noBoostFn: WEB.NO_BOOST_FN,
-      userRoles: WEB.ROLES,
+      userRoles: WEB.ROLES.filter(function (r) { return r !== 'מנהל'; }),
       finishRequired: WEB.FINISH_REQUIRED,
       labels: W_LABELS,
       sheetUrl: sheetUrl
@@ -1327,7 +1332,7 @@ function wUsersSheet_() {
 function apiUsers() {
   wNeedAdmin_();
   const map = wUsersMap_();
-  const admins = (CFG.ADMIN_EMAILS || [])
+  const admins = (WEB.ADMINS || [])
     .map(function (x) { return wS_(x).toLowerCase(); });
 
   const users = Object.keys(map).sort().map(function (email) {
@@ -1361,6 +1366,7 @@ function apiUserSave(rec) {
   const role = wS_(rec.role);
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('כתובת אימייל לא תקינה.');
   if (WEB.ROLES.indexOf(role) === -1) throw new Error('תפקיד לא תקין.');
+  if (role === 'מנהל') throw new Error('מנהלי האתר מוגדרים בקוד (WEB.ADMINS), לא במסך הזה.');
   if ((role === 'מנה"ד' || role === 'מפקדת') && !wS_(rec.name)) {
     throw new Error('לתפקיד הזה חובה לבחור שם — לפיו נקבע מה המשתמש רואה.');
   }

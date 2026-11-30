@@ -231,13 +231,13 @@ async function rateAll(p, vals) {
 
   sec('ניהול משתמשים');
   await p.click('.rail [data-nav="adm"]'); await settle(p);
-  ok(await p.locator('table.t tbody tr').count() === 2, 'שני המנהלים הקבועים');
+  ok(await p.locator('table.t tbody tr').count() === 1, 'המנהל הקבוע היחיד');
   await p.click('[data-act="userEdit"][data-email=""]');
   await p.fill('#uEmail', 'aviya@cyber.org.il'); await p.selectOption('#uRole', 'מנה"ד');
   await p.click('[data-act="userSave"]'); await p.waitForTimeout(250);
   ok(/חובה לבחור שם/.test(await toastText(p)) && await p.isVisible('.dlg'), 'מנה"ד בלי שם — שגיאה והחלון נשאר');
   await p.fill('#uName', 'אביה בצלאל'); await p.click('[data-act="userSave"]'); await settle(p);
-  ok(await p.locator('table.t tbody tr').count() === 3 && /אביה בצלאל/.test(await txt(p, 'table.t')), 'המשתמש נוסף');
+  ok(await p.locator('table.t tbody tr').count() === 2 && /אביה בצלאל/.test(await txt(p, 'table.t')), 'המשתמש נוסף');
   await p.click('[data-act="userEdit"][data-email=""]');
   await p.fill('#uEmail', 'boss@cyber.org.il'); await p.selectOption('#uRole', 'צופה'); await p.click('[data-act="userSave"]'); await settle(p);
   await p.click('[data-act="userEdit"][data-email=""]');

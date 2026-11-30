@@ -2457,7 +2457,7 @@ ADM.users = function () {
   if (ST.users.err) return '<div class="sheet"><div class="empty"><b>הרשימה לא נטענה</b>' + esc(ST.users.err) + '</div></div>';
   var U = ST.users.users;
   var h = '<div class="bar"><button type="button" class="btn pri" data-act="userEdit" data-email="">' + ic('plus') + 'הוסף משתמש</button>' +
-    '<span class="cnt">מי שאינו ברשימה ושייך לארגון נכנס כ"מתצפת"</span></div>';
+    '<span class="cnt">' + (D.cfg.open ? 'מי שאינו ברשימה נכנס כ"משתמש": רואה הכל ומזין' : 'מי שאינו ברשימה ושייך לארגון נכנס כ"מתצפת"') + '</span></div>';
   h += '<div class="sheet">' + table('users', [
     { k: 'email', t: 'אימייל', f: function (u) { return '<span dir="ltr">' + esc(u.email) + '</span>'; } },
     { k: 'name', t: 'שם', f: function (u) { return u.name ? '<b>' + esc(u.name) + '</b>' : '<span class="muted">—</span>'; } },
@@ -2478,7 +2478,7 @@ ADM.users = function () {
   uniq(D.roster.filter(function (r) { return !r.sus; }).map(function (r) { return r.mn; })).forEach(function (n) { if (!have[norm(n)] && !/^\d+$/.test(n)) cand.push([n, 'מנה"ד']); });
   uniq(D.roster.filter(function (r) { return !r.sus; }).map(function (r) { return r.mf; })).forEach(function (n) { if (!have[norm(n)] && !/^\d+$/.test(n)) cand.push([n, 'מפקדת']); });
   if (cand.length) {
-    h += '<div class="sheet"><div class="hd"><h2>בעלי תפקיד בלי משתמש</h2><span class="note">מופיעים בקובץ השיוך. עד שיוגדרו, הם נכנסים כ"מתצפת" ורואים רק מה שהזינו.</span></div><div class="bd"><div class="row-btns">' +
+    h += '<div class="sheet"><div class="hd"><h2>בעלי תפקיד בלי משתמש</h2><span class="note">מופיעים בקובץ השיוך. עד שיוגדרו, הם נכנסים כ' + (D.cfg.open ? '"משתמש" ורואים הכל.' : '"מתצפת" ורואים רק מה שהזינו.') + '</span></div><div class="bd"><div class="row-btns">' +
       cand.map(function (c) { return '<button type="button" class="btn sm" data-act="userEdit" data-email="" data-name="' + esc(c[0]) + '" data-role="' + esc(c[1]) + '">' + esc(c[0]) + ' <span class="muted">' + esc(c[1]) + '</span></button>'; }).join('') +
       '</div></div></div>';
   }
