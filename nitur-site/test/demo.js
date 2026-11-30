@@ -14,10 +14,8 @@ const mod = (src, deps, extra) => '(function(){var module={exports:{}},exports=m
 
 const USERS = [
   ['almogt@cyber.org.il', 'אלמוג (מנהל)'],
-  ['boss@cyber.org.il', 'boss (לפי מה שהוגדר בניהול)'],
-  ['aviya@cyber.org.il', 'aviya (לפי מה שהוגדר בניהול)'],
-  ['newbie@cyber.org.il', 'משתמש חדש (מתצפת)'],
-  ['x@gmail.com', 'מחוץ לארגון (חסום)']
+  ['', 'אורח (כמו כל משתמש)'],
+  ['someone@gmail.com', 'חשבון gmail (כמו כל משתמש)']
 ];
 
 function demoJs() {

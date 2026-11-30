@@ -29,7 +29,8 @@
    2. קובץ HTML בשם WebAppUI — הדבק את הקובץ השני.
    3. פריסה -> פריסה חדשה -> אפליקציית אינטרנט:
          הפעל בתור        אני
-         למי יש גישה      כל מי שב-cyber.org.il
+         למי יש גישה      כל מי שיש לו חשבון Google
+                          (כך Google מזהה את המנהלים; כל השאר נכנסים כ"משתמש")
    4. בכל עדכון קוד: פריסה -> נהל פריסות -> עריכה -> גרסה חדשה.
 
    "הפעל בתור: אני" הוא לב העניין. הסקריפט ניגש לגיליון
@@ -47,7 +48,10 @@
      מפקדת          רואה את המש"קיות שלה
      מתצפת          רואה את התצפיות שהוא עצמו הזין
 
-   מי שאינו רשום בגיליון המשתמשים ושייך לארגון מקבל "מתצפת".
+   האתר פתוח (WEB.OPEN): כל מי שאינו מנהל ואינו רשום מקבל "משתמש" —
+   רואה את כל התצפיות והדוחות, מזין ועורך. מחיקה וניהול — מנהלים בלבד.
+   כשהאתר סגור (מאפיין W_OPEN = 0): מי שאינו רשום ושייך לארגון מקבל
+   "מתצפת", וכל השאר נחסמים.
 
    אבטחה
    -------
@@ -73,13 +77,19 @@ const WEB = {
   VERSION: '2.0',
   TITLE: 'ניטור תצפיות',
 
-  // מי שאינו מהדומיינים האלה ואינו רשום בגיליון המשתמשים — נחסם,
-  // גם אם הפריסה הוגדרה בטעות כפתוחה לכולם.
+  // אתר פתוח: כל מי שנכנס (גם בלי חשבון מזוהה) מקבל את OPEN_ROLE —
+  // רואה הכל ומזין. מנהלים (CFG.ADMIN_EMAILS) ומי שנרשם בניהול מקבלים את
+  // התפקיד שלהם. לסגור בלי להדביק קוד: מאפיין סקריפט W_OPEN = 0, ואז חוזרים
+  // הכללים הישנים (DOMAINS + DEFAULT_ROLE, וכל השאר נחסם).
+  OPEN: true,
+  OPEN_ROLE: 'משתמש',
+  GUEST_NAME: 'אורח',
+
   DOMAINS: ['cyber.org.il'],
 
   USERS_SHEET: 'משתמשי האתר',
   USERS_HEAD: ['אימייל', 'שם', 'תפקיד', 'היקף', 'עודכן'],
-  ROLES: ['מנהל', 'צופה', 'מנה"ד מחוזי', 'מנה"ד', 'מפקדת', 'מתצפת'],
+  ROLES: ['מנהל', 'משתמש', 'צופה', 'מנה"ד מחוזי', 'מנה"ד', 'מפקדת', 'מתצפת'],
   DEFAULT_ROLE: 'מתצפת',
 
   // העמודה שמתווספת בסוף גיליון ההזנה
@@ -383,28 +393,42 @@ function wUser_() {
   catch (err) {}
 
   const u = { email: email, name: '', role: '', scope: '', ok: false, why: '' };
-  if (!email) { u.why = 'noid'; return u; }
+  const open = wOpen_();
+  if (!email && !open) { u.why = 'noid'; return u; }
 
   const admins = (CFG.ADMIN_EMAILS || [])
     .map(function (x) { return wS_(x).toLowerCase(); });
-  const rec = wUsersMap_()[email] || null;
-  const inDomain = (WEB.DOMAINS || []).some(function (d) {
+  const rec = email ? (wUsersMap_()[email] || null) : null;
+  const inDomain = !!email && (WEB.DOMAINS || []).some(function (d) {
     return email.slice(-(d.length + 1)) === '@' + String(d).toLowerCase();
   });
 
   if (rec) { u.name = rec.name; u.scope = rec.scope; }
 
-  if (admins.indexOf(email) !== -1) u.role = 'מנהל';
+  if (email && admins.indexOf(email) !== -1) u.role = 'מנהל';
   else if (rec && WEB.ROLES.indexOf(rec.role) !== -1) u.role = rec.role;
+  else if (open) u.role = WEB.OPEN_ROLE;
   else if (inDomain) u.role = WEB.DEFAULT_ROLE;
   else { u.why = 'domain'; return u; }
 
   u.ok = true;
   u.isAdmin = u.role === 'מנהל';
-  u.seesAll = u.role === 'מנהל' || u.role === 'צופה';
+  u.seesAll = u.isAdmin || u.role === 'צופה' || u.role === WEB.OPEN_ROLE;
   u.canWrite = u.role !== 'צופה';
+  u.editsAll = u.isAdmin || u.role === WEB.OPEN_ROLE;
   return u;
 }
+
+/** האם האתר פתוח לכולם (ברירת מחדל: WEB.OPEN, מאפיין W_OPEN גובר). */
+function wOpen_() {
+  let v = null;
+  try { v = wProps_().getProperty('W_OPEN'); } catch (err) {}
+  if (v === null || v === undefined || v === '') return !!WEB.OPEN;
+  return !/^(0|false|לא)$/i.test(wS_(v));
+}
+
+/** איך המשתמש נרשם ביומן ובעמודת "הוזן באתר". */
+function wWho_(u) { return u.email || WEB.GUEST_NAME; }
 
 function wNeed_() {
   const u = wUser_();
@@ -453,7 +477,7 @@ function wCanSee_(u, o, mine) {
 }
 
 function wCanEdit_(u, o) {
-  if (u.isAdmin) return true;
+  if (u.isAdmin || u.editsAll) return true;
   if (!u.canWrite) return false;
   return wIsOwn_(u, o);
 }
@@ -942,7 +966,7 @@ function wLog_(u, row, entries) {
     if (!sh) return;
     const now = new Date();
     const rows = entries.map(function (e) {
-      return [now, u.email + ' (אתר)', CFG.SRC,
+      return [now, wWho_(u) + ' (אתר)', CFG.SRC,
               e.a1 || '', row, e.field || '', e.oldV || '', e.newV || ''];
     });
     sh.getRange(sh.getLastRow() + 1, 1, rows.length, LOG_HEAD.length).setValues(rows);
@@ -1113,7 +1137,7 @@ function apiSave(p) {
     put(F.boostNote, wS_(f.boostNote), 'הערות מתגברת');
     put(F.feedback, wS_(f.feedback), 'הועבר משוב');
     put(F.done, done, 'סיום תצפית');
-    if (isNew) put(F.by, u.email, WEB.BY_COL);
+    if (isNew) put(F.by, wWho_(u), WEB.BY_COL);
 
     // ---- כתיבת ההבדלים בלבד ----
     const log = [];

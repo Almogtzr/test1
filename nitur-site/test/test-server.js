@@ -14,6 +14,8 @@ function throws(fn, re, msg) {
 function section(t) { console.log('\n— ' + t); }
 
 const T = build();
+// הבדיקות הראשיות בודקות את ההרשאות לפי תפקיד, ולכן רצות במצב "סגור". המצב הפתוח נבדק בסוף.
+T.wb.props.W_OPEN = '0';
 const S = new Server(T.wb, [MAIN, WEBGS]);
 const ADMIN = 'almogt@cyber.org.il', OBS = 'dana@cyber.org.il', OTHER = 'yossi@cyber.org.il';
 const main = T.wb.getSheetByName('ניטור תצפיות');
@@ -246,6 +248,44 @@ ok(r.ok && r.mashakiot > 0, 'כשל בפתיחת קובץ השיוך לא מפי
 throws(() => S.call(ADMIN, 'apiPresentation'), /המצגת לא נוצרה|נכשלה/, 'מצגת בלי גיליון דשבורד — הודעה ברורה');
 r = S.call(OBS, 'apiRefresh');
 ok(r.ok, 'רענון ביוזמת משתמש');
+
+
+section('אתר פתוח: מנהל אחד, כל השאר "משתמש"');
+{
+  const T4 = build({ obs: 30, edge: false });
+  const S4 = new Server(T4.wb, [MAIN, WEBGS]);
+  const m4 = T4.wb.getSheetByName('ניטור תצפיות');
+  const ad = S4.call(ADMIN, 'apiInit');
+  ok(ad.ok && ad.user.isAdmin, 'אלמוג — מנהל');
+  for (const who of ['', 'stranger@gmail.com', OBS]) {
+    const g = S4.call(who, 'apiInit');
+    ok(g.ok && g.user.role === 'משתמש' && !g.user.isAdmin && g.user.canWrite, 'נכנס כ"משתמש": ' + (who || 'בלי זיהוי'));
+    ok(g.obs.length === ad.obs.length, 'רואה את כל התצפיות: ' + (who || 'בלי זיהוי'));
+    ok(!g.roster[0].pid && !g.cfg.sheetUrl, 'בלי מספרים אישיים ובלי קישור לגיליון: ' + (who || 'בלי זיהוי'));
+  }
+  const g = S4.call('', 'apiInit');
+  const ro4 = T4.roster[4];
+  const s4 = S4.call('', 'apiSave', [{ f: { mashakit: ro4.name, date: g.today } }]);
+  ok(s4.ok && s4.isNew && s4.obs.e, 'בלי זיהוי — מזין תצפית ויכול להמשיך לערוך אותה');
+  ok(s4.obs.by === 'אורח' && m4.getRange(s4.obs.r, 100).getValue() === 'אורח', 'נרשם "אורח" בעמודת "הוזן באתר"');
+  const log4 = T4.wb.getSheetByName('יומן שינויים');
+  ok(!log4 || JSON.stringify(log4.cells).indexOf('אורח (אתר)') !== -1, 'ביומן נרשם "אורח (אתר)"');
+  const other = ad.obs.filter(o => o.r !== s4.obs.r && o.dn)[0];
+  const e4 = S4.call('stranger@gmail.com', 'apiSave', [{ row: other.r, fp: other.m + '|' + other.d, f: { mashakit: other.m, date: other.d, keep: 'נקודה טובה' } }]);
+  ok(e4.ok, '"משתמש" יכול לערוך כל תצפית');
+  throws(() => S4.call('', 'apiDelete', [other.r, other.m + '|' + other.d]), /מנהלי המערכת/, '"משתמש" לא מוחק');
+  throws(() => S4.call('', 'apiUsers'), /מנהלי המערכת/, '"משתמש" לא מנהל משתמשים');
+  throws(() => S4.call('', 'apiSyncRoster'), /מנהלי המערכת/, '"משתמש" לא מסנכרן');
+  S4.call(ADMIN, 'apiUserSave', [{ email: 'boss@cyber.org.il', role: 'צופה' }]);
+  ok(S4.call('boss@cyber.org.il', 'apiInit').user.role === 'צופה', 'מי שנרשם בניהול מקבל את התפקיד שנקבע לו');
+  throws(() => S4.call(ADMIN, 'apiUserSave', [{ email: 'x@y.com', role: 'אין כזה' }]), /תפקיד לא תקין/, 'תפקיד לא קיים נדחה');
+  ok(S4.call(ADMIN, 'apiUserSave', [{ email: 'u1@gmail.com', role: 'משתמש' }]).users.some(u => u.role === 'משתמש'), 'אפשר לבחור "משתמש" בניהול');
+  T4.wb.props.W_OPEN = '0';
+  ok(S4.call('', 'apiInit').why === 'noid' && S4.call('stranger@gmail.com', 'apiInit').why === 'domain', 'W_OPEN=0 סוגר את האתר בחזרה');
+  ok(S4.call(OBS, 'apiInit').user.role === 'מתצפת', 'במצב סגור — משתמש ארגוני חוזר להיות מתצפת');
+  T4.wb.props.W_OPEN = '1';
+  ok(S4.call('', 'apiInit').ok, 'W_OPEN=1 פותח');
+}
 
 console.log('\n' + (fail ? '✗ ' : '✓ ') + pass + ' עברו, ' + fail + ' נכשלו');
 const slow = S.calls.slice().sort((x, y) => y.ms - x.ms)[0];

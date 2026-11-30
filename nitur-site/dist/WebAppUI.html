@@ -1351,6 +1351,7 @@ function scopeLine() {
   var u = D.user;
   if (u.role === 'מנהל') return 'כל התצפיות בתוכנית.';
   if (u.role === 'צופה') return 'כל התצפיות בתוכנית, לצפייה בלבד.';
+  if (u.role === 'משתמש') return 'כל התצפיות בתוכנית.';
   if (u.role === 'מתצפת') return 'מוצגות התצפיות שהזנת.';
   if (!X.universe.length) return 'התפקיד שלך הוא ' + esc(u.role) + ', אבל לא נמצאו מש"קיות תחת השם "' + esc(u.name || u.scope) + '" בטבלת השיוך. פנה למנהל המערכת.';
   return X.universe.length + ' מש"קיות באחריותך. מוצגות התצפיות עליהן ואלה שביצעת בעצמך.';
@@ -1359,8 +1360,8 @@ function scopeLine() {
 /* ---------- בית ---------- */
 VIEWS.home = function () {
   var cfg = D.cfg, nat = X.nat, h = '';
-  var first = (D.user.name || D.user.email.split('@')[0]).split(' ')[0];
-  h += ph('שלום, ' + first, scopeLine());
+  var first = (D.user.name || (D.user.email ? D.user.email.split('@')[0] : '')).split(' ')[0];
+  h += ph(first ? 'שלום, ' + first : 'שלום', scopeLine());
 
   if (!D.obs.length) {
     return h + '<div class="sheet"><div class="empty"><b>עוד אין כאן תצפיות</b>' +
@@ -1630,7 +1631,7 @@ function guessRole() {
 function guessName() {
   if (D.user.name) return D.user.name;
   var saved = lsGet('my_name'); if (saved) return saved;
-  var mine = D.obs.filter(function (o) { return o.by === D.user.email && o.ob; })[0];
+  var mine = D.user.email ? D.obs.filter(function (o) { return o.by === D.user.email && o.ob; })[0] : null;
   return mine ? mine.ob : '';
 }
 function formInit() {
@@ -2438,6 +2439,7 @@ VIEWS.adm = function () {
 var ADM = {};
 var ROLE_HELP = {
   'מנהל': 'רואה ועורך הכל, כולל המסך הזה',
+  'משתמש': 'רואה הכל, מזין ועורך. בלי מחיקה ובלי ניהול',
   'צופה': 'רואה הכל, בלי להזין ובלי לערוך',
   'מנה"ד מחוזי': 'רואה את כל המחוז שנבחר לו',
   'מנה"ד': 'רואה את המש"קיות שבאחריותו לפי קובץ השיוך',
@@ -2535,7 +2537,7 @@ ADM.sys = function () {
      ['סמסטר נוכחי', X.sem]].map(function (p) { return '<dt>' + esc(p[0]) + '</dt><dd>' + esc(p[1]) + '</dd>'; }).join('') + '</dl></div></div>' +
     '<div class="sheet"><div class="hd"><h2>מצב המערכת</h2></div><div class="bd"><dl class="kv">' +
     [['גרסת האתר', cfg.version], ['תצפיות', D.obs.length], ['מש"קיות בשיוך', Object.keys(X.people).length], ['רשויות', (D.rashuyot || []).length],
-     ['שיפטים', (D.lists.shifts || []).length], ['מחובר כ', D.user.email]].map(function (p) { return '<dt>' + esc(p[0]) + '</dt><dd>' + esc(p[1]) + '</dd>'; }).join('') + '</dl></div></div></div>';
+     ['שיפטים', (D.lists.shifts || []).length], ['מחובר כ', D.user.email || 'אורח']].map(function (p) { return '<dt>' + esc(p[0]) + '</dt><dd>' + esc(p[1]) + '</dd>'; }).join('') + '</dl></div></div></div>';
   return h;
 };
 function sysRow(title, text, act, label) {
@@ -2567,7 +2569,7 @@ var NAV = [
 function navItems() { return NAV.filter(function (n) { return n[0] !== 'adm' || D.user.isAdmin; }); }
 
 function buildChrome() {
-  var u = D.user, who = u.name || u.email.split('@')[0];
+  var u = D.user, who = u.name || (u.email ? u.email.split('@')[0] : 'אורח');
   var rail = '<div class="brand">' + esc(D.cfg.title) + '</div><div class="sub">תוכנית גשרים</div><nav aria-label="ניווט ראשי">';
   if (u.canWrite) rail += '<button type="button" class="new" data-act="newObs">' + ic('plus') + 'תצפית חדשה</button>';
   navItems().forEach(function (n) {
@@ -2605,7 +2607,7 @@ ACT.moreMenu = function () {
     title: 'עוד',
     html: '<div class="opts">' + rows.map(function (r) { return '<button type="button" class="opt" data-act="go" data-v="' + r[0] + '"><b>' + esc(r[1]) + '</b><span>' + esc(r[2]) + '</span></button>'; }).join('') +
       '<button type="button" class="opt" data-act="refresh"><b>רענן נתונים</b><span>טוען מחדש מהגיליון</span></button></div>' +
-      '<div class="df"><span class="sub">' + esc(D.user.email) + ' · ' + esc(D.user.role) + ' · גרסה ' + esc(D.cfg.version) + '</span></div>'
+      '<div class="df"><span class="sub">' + esc(D.user.email || 'אורח') + ' · ' + esc(D.user.role) + ' · גרסה ' + esc(D.cfg.version) + '</span></div>'
   });
 };
 

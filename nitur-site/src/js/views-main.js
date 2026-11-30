@@ -29,6 +29,7 @@ function scopeLine() {
   var u = D.user;
   if (u.role === 'מנהל') return 'כל התצפיות בתוכנית.';
   if (u.role === 'צופה') return 'כל התצפיות בתוכנית, לצפייה בלבד.';
+  if (u.role === 'משתמש') return 'כל התצפיות בתוכנית.';
   if (u.role === 'מתצפת') return 'מוצגות התצפיות שהזנת.';
   if (!X.universe.length) return 'התפקיד שלך הוא ' + esc(u.role) + ', אבל לא נמצאו מש"קיות תחת השם "' + esc(u.name || u.scope) + '" בטבלת השיוך. פנה למנהל המערכת.';
   return X.universe.length + ' מש"קיות באחריותך. מוצגות התצפיות עליהן ואלה שביצעת בעצמך.';
@@ -37,8 +38,8 @@ function scopeLine() {
 /* ---------- בית ---------- */
 VIEWS.home = function () {
   var cfg = D.cfg, nat = X.nat, h = '';
-  var first = (D.user.name || D.user.email.split('@')[0]).split(' ')[0];
-  h += ph('שלום, ' + first, scopeLine());
+  var first = (D.user.name || (D.user.email ? D.user.email.split('@')[0] : '')).split(' ')[0];
+  h += ph(first ? 'שלום, ' + first : 'שלום', scopeLine());
 
   if (!D.obs.length) {
     return h + '<div class="sheet"><div class="empty"><b>עוד אין כאן תצפיות</b>' +

@@ -21,7 +21,7 @@ function guessRole() {
 function guessName() {
   if (D.user.name) return D.user.name;
   var saved = lsGet('my_name'); if (saved) return saved;
-  var mine = D.obs.filter(function (o) { return o.by === D.user.email && o.ob; })[0];
+  var mine = D.user.email ? D.obs.filter(function (o) { return o.by === D.user.email && o.ob; })[0] : null;
   return mine ? mine.ob : '';
 }
 function formInit() {

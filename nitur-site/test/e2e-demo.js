@@ -51,13 +51,14 @@ async function who(p, email) { await p.selectOption('#demoWho', email); await re
     await pickFirst(p, 'pkObserver', 'ישראל ישראלי', 'ישראל ישראלי');
     await p.click('[data-act="fSave"][data-fin="0"]'); await settle(p);
     ok(await p.evaluate(() => D.obs.length) === before + 1, 'טיוטה נשמרה');
+    await p.evaluate(() => { window.__n = D.obs.length; });
 
     sec('דמו: החלפת משתמש');
-    await who(p, 'newbie@cyber.org.il');
-    ok(await p.evaluate(() => !D.user.isAdmin && D.user.role === 'מתצפת'), 'משתמש חדש מקבל תפקיד מתצפת');
-    ok(!(await p.isVisible('[data-nav="adm"]')), 'בלי ניהול למתצפת');
-    await who(p, 'x@gmail.com');
-    ok(/אין הרשאה/.test(await txt(p, '#gateMsg')), 'כתובת מחוץ לארגון נחסמת');
+    await who(p, '');
+    ok(await p.evaluate(() => !D.user.isAdmin && D.user.role === 'משתמש' && D.obs.length === window.__n), 'אורח: "משתמש", רואה הכל');
+    ok(!(await p.isVisible('[data-nav="adm"]')), 'בלי ניהול לאורח');
+    await who(p, 'someone@gmail.com');
+    ok(await p.evaluate(() => D.user.email === 'someone@gmail.com' && D.user.role === 'משתמש'), 'חשבון gmail נכנס כ"משתמש"');
     await who(p, 'almogt@cyber.org.il');
     ok(await p.evaluate(() => D.user.isAdmin && document.getElementById('gate').hidden), 'חזרה למנהל');
     ok(await p.evaluate(() => D.obs.length) === before + 1, 'מה שהוזן נשמר גם אחרי החלפת משתמש');

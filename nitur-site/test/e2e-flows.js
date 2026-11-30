@@ -21,6 +21,7 @@ async function rateAll(p, vals) {
 (async () => {
   const browser = await chromium.launch();
   const T = build();
+  T.wb.props.W_OPEN = '0'; // ההרשאות לפי תפקיד נבדקות במצב סגור; המצב הפתוח נבדק בסוף
   const S = new Server(T.wb, [OUT + 'gas/SheetCode.gs', OUT + 'gas/WebApp.gs']);
   const main = T.wb.getSheetByName('ניטור תצפיות');
   const allErrors = [];
@@ -312,6 +313,31 @@ async function rateAll(p, vals) {
   s = await open({ browser, T, S, email: '' }); p = s.page;
   ok(/לא זוהה/.test(await txt(p, '#gateMsg')), 'בלי זהות — הסבר');
   allErrors.push(...s.errors); await s.ctx.close();
+
+  sec('אתר פתוח: אורח בלי זיהוי, בנייד');
+  delete T.wb.props.W_OPEN;
+  s = await open({ browser, T, S, email: '', viewport: { width: 390, height: 844 }, dpr: 2, touch: true }); p = s.page;
+  ok(await p.evaluate(() => document.getElementById('gate').hidden && D.user.role === 'משתמש'), 'אורח נכנס ישר, כ"משתמש"');
+  ok(/^שלום$/.test((await txt(p, '#main h1')).trim()) && /כל התצפיות/.test(await txt(p, '#main')), 'ברכה בלי שם, וכל התצפיות');
+  ok(await p.evaluate(() => D.obs.length > 100), 'רואה את כל התצפיות');
+  await p.tap('.tabbar [data-nav="more"]');
+  ok(!/ניהול/.test(await txt(p, '.dlg .opts')) && /אורח/.test(await txt(p, '.dlg')), 'בלי ניהול, ומוצג "אורח"');
+  await p.tap('.dlg [data-act="dlgClose"]');
+  const nObs = await p.evaluate(() => D.obs.length);
+  await p.tap('.tabbar .plus'); await settle(p);
+  await pickOpt(p, 'pkMash', '', T.roster[30].name);
+  await pickOpt(p, 'pkObserver', 'ישראל ישראלי', 'ישראל ישראלי');
+  await p.tap('[data-act="fSave"][data-fin="0"]'); await settle(p);
+  ok(await p.evaluate(() => D.obs.length) === nObs + 1, 'אורח שמר תצפית');
+  for (const v of ['home', 'list', 'mash', 'rep', 'care']) {
+    await p.evaluate(v => { if (window.FORM) FORM.dirty = false; go(v); }, v); await settle(p);
+    ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'אורח בלי גלילה אופקית: ' + v);
+  }
+  allErrors.push(...s.errors); await s.ctx.close();
+  s = await open({ browser, T, S }); p = s.page;
+  ok(await p.evaluate(() => D.user.isAdmin) && await p.isVisible('.rail [data-v="adm"]'), 'אלמוג עדיין מנהל, עם ניהול');
+  allErrors.push(...s.errors); await s.ctx.close();
+  T.wb.props.W_OPEN = '0';
 
   sec('הזרקת קוד');
   const T2 = build({ obs: 4, edge: false });

@@ -8,6 +8,7 @@ VIEWS.adm = function () {
 var ADM = {};
 var ROLE_HELP = {
   'מנהל': 'רואה ועורך הכל, כולל המסך הזה',
+  'משתמש': 'רואה הכל, מזין ועורך. בלי מחיקה ובלי ניהול',
   'צופה': 'רואה הכל, בלי להזין ובלי לערוך',
   'מנה"ד מחוזי': 'רואה את כל המחוז שנבחר לו',
   'מנה"ד': 'רואה את המש"קיות שבאחריותו לפי קובץ השיוך',
@@ -105,7 +106,7 @@ ADM.sys = function () {
      ['סמסטר נוכחי', X.sem]].map(function (p) { return '<dt>' + esc(p[0]) + '</dt><dd>' + esc(p[1]) + '</dd>'; }).join('') + '</dl></div></div>' +
     '<div class="sheet"><div class="hd"><h2>מצב המערכת</h2></div><div class="bd"><dl class="kv">' +
     [['גרסת האתר', cfg.version], ['תצפיות', D.obs.length], ['מש"קיות בשיוך', Object.keys(X.people).length], ['רשויות', (D.rashuyot || []).length],
-     ['שיפטים', (D.lists.shifts || []).length], ['מחובר כ', D.user.email]].map(function (p) { return '<dt>' + esc(p[0]) + '</dt><dd>' + esc(p[1]) + '</dd>'; }).join('') + '</dl></div></div></div>';
+     ['שיפטים', (D.lists.shifts || []).length], ['מחובר כ', D.user.email || 'אורח']].map(function (p) { return '<dt>' + esc(p[0]) + '</dt><dd>' + esc(p[1]) + '</dd>'; }).join('') + '</dl></div></div></div>';
   return h;
 };
 function sysRow(title, text, act, label) {
