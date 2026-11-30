@@ -403,6 +403,19 @@ td .cr{display:inline-block;min-width:34px;padding:1px 5px;border-radius:3px;tex
   .print-only{display:block}
   .ledger{border-color:#999}
   a{color:inherit}
+  .print-head{display:flex!important;align-items:center;gap:14px;border-bottom:2px solid var(--g-green);padding-bottom:8px;margin-bottom:14px}
+  .print-head .ph-logo{height:46px;width:auto}
+  .print-head b{display:block;font-family:var(--serif);font-size:20px}
+  .print-head span{font-size:11px;color:#444}
+  .tabs,.stepper,.dash .btn,.sheet .hd .btn,.twrap::after{display:none!important}
+  .tw{overflow:visible!important}
+  table.t{font-size:11px}
+  table.t th,table.t td{padding:4px 6px}
+  table.t tr{break-inside:avoid}
+  .tw table.t th:first-child,.tw table.t td:first-child{position:static!important;box-shadow:none!important}
+  .dash,.cols{display:block!important}
+  .dash>.sheet,.cols>*{margin-bottom:10px}
+  @page{margin:14mm 12mm}
 }
 
 
@@ -612,6 +625,21 @@ body.stale .busy::after{content:"";position:absolute;inset-block:0;width:40%;bac
 .rate-ends{margin-top:5px}
 .rate button{min-height:52px}
 
+/* חיפוש גלובלי */
+.gsearch{display:flex;align-items:center;gap:8px;margin:0 16px 12px;padding:8px 12px;border:1px solid var(--rule);border-radius:10px;background:var(--wash);color:var(--ink-2);font-size:14px;text-align:start}
+.gsearch svg{width:17px;height:17px}
+.gsearch span{flex:1}
+.gsearch kbd{font-family:inherit;font-size:11px;border:1px solid var(--rule);border-radius:4px;padding:0 5px;background:var(--sheet)}
+.gsearch:hover{border-color:var(--g-cyan)}
+.top-search{border:0;background:none;padding:6px;color:var(--ink-2);display:flex}
+.top-search svg{width:22px;height:22px}
+.gs-g{font-size:12px;font-weight:700;color:var(--g-green-ink);padding:10px 16px 4px;border-top:1px solid var(--rule-2)}
+.gs-g:first-child{border-top:0}
+.gs-hint{padding:16px}
+/* כותרת עם בורר תקופה */
+.sec-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.sec-row .sec-t{margin:0}
+
 </style>
 </head>
 <body>
@@ -621,6 +649,7 @@ body.stale .busy::after{content:"";position:absolute;inset-block:0;width:40%;bac
   <aside class="rail no-print" id="rail"></aside>
   <div style="flex:1;min-width:0;display:flex;flex-direction:column">
     <header class="topbar no-print" id="topbar"></header>
+    <div class="print-head print-only" id="printHead"></div>
     <main class="main" id="main" tabindex="-1"></main>
   </div>
   <nav class="tabbar no-print" id="tabbar" aria-label="ניווט ראשי"></nav>
@@ -646,7 +675,7 @@ var ST = {
 };
 var ACT = {}, VIEWS = {}, CH = {}, INP = {};
 /* גרסת הממשק — חייבת להיות זהה ל-WEB.VERSION בשרת. BUILD נכתב בזמן הבנייה. */
-var UI_VERSION = '3.2', BUILD = '2026-11-30 (cd2bccc)';
+var UI_VERSION = '3.2', BUILD = '2026-11-30 (f342f7c)';
 
 function $(s, el) { return (el || document).querySelector(s); }
 function $$(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }
@@ -696,6 +725,7 @@ var IC = {
   gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3v2.500M12 18.500V21M3 12h2.500M18.500 12H21M5.600 5.600l1.800 1.800M16.600 16.600l1.800 1.800M5.600 18.400l1.800-1.800M16.600 7.400l1.800-1.800"/>',
   more: '<circle cx="5" cy="12" r="1.300"/><circle cx="12" cy="12" r="1.300"/><circle cx="19" cy="12" r="1.300"/>',
   back: '<path d="M9 6l6 6-6 6"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',
   send: '<path d="M21 3 10 14"/><path d="M21 3 14.5 21l-4.5-7-7-4.5z"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
   refresh: '<path d="M20 11a8 8 0 1 0-2.300 6.300"/><path d="M20 5v6h-6"/>',
@@ -1706,7 +1736,13 @@ VIEWS.home = function () {
 
 /* ---------- דשבורד: נקודות עניין לכולם ---------- */
 function dashboard() {
-  var cfg = D.cfg, cr = cfg.criteria, nat = X.nat, list = X.valid;
+  var cfg = D.cfg, cr = cfg.criteria, per = ST.dashP || 'all';
+  var list = X.valid.filter(function (o) { return inPeriod(o, per); });
+  var nat = agg(list);
+  if (!list.length) {
+    return '<div class="sec-row"><h2 class="sec-t">במבט רחב</h2>' + seg('dashP', per, PERIODS) + '</div>' +
+      '<div class="sheet"><div class="empty">אין תצפיות בתקופה הזו.</div></div>';
+  }
   var card = function (cls, title, body, more) {
     return '<div class="sheet dw ' + cls + '"><div class="hd"><h2>' + title + '</h2><span class="sp"></span>' + (more || '') + '</div><div class="bd">' + body + '</div></div>';
   };
@@ -1741,7 +1777,7 @@ function dashboard() {
       '<p class="dw-foot">' + (due.length - done) + ' משובים עוד לא סומנו</p>', link('listFilter', 'לרשימה', 'data-st="nofb"')));
   }
   // 5. שיפור בין תצפיות
-  var PS = pairStats();
+  var PS = pairStats(function (o) { return inPeriod(o, per); });
   if (PS.pairs) {
     var upc = Math.round(PS.up / PS.pairs * 100), best = null, bi = -1;
     PS.cd.forEach(function (x, i) { if (x.n && (best === null || x.sum / x.n > best)) { best = x.sum / x.n; bi = i; } });
@@ -1760,9 +1796,10 @@ function dashboard() {
     '<p class="dw-foot">' + Object.keys(obs).length + ' מתצפתים פעילים' + (top.length ? '. הכי פעילים: ' + top.map(function (n) { return esc(n) + ' (' + obs[n] + ')'; }).join(', ') : '') + '</p>',
     link('repMonthGo', 'לפירוט החודש', 'data-k="' + mk + '"')));
 
-  return '<h2 class="sec-t">במבט רחב</h2><div class="dash">' + w.join('') + '</div>';
+  return '<div class="sec-row"><h2 class="sec-t">במבט רחב</h2>' + seg('dashP', per, PERIODS) + '</div><div class="dash">' + w.join('') + '</div>';
 }
 ACT.repTab = function (el) { ST.tab.rep = el.dataset.t; go('rep'); };
+ACT.dashP = function (el) { ST.dashP = el.dataset.val; render(); };
 ACT.repMonthGo = function (el) { ST.tab.rep = 'month'; ST.rep.month = el.dataset.k; go('rep'); };
 ACT.homeChart = function (el) { ST.homeChart = el.dataset.val; render(); };
 function alertLi(a) {
@@ -3224,12 +3261,13 @@ REP.follow = function () {
 
 
 /* שינוי בין תצפיות רצופות של אותה מש"קית (משמש בדוח ובמסך הבית) */
-function pairStats() {
+function pairStats(keep) {
   var cr = D.cfg.criteria, pairs = 0, up = 0, dsum = 0, cd = cr.map(function () { return { n: 0, sum: 0, up: 0 }; });
   Object.keys(X.byMash).forEach(function (n) {
     var l = X.byMash[n].filter(function (o) { return o.dn && o.d; }).slice().sort(function (a, b) { return a.d < b.d ? -1 : (a.d > b.d ? 1 : a.r - b.r); });
     for (var i = 1; i < l.length; i++) {
       var p = l[i - 1], c = l[i];
+      if (keep && !keep(c)) continue;
       if (p.s !== null && c.s !== null) { pairs++; dsum += c.s - p.s; if (c.s > p.s) up++; }
       cr.forEach(function (x, k) {
         if (typeof p.c[k] === 'number' && typeof c.c[k] === 'number') { cd[k].n++; cd[k].sum += c.c[k] - p.c[k]; if (c.c[k] > p.c[k]) cd[k].up++; }
@@ -3700,7 +3738,8 @@ function navItems() { return NAV.filter(function (n) { return n[0] !== 'adm' || 
 
 function buildChrome() {
   var u = D.user, who = u.name || (u.email ? u.email.split('@')[0] : 'אורח');
-  var rail = '<div class="rail-top">' + logoImg('rail-logo') + '<div class="brand">' + esc(D.cfg.title) + '</div></div><nav aria-label="ניווט ראשי">';
+  var rail = '<div class="rail-top">' + logoImg('rail-logo') + '<div class="brand">' + esc(D.cfg.title) + '</div></div>' +
+    '<button type="button" class="gsearch" data-act="gSearch">' + ic('search') + '<span>חיפוש</span><kbd>/</kbd></button><nav aria-label="ניווט ראשי">';
   if (u.canWrite) rail += '<button type="button" class="new" data-act="newObs">' + ic('plus') + 'תצפית חדשה</button>';
   navItems().forEach(function (n) {
     if (n[0] === 'adm') rail += '<div class="gap"></div>';
@@ -3712,7 +3751,8 @@ function buildChrome() {
     '<br><button type="button" data-act="go" data-v="a11y">הצהרת נגישות</button></div>';
   $('#rail').innerHTML = rail;
 
-  $('#topbar').innerHTML = logoImg('top-logo') + '<div class="brand">' + esc(D.cfg.title) + '</div><div class="me"><b>' + esc(who) + '</b>' + esc(u.role) + '</div>';
+  $('#topbar').innerHTML = logoImg('top-logo') + '<div class="brand">' + esc(D.cfg.title) + '</div>' +
+    '<button type="button" class="top-search" data-act="gSearch" aria-label="חיפוש">' + ic('search') + '</button><div class="me"><b>' + esc(who) + '</b>' + esc(u.role) + '</div>';
 
   var tb = '<button type="button" data-nav="home" data-act="go" data-v="home">' + ic('home') + 'בית</button>' +
     '<button type="button" data-nav="list" data-act="go" data-v="list">' + ic('list') + 'תצפיות</button>';
@@ -3723,6 +3763,7 @@ function buildChrome() {
 }
 function afterRender() {
   twInit();
+  printHead();
   if (ST.view === 'form' && typeof updSteps === 'function') updSteps();
   if (!X) return;
   var crit = X.alerts.filter(function (a) { return a.sev === 1; }).length;
@@ -3959,6 +4000,76 @@ function appTipHtml() {
   return '<div class="callout apptip no-print"><div class="x"><b>רוצים את ניטור התצפיות כאפליקציה בטלפון?</b><br>אפשר להוסיף אייקון למסך הבית ולפתוח בלחיצה אחת.' +
     '<div class="row-btns"><button type="button" class="btn sm pri" data-act="appHow">איך מוסיפים</button><button type="button" class="btn sm" data-act="appTipClose">לא עכשיו</button></div></div></div>';
 }
+
+
+/* ---------- כותרת להדפסה: לוגו, שם הדוח, מסננים, תאריך ומי הפיק ---------- */
+function printHead() {
+  var el = document.getElementById('printHead');
+  if (!el || !D) return;
+  var h1 = $('#main h1, #main .name');
+  var title = h1 ? h1.textContent.trim() : '';
+  var tab = $('#main .tabs button.on');
+  var filt = $$('#main .bar select').map(function (s) { var o = s.options[s.selectedIndex]; return o && o.value ? o.textContent.trim() : ''; })
+    .concat($$('#main .bar .seg button.on').map(function (b) { return b.textContent.trim(); }))
+    .filter(function (x) { return x; });
+  el.innerHTML = logoImg('ph-logo') + '<div><b>' + esc(title + (tab ? ' — ' + tab.textContent.trim() : '')) + '</b>' +
+    '<span>ניטור תצפיות · תוכנית גשרים · הופק ' + fmtD(D.today) + (D.user.email ? ' · ' + esc(D.user.email) : '') +
+    (filt.length ? ' · ' + esc(filt.join(' · ')) : '') + '</span></div>';
+}
+
+
+/* ---------- חיפוש גלובלי: מש"קית, בית ספר, רשות, מתצפת, מנה"ד או תצפית ---------- */
+ACT.gSearch = function () {
+  openDlg({
+    title: 'חיפוש',
+    html: '<div class="search"><input class="in" type="search" id="gsQ" data-focus placeholder="שם מש&quot;קית, בית ספר, רשות, מתצפת, מנה&quot;ד…" autocomplete="off" aria-label="חיפוש"></div>' +
+      '<div class="opts gs-res" id="gsRes" role="list"><div class="muted gs-hint">הקלד לפחות 2 אותיות</div></div>'
+  });
+  var inp = document.getElementById('gsQ');
+  if (inp) inp.addEventListener('input', function () { gsRun(inp.value); });
+};
+function gsRun(q) {
+  var box = document.getElementById('gsRes'); if (!box) return;
+  q = norm(q).toLowerCase();
+  if (q.length < 2) { box.innerHTML = '<div class="muted gs-hint">הקלד לפחות 2 אותיות</div>'; return; }
+  var hit = function (s) { return s && norm(s).toLowerCase().indexOf(q) !== -1; };
+  var out = [];
+  var seen = {};
+  var add = function (g, t, s, attrs) { var k = g + '|' + t; if (seen[k]) return; seen[k] = 1; out.push({ g: g, t: t, s: s, a: attrs }); };
+  Object.keys(X.people || {}).concat(Object.keys(X.byMash || {})).forEach(function (n) {
+    if (hit(n)) { var p = person(n); add('מש"קיות', n, (p.ra || []).join(' / '), 'data-act="go" data-v="card" data-n="' + esc(n) + '"'); }
+  });
+  X.valid.forEach(function (o) {
+    if (hit(o.sc)) add('בתי ספר', o.sc, o.ra || '', 'data-act="gsList" data-q="' + esc(o.sc) + '"');
+    if (hit(o.ra)) add('רשויות', o.ra, '', 'data-act="gsList" data-q="' + esc(o.ra) + '"');
+    if (hit(o.ob)) add('מתצפתים', o.ob, o.ro || '', 'data-act="gsList" data-q="' + esc(o.ob) + '"');
+    if (hit(o.mn)) add('מנה"דים', o.mn, '', 'data-act="gsList" data-q="' + esc(o.mn) + '"');
+  });
+  X.valid.filter(function (o) { return hit(o.m) || hit(o.sc) || hit(o.ob); }).slice(0, 8).forEach(function (o) {
+    add('תצפיות', o.m + ' · ' + fmtD(o.d), [o.sc, o.ob].filter(Boolean).join(' · '), 'data-act="go" data-v="obs" data-r="' + o.r + '"');
+  });
+  if (!out.length) { box.innerHTML = '<div class="muted gs-hint">לא נמצא דבר</div>'; return; }
+  var order = ['מש"קיות', 'בתי ספר', 'רשויות', 'מנה"דים', 'מתצפתים', 'תצפיות'], h = '';
+  order.forEach(function (g) {
+    var l = out.filter(function (x) { return x.g === g; }).slice(0, 6);
+    if (!l.length) return;
+    h += '<div class="gs-g">' + esc(g) + '</div>' + l.map(function (x) {
+      return '<button type="button" class="opt" role="listitem" ' + x.a + '><b>' + esc(x.t) + '</b>' + (x.s ? '<span>' + esc(x.s) + '</span>' : '') + '</button>';
+    }).join('');
+  });
+  box.innerHTML = h;
+}
+ACT.gsList = function (el) {
+  closeDlg(null);
+  ST.list = { q: el.dataset.q, ra: '', pl: '', sh: '', st: '', when: '', ob: '', limit: 50 };
+  go('list');
+};
+document.addEventListener('keydown', function (ev) {
+  if (ev.key !== '/' || _dlg || !D) return;
+  var t = ev.target && ev.target.tagName;
+  if (t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT') return;
+  ev.preventDefault(); ACT.gSearch();
+});
 
 </script>
 </body>
