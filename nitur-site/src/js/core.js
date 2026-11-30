@@ -93,6 +93,14 @@ function cleanErr(e) {
   if (/Authorization|PERMISSION_DENIED/i.test(m)) m = 'ההרשאה פגה. רענן את הדף והיכנס מחדש.';
   return m || 'שגיאה לא צפויה.';
 }
+/* כניסה בקוד (למי שמחוץ לארגון): האסימון שהשרת הנפיק נשמר בדפדפן
+   ונשלח בכל קריאה דרך apiAs. השרת מאמת אותו בכל פעם. */
+var TOK = (function () { try { return localStorage.getItem('niturTok') || ''; } catch (e) { return ''; } })();
+function setTok(t) {
+  TOK = t || '';
+  try { if (TOK) localStorage.setItem('niturTok', TOK); else localStorage.removeItem('niturTok'); } catch (e) {}
+}
+var NO_TOK = { apiLoginStart: 1, apiLoginVerify: 1, apiLogout: 1 };
 function call(fn) {
   var args = Array.prototype.slice.call(arguments, 1);
   busy(1);
@@ -101,7 +109,8 @@ function call(fn) {
       var r = google.script.run
         .withSuccessHandler(function (v) { busy(-1); res(v); })
         .withFailureHandler(function (e) { busy(-1); rej(new Error(cleanErr(e))); });
-      r[fn].apply(r, args);
+      if (TOK && !NO_TOK[fn]) r.apiAs(TOK, fn, args);
+      else r[fn].apply(r, args);
     } catch (e) { busy(-1); rej(new Error(cleanErr(e))); }
   });
 }

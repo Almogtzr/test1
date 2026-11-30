@@ -306,11 +306,48 @@ async function rateAll(p, vals) {
   allErrors.push(...s.errors); await s.ctx.close();
 
   sec('כניסה חסומה');
+  T.wb.props.W_OUTSIDE_ROLE = '';
   s = await open({ browser, T, S, email: 'x@gmail.com' }); p = s.page;
-  ok(await p.isVisible('#gate') && /אין הרשאה/.test(await txt(p, '#gateMsg')) && !(await p.isVisible('#app')), 'חשבון חיצוני — מסך חסימה');
+  ok(await p.isVisible('#gate') && /אין הרשאה/.test(await txt(p, '#gateMsg')) && !(await p.isVisible('#app')), 'מצב סגור: חשבון חיצוני — מסך חסימה');
   allErrors.push(...s.errors); await s.ctx.close();
+  delete T.wb.props.W_OUTSIDE_ROLE;
+
+  sec('כניסה בקוד במייל (מחוץ לארגון)');
+  s = await open({ browser, T, S, email: '', viewport: { width: 390, height: 844 }, touch: true }); p = s.page;
+  ok(await p.isVisible('#lgEmail') && !(await p.isVisible('#app')), 'בלי זהות מ-Google — מסך כניסה בקוד');
+  ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'מסך הכניסה בלי גלילה אופקית בנייד');
+  await p.fill('#lgEmail', 'bad-email'); await p.click('[data-act="loginSend"]');
+  ok(/לא תקינה/.test(await toastText(p)), 'כתובת לא תקינה — הודעה');
+  const mail0 = T.wb.mail.length;
+  await p.fill('#lgEmail', 'Guest.Two@Gmail.com'); await p.press('#lgEmail', 'Enter'); await settle(p);
+  ok(T.wb.mail.length === mail0 + 1 && T.wb.mail[mail0].to === 'guest.two@gmail.com', 'Enter שולח קוד למייל');
+  ok(await p.isVisible('#lgCode') && /guest.two@gmail.com/.test(await txt(p, '#gateMsg')), 'מסך הקלדת קוד מציג לאן נשלח');
+  const gcode = /(\d{6})$/.exec(T.wb.mail[mail0].subject)[1];
+  await p.fill('#lgCode', gcode === '000000' ? '111111' : '000000'); await p.click('[data-act="loginVerify"]'); await settle(p);
+  ok(/שגוי/.test(await toastText(p)) && await p.isVisible('#lgCode'), 'קוד שגוי — הודעה, נשארים במסך');
+  await p.fill('#lgCode', gcode); await p.press('#lgCode', 'Enter');
+  await p.waitForFunction(() => document.getElementById('gate').hidden, null, { timeout: 15000 }); await settle(p);
+  ok(await p.evaluate(() => D.user.email === 'guest.two@gmail.com' && D.user.role === 'מתצפת' && D.user.via === 'code'), 'נכנס כמתצפת עם המייל שאומת');
+  ok(await p.evaluate(() => /^[0-9a-f]{48}$/.test(localStorage.getItem('niturTok') || '')), 'האסימון נשמר בדפדפן');
+  await p.reload(); await p.waitForFunction(() => window.D && document.getElementById('gate').hidden, null, { timeout: 15000 }); await settle(p);
+  ok(await p.evaluate(() => D.user.email) === 'guest.two@gmail.com', 'אחרי רענון — עדיין מחובר');
+  await p.tap('.tabbar [data-nav="more"]');
+  ok(/יציאה/.test(await txt(p, '.dlg .opts')), 'בתפריט "עוד" יש יציאה');
+  await p.tap('.dlg [data-act="logout"]'); await settle(p);
+  ok(await p.isVisible('#lgEmail') && await p.evaluate(() => !localStorage.getItem('niturTok')), 'יציאה מחזירה למסך הכניסה ומוחקת את האסימון');
+  ok(Object.keys(T.wb.props).filter(k => k.indexOf('wtok_') === 0).length === 0, 'יציאה מוחקת את האסימון גם בשרת');
+  allErrors.push(...s.errors); await s.ctx.close();
+
+  sec('כניסה בקוד שפגה');
   s = await open({ browser, T, S, email: '' }); p = s.page;
-  ok(/לא זוהה/.test(await txt(p, '#gateMsg')), 'בלי זהות — הסבר');
+  await p.evaluate(() => { localStorage.setItem('niturTok', 'f'.repeat(48)); });
+  await p.reload(); await p.waitForSelector('#lgEmail'); await settle(p);
+  ok(/פגה/.test(await txt(p, '#gateMsg')) && await p.evaluate(() => !localStorage.getItem('niturTok')), 'אסימון שפג — הודעה ומסך כניסה');
+  allErrors.push(...s.errors); await s.ctx.close();
+
+  sec('משתמש ארגוני לא רואה יציאה');
+  s = await open({ browser, T, S }); p = s.page;
+  ok(!(await p.isVisible('.rail [data-act="logout"]')), 'זהות Google — בלי כפתור יציאה');
   allErrors.push(...s.errors); await s.ctx.close();
 
   sec('הזרקת קוד');

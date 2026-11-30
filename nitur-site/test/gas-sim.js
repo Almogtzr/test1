@@ -107,7 +107,7 @@ class Range {
 }
 
 class Workbook {
-  constructor() { this.sheets = {}; this.order = []; this.props = {}; this.cache = {}; this.tz = ''; this.__proxy = chain(this); return this.__proxy; }
+  constructor() { this.sheets = {}; this.order = []; this.props = {}; this.cache = {}; this.mail = []; this.mailFails = ''; this.mailQuota = 100; this.tz = ''; this.__proxy = chain(this); return this.__proxy; }
   add(sh) { this.sheets[sh.getName()] = sh; this.order.push(sh.getName()); return sh; }
   getSheetByName(n) { return this.sheets[n] || null; }
   insertSheet(n) { return this.add(new Sheet(n, [[]], 1000, 26)); }
@@ -145,7 +145,8 @@ function makeEnv(wb, state) {
   const propsOf = bucket => ({
     getProperty: k => (k in bucket ? bucket[k] : null),
     setProperty: (k, v) => { bucket[k] = String(v); },
-    deleteProperty: k => { delete bucket[k]; }
+    deleteProperty: k => { delete bucket[k]; },
+    getKeys: () => Object.keys(bucket)
   });
   const cache = {
     get: k => (k in wb.cache ? wb.cache[k] : null),
@@ -168,7 +169,11 @@ function makeEnv(wb, state) {
     PropertiesService: { getDocumentProperties: () => propsOf(wb.props), getScriptProperties: () => propsOf(wb.props), getUserProperties: () => propsOf({}) },
     CacheService: { getDocumentCache: () => cache, getScriptCache: () => cache },
     LockService: { getDocumentLock: () => ({ tryLock: () => true, releaseLock: () => {}, waitLock: () => {} }) },
-    Utilities: { formatDate: fmtDate, parseDate: parseDate, sleep: () => {} },
+    Utilities: { formatDate: fmtDate, parseDate: parseDate, sleep: () => {}, getUuid: () => globalThis.crypto.randomUUID() },
+    MailApp: {
+      sendEmail: o => { if (wb.mailFails) throw new Error(wb.mailFails); wb.mail.push(JSON.parse(JSON.stringify(o))); },
+      getRemainingDailyQuota: () => wb.mailQuota
+    },
     DriveApp: { getFileById: () => ({ getLastUpdated: () => new Date(MTIME) }) },
     HtmlService: chain({ createHtmlOutputFromFile: anyChain, createHtmlOutput: anyChain, XFrameOptionsMode: { ALLOWALL: 1 } }),
     ScriptApp: chain({ getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/FAKE/exec' }) }),

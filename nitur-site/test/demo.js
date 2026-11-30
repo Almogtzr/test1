@@ -17,7 +17,7 @@ const USERS = [
   ['boss@cyber.org.il', 'boss (לפי מה שהוגדר בניהול)'],
   ['aviya@cyber.org.il', 'aviya (לפי מה שהוגדר בניהול)'],
   ['newbie@cyber.org.il', 'משתמש חדש (מתצפת)'],
-  ['x@gmail.com', 'מחוץ לארגון (חסום)']
+  ['x@gmail.com', 'מחוץ לארגון (נכנס בקוד במייל)']
 ];
 
 function demoJs() {
