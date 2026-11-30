@@ -173,6 +173,7 @@ VIEWS.form = function () {
       '<div class="rate" role="group" aria-label="' + esc(c.label) + '">';
     for (var k = 1; k <= 5; k++) h += '<button type="button" class="' + (v === k ? 'on r' + k : '') + '" data-act="fRate" data-i="' + i + '" data-val="' + k + '" aria-pressed="' + (v === k) + '">' + k + '</button>';
     h += '<button type="button" class="na' + (v === '-' ? ' on' : '') + '" data-act="fRate" data-i="' + i + '" data-val="-" aria-pressed="' + (v === '-') + '">לא נצפה</button></div>';
+    h += rubricHtml(c, i, v);
     h += open ? '<textarea class="in" data-d="' + i + '" placeholder="מה ראית? דוגמה מהשיעור" aria-label="פירוט: ' + esc(c.label) + '">' + esc(f.details[i]) + '</textarea>'
       : '<div class="more-d"><button type="button" data-act="fOpen" data-i="' + i + '">הוסף פירוט</button></div>';
     h += '</div>';
@@ -234,6 +235,9 @@ ACT.fRate = function (el) {
     b.setAttribute('aria-pressed', on);
   });
   if (cur !== null) box.classList.remove('miss');
+  // המחוון מתעדכן לציון שנבחר, בלי לצייר את כל הטופס
+  var rb = $('.rubric', box);
+  if (rb) { var tmp = document.createElement('div'); tmp.innerHTML = rubricHtml(D.cfg.criteria[i], i, cur); if (tmp.firstChild) rb.parentNode.replaceChild(tmp.firstChild, rb); }
   $('#fScore').innerHTML = scoreBar();
 };
 ACT.fOpen = function (el) {
@@ -400,3 +404,22 @@ function followPanel(f) {
     '<button type="button" class="btn ghost sm" data-act="go" data-v="obs" data-r="' + p.r + '">לתצפית הקודמת המלאה</button>';
   return h + '</div></div>';
 }
+
+
+/* ---------- מחוון: מה אומר כל ציון ----------
+   הסבר קצר לציונים 1, 3 ו-5 (2 ו-4 — בין לבין), כדי שכל המתצפתים
+   יפרשו את הסולם אותו דבר. התוכן מוגדר בשרת, ב-WEB.RUBRIC. */
+function rubricHtml(c, i, v) {
+  var R = c.rubric;
+  if (!R || !R.length) return '';
+  var open = FORM.rub && FORM.rub[i];
+  var at = { 1: 0, 3: 1, 5: 2 }[v];
+  var h = '<div class="rubric">';
+  if (at !== undefined && !open) h += '<div class="rb-now"><b>' + v + ':</b> ' + esc(R[at]) + '</div>';
+  h += '<button type="button" class="rb-t" data-act="fRub" data-i="' + i + '" aria-expanded="' + (open ? 'true' : 'false') + '">' + (open ? 'הסתר מחוון' : 'מה כל ציון אומר?') + '</button>';
+  if (open) h += '<dl class="rb">' + [[1, 0], [3, 1], [5, 2]].map(function (p) {
+    return '<dt class="r' + p[0] + (v === p[0] ? ' on' : '') + '">' + p[0] + '</dt><dd' + (v === p[0] ? ' class="on"' : '') + '>' + esc(R[p[1]]) + '</dd>';
+  }).join('') + '<dt class="mid">2 או 4</dt><dd class="mid">בין לבין</dd></dl>';
+  return h + '</div>';
+}
+ACT.fRub = function (el) { FORM.rub = FORM.rub || {}; var i = el.dataset.i; FORM.rub[i] = !FORM.rub[i]; render(); };

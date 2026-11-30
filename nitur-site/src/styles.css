@@ -470,3 +470,17 @@ body.stale .busy::after{content:"";position:absolute;inset-block:0;width:40%;bac
 @media(max-width:600px){.follow .seg button{flex:1 1 50%;border-top:1px solid var(--rule)}.follow .seg button:nth-child(-n+2){border-top:0}.follow .seg button:nth-child(odd){border-inline-start:0}}
 .prev-sc{color:var(--g-cyan-ink)}
 .prev-sc b{font-weight:700}
+
+/* מחוון */
+.rubric{margin-top:8px}
+.rb-now{font-size:13px;color:var(--ink-2);background:var(--wash);border-radius:8px;padding:6px 10px;margin-bottom:4px}
+.rb-t{border:0;background:none;color:var(--g-cyan-ink);font-size:13px;font-weight:500;padding:2px 0}
+.rb{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;margin:6px 0 0;font-size:13px;color:var(--ink-2);background:var(--wash);border-radius:8px;padding:10px 12px}
+.rb dt{font-weight:700;min-width:28px;text-align:center;border-radius:6px;background:var(--sheet);border:1px solid var(--rule)}
+.rb dt.on{border-color:var(--blue);color:var(--blue)}
+.rb dd{margin:0}
+.rb dd.on{color:var(--ink);font-weight:500}
+.rb .mid{color:var(--ink-3);font-weight:400}
+/* תיבת סימון בחלון */
+.chk{display:flex;align-items:center;gap:8px;font-size:14px;margin-top:4px}
+.chk input{width:18px;height:18px}

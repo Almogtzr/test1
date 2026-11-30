@@ -481,6 +481,20 @@ body.stale .busy::after{content:"";position:absolute;inset-block:0;width:40%;bac
 .prev-sc{color:var(--g-cyan-ink)}
 .prev-sc b{font-weight:700}
 
+/* מחוון */
+.rubric{margin-top:8px}
+.rb-now{font-size:13px;color:var(--ink-2);background:var(--wash);border-radius:8px;padding:6px 10px;margin-bottom:4px}
+.rb-t{border:0;background:none;color:var(--g-cyan-ink);font-size:13px;font-weight:500;padding:2px 0}
+.rb{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;margin:6px 0 0;font-size:13px;color:var(--ink-2);background:var(--wash);border-radius:8px;padding:10px 12px}
+.rb dt{font-weight:700;min-width:28px;text-align:center;border-radius:6px;background:var(--sheet);border:1px solid var(--rule)}
+.rb dt.on{border-color:var(--blue);color:var(--blue)}
+.rb dd{margin:0}
+.rb dd.on{color:var(--ink);font-weight:500}
+.rb .mid{color:var(--ink-3);font-weight:400}
+/* תיבת סימון בחלון */
+.chk{display:flex;align-items:center;gap:8px;font-size:14px;margin-top:4px}
+.chk input{width:18px;height:18px}
+
 </style>
 </head>
 <body>
@@ -562,6 +576,7 @@ var IC = {
   gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3v2.500M12 18.500V21M3 12h2.500M18.500 12H21M5.600 5.600l1.800 1.800M16.600 16.600l1.800 1.800M5.600 18.400l1.800-1.800M16.600 7.400l1.800-1.800"/>',
   more: '<circle cx="5" cy="12" r="1.300"/><circle cx="12" cy="12" r="1.300"/><circle cx="19" cy="12" r="1.300"/>',
   back: '<path d="M9 6l6 6-6 6"/>',
+  send: '<path d="M21 3 10 14"/><path d="M21 3 14.5 21l-4.5-7-7-4.5z"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
   refresh: '<path d="M20 11a8 8 0 1 0-2.300 6.300"/><path d="M20 5v6h-6"/>',
   down: '<path d="M6 9l6 6 6-6"/>',
@@ -1712,6 +1727,7 @@ VIEWS.obs = function () {
     '<div class="row-btns no-print">' +
     (o.e ? '<button type="button" class="btn pri" data-act="editObs" data-r="' + o.r + '">' + ic('edit') + (o.dn ? 'עריכה' : 'המשך מילוי') + '</button>' : '') +
     (o.doc ? '<a class="btn" href="' + esc(o.doc) + '" target="_blank" rel="noopener">' + ic('doc') + 'דוח משוב</a>' : '') +
+    (o.dn && D.user.canWrite ? '<button type="button" class="btn" data-act="sendFb" data-r="' + o.r + '">' + ic('send') + 'שלח למש"קית</button>' : '') +
     '<button type="button" class="btn" data-act="print">' + ic('print') + 'הדפסה</button>' +
     (D.user.isAdmin ? '<button type="button" class="btn danger" data-act="delObs" data-r="' + o.r + '">' + ic('trash') + 'מחיקה</button>' : '') +
     '</div></div>';
@@ -1785,6 +1801,34 @@ ACT.delObs = function (el) {
         recompute(); go('list'); toast('התצפית נמחקה');
       }).catch(fail);
     });
+};
+
+
+/* ---------- שליחת המשוב למש"קית במייל (עם PDF) ---------- */
+ACT.sendFb = function (el) {
+  var o = X.byRow[el.dataset.r]; if (!o) return;
+  var known = (D.cfg.mEmails || {})[o.m] || '';
+  openDlg({
+    title: 'שליחת המשוב למש"קית',
+    html: '<div class="db"><p class="sub" style="margin-bottom:12px">המשוב יישלח במייל אל ' + esc(o.m) + ', עם קובץ PDF מצורף. תשובות למייל יגיעו אליך.</p>' +
+      '<div class="fld"><label for="sfTo">המייל של ' + esc(o.m) + '</label><input id="sfTo" class="in" type="email" dir="ltr" value="' + esc(known) + '" placeholder="name@example.com"></div>' +
+      (o.fb !== 'כן' ? '<label class="chk"><input type="checkbox" id="sfMark" checked> לסמן שהמשוב הועבר</label>' : '') +
+      '</div><div class="df"><button type="button" class="btn pri" data-act="sendFbGo" data-r="' + o.r + '">' + ic('send') + 'שלח</button><button type="button" class="btn" data-act="dlgClose">ביטול</button></div>'
+  });
+  setTimeout(function () { var i = $('#sfTo'); if (i) i.focus(); }, 0);
+};
+ACT.sendFbGo = function (el) {
+  var o = X.byRow[el.dataset.r]; if (!o) return;
+  var to = (($('#sfTo') || {}).value || '').trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) { toast('כתובת המייל לא תקינה.', 'err'); return; }
+  var mark = !!($('#sfMark') && $('#sfMark').checked);
+  el.disabled = true;
+  call('apiSendFeedback', o.r, fpOf(o), to, mark).then(function (res) {
+    D.cfg.mEmails = D.cfg.mEmails || {}; D.cfg.mEmails[o.m] = res.to;
+    if (res.fb) o.fb = res.fb; if (res.fd) o.fd = res.fd;
+    closeDlg(null); delete DETAIL[o.r]; recompute(); render();
+    toast('המשוב נשלח אל ' + res.to);
+  }).catch(function (e) { el.disabled = false; fail(e); });
 };
 
 /* ==========================================================================
@@ -1962,6 +2006,7 @@ VIEWS.form = function () {
       '<div class="rate" role="group" aria-label="' + esc(c.label) + '">';
     for (var k = 1; k <= 5; k++) h += '<button type="button" class="' + (v === k ? 'on r' + k : '') + '" data-act="fRate" data-i="' + i + '" data-val="' + k + '" aria-pressed="' + (v === k) + '">' + k + '</button>';
     h += '<button type="button" class="na' + (v === '-' ? ' on' : '') + '" data-act="fRate" data-i="' + i + '" data-val="-" aria-pressed="' + (v === '-') + '">לא נצפה</button></div>';
+    h += rubricHtml(c, i, v);
     h += open ? '<textarea class="in" data-d="' + i + '" placeholder="מה ראית? דוגמה מהשיעור" aria-label="פירוט: ' + esc(c.label) + '">' + esc(f.details[i]) + '</textarea>'
       : '<div class="more-d"><button type="button" data-act="fOpen" data-i="' + i + '">הוסף פירוט</button></div>';
     h += '</div>';
@@ -2023,6 +2068,9 @@ ACT.fRate = function (el) {
     b.setAttribute('aria-pressed', on);
   });
   if (cur !== null) box.classList.remove('miss');
+  // המחוון מתעדכן לציון שנבחר, בלי לצייר את כל הטופס
+  var rb = $('.rubric', box);
+  if (rb) { var tmp = document.createElement('div'); tmp.innerHTML = rubricHtml(D.cfg.criteria[i], i, cur); if (tmp.firstChild) rb.parentNode.replaceChild(tmp.firstChild, rb); }
   $('#fScore').innerHTML = scoreBar();
 };
 ACT.fOpen = function (el) {
@@ -2189,6 +2237,25 @@ function followPanel(f) {
     '<button type="button" class="btn ghost sm" data-act="go" data-v="obs" data-r="' + p.r + '">לתצפית הקודמת המלאה</button>';
   return h + '</div></div>';
 }
+
+
+/* ---------- מחוון: מה אומר כל ציון ----------
+   הסבר קצר לציונים 1, 3 ו-5 (2 ו-4 — בין לבין), כדי שכל המתצפתים
+   יפרשו את הסולם אותו דבר. התוכן מוגדר בשרת, ב-WEB.RUBRIC. */
+function rubricHtml(c, i, v) {
+  var R = c.rubric;
+  if (!R || !R.length) return '';
+  var open = FORM.rub && FORM.rub[i];
+  var at = { 1: 0, 3: 1, 5: 2 }[v];
+  var h = '<div class="rubric">';
+  if (at !== undefined && !open) h += '<div class="rb-now"><b>' + v + ':</b> ' + esc(R[at]) + '</div>';
+  h += '<button type="button" class="rb-t" data-act="fRub" data-i="' + i + '" aria-expanded="' + (open ? 'true' : 'false') + '">' + (open ? 'הסתר מחוון' : 'מה כל ציון אומר?') + '</button>';
+  if (open) h += '<dl class="rb">' + [[1, 0], [3, 1], [5, 2]].map(function (p) {
+    return '<dt class="r' + p[0] + (v === p[0] ? ' on' : '') + '">' + p[0] + '</dt><dd' + (v === p[0] ? ' class="on"' : '') + '>' + esc(R[p[1]]) + '</dd>';
+  }).join('') + '<dt class="mid">2 או 4</dt><dd class="mid">בין לבין</dd></dl>';
+  return h + '</div>';
+}
+ACT.fRub = function (el) { FORM.rub = FORM.rub || {}; var i = el.dataset.i; FORM.rub[i] = !FORM.rub[i]; render(); };
 
 /* ==========================================================================
    מסכים: מש"קיות, כרטיס מש"קית
@@ -2466,6 +2533,7 @@ REP.obsv = function () {
     '<div class="sheet">' + table('obsv', cols, rows, { sort: { k: 'n', d: 'd' }, row: function (r) { return 'data-act="obsvRow" data-who="' + esc(r.who) + '" tabindex="0"'; } }) + '</div>' +
     (talk.length ? '<div class="sheet"><div class="hd"><h2>שווה שיחת כיול</h2><span class="note">מתצפתים שהדירוג שלהם חורג מהשאר</span></div><div class="bd flush"><div class="list">' +
       talk.map(function (r) { return '<div class="li"><span class="t">' + esc(r.who) + '</span><span class="e"><span class="chip ' + r.cls + '">' + esc(r.status) + '</span></span><span class="m">' + esc(r.note) + '</span></div>'; }).join('') + '</div></div></div>' : '') +
+    jointHtml() +
     '<p class="sub" style="max-width:75ch">"מקל" או "מחמיר" = הממוצע שהמתצפת נותן רחוק ב-5 נקודות ומעלה מהממוצע הכללי. "דירוג אחיד" = אותו ציון ברוב הקריטריונים. כשמתצפת אחד מקל ואחר מחמיר, ההשוואה בין המש"קיות שלהם אינה הוגנת.</p>';
 };
 CH.obsRole = function (el) { ST.rep.role = el.value; render(); };
@@ -2522,6 +2590,47 @@ REP.mad = function () {
   h += '<p class="sub"><button type="button" class="btn sm" data-act="listFilter" data-st="madmach">פתח את תצפיות המדמ"ח ברשימה</button></p>';
   return h;
 };
+
+
+/* ---------- תצפיות משותפות (כיול) ----------
+   שני מתצפתים או יותר צפו באותה מש"קית באותו יום, וכל אחד הזין בנפרד.
+   ההשוואה מראה כמה הציונים שלהם קרובים. */
+function jointPairs() {
+  var box = {};
+  X.valid.forEach(function (o) {
+    if (!o.d || !o.ob || o.s === null) return;
+    var k = o.m + '|' + o.d;
+    (box[k] = box[k] || []).push(o);
+  });
+  var out = [];
+  Object.keys(box).forEach(function (k) {
+    var l = box[k];
+    for (var a = 0; a < l.length; a++) for (var b = a + 1; b < l.length; b++) {
+      if (same(l[a].ob, l[b].ob)) continue;
+      var worst = null, wd = -1;
+      D.cfg.criteria.forEach(function (c, i) {
+        var x = l[a].c[i], y = l[b].c[i];
+        if (typeof x === 'number' && typeof y === 'number' && Math.abs(x - y) > wd) { wd = Math.abs(x - y); worst = c.label; }
+      });
+      out.push({ m: l[a].m, d: l[a].d, a: l[a], b: l[b], gap: Math.round(Math.abs(l[a].s - l[b].s) * 10) / 10, worst: worst, wd: wd });
+    }
+  });
+  out.sort(function (x, y) { return y.d < x.d ? -1 : (y.d > x.d ? 1 : 0); });
+  return out;
+}
+function jointHtml() {
+  var P = jointPairs();
+  var h = '<div class="sheet"><div class="hd"><h2>תצפיות משותפות לכיול</h2><span class="note">שני מתצפתים באותו שיעור, כל אחד הזין בנפרד</span></div>';
+  if (!P.length) return h + '<div class="empty">עוד אין תצפיות משותפות. כדי לכייל: שני מתצפתים צופים באותו שיעור, וכל אחד מזין תצפית משלו על אותה מש"קית באותו תאריך.</div></div>';
+  return h + table('joint', [
+    { k: 'd', t: 'תאריך', f: function (r) { return '<span class="num">' + fmtD(r.d) + '</span>'; } },
+    { k: 'm', t: 'מש"קית', f: function (r) { return '<b>' + esc(r.m) + '</b>'; } },
+    { k: 'a', t: 'מתצפת א', v: function (r) { return r.a.ob; }, f: function (r) { return esc(r.a.ob) + ' ' + scHtml(r.a.s); } },
+    { k: 'b', t: 'מתצפת ב', v: function (r) { return r.b.ob; }, f: function (r) { return esc(r.b.ob) + ' ' + scHtml(r.b.s); } },
+    { k: 'gap', t: 'פער בציון', n: 1, f: function (r) { return r.gap >= 10 ? '<b style="color:var(--red)">' + r.gap + '</b>' : String(r.gap); } },
+    { k: 'worst', t: 'הפער הגדול בקריטריון', f: function (r) { return r.worst && r.wd > 0 ? esc(r.worst) + ' (' + r.wd + ')' : 'זהים'; } }
+  ], P, { sort: { k: 'd', d: 'd' } }) + '</div>';
+}
 
 /* ==========================================================================
    מסך הטיפול: התראות, המלצות, סיכון, בקרת נתונים, יומן שינויים

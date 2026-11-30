@@ -172,7 +172,9 @@ function makeEnv(wb, state) {
     PropertiesService: { getDocumentProperties: () => propsOf(wb.props), getScriptProperties: () => propsOf(wb.props), getUserProperties: () => propsOf({}) },
     CacheService: { getDocumentCache: () => cache, getScriptCache: () => cache },
     LockService: { getDocumentLock: () => ({ tryLock: () => true, releaseLock: () => {}, waitLock: () => {} }) },
-    Utilities: { formatDate: fmtDate, parseDate: parseDate, sleep: () => {}, getUuid: () => globalThis.crypto.randomUUID() },
+    Utilities: { formatDate: fmtDate, parseDate: parseDate, sleep: () => {}, getUuid: () => globalThis.crypto.randomUUID(),
+      newBlob: (data, type, name) => ({ data: String(data), type, name,
+        getAs: t => ({ type: t, src: String(data), name: '', setName(n) { this.name = n; return this; } }) }) },
     MailApp: {
       sendEmail: o => { if (wb.mailFails) throw new Error(wb.mailFails); wb.mail.push(JSON.parse(JSON.stringify(o))); },
       getRemainingDailyQuota: () => wb.mailQuota

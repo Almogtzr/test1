@@ -443,6 +443,31 @@ section('מעקב מהתצפית הקודמת, שיחת משוב ויעדים');
   ok(S6.call(ADMIN, 'apiObservation', [done6.r, done6.m + '|' + done6.d]).fd === old, 'תאריך שיחה קיים לא נדרס');
 }
 
+section('מחוון, ושליחת משוב למש"קית');
+{
+  const T8 = build({ obs: 30, edge: false });
+  const S8 = new Server(T8.wb, [MAIN, WEBGS]);
+  const a8 = S8.call(ADMIN, 'apiInit');
+  ok(a8.cfg.criteria.every(c => Array.isArray(c.rubric) && c.rubric.length === 3 && c.rubric.every(t => t.length > 10)), 'לכל קריטריון מחוון של 1, 3 ו-5');
+  const d8 = a8.obs.filter(o => o.dn && o.fb !== 'כן')[0];
+  const fp8 = d8.m + '|' + d8.d;
+  const r8 = S8.call(OBS, 'apiSendFeedback', [d8.r, fp8, ' Mash.One@Gmail.com ', true]);
+  const mail = T8.wb.mail[T8.wb.mail.length - 1];
+  ok(r8.ok && r8.to === 'mash.one@gmail.com' && mail.to === 'mash.one@gmail.com' && mail.replyTo === OBS, 'המשוב נשלח למש"קית, ותשובה חוזרת למי ששלח');
+  ok(mail.htmlBody.indexOf(d8.m) !== -1 && mail.attachments.length === 1 && /\.pdf$/.test(mail.attachments[0].name) && mail.attachments[0].type === 'application/pdf', 'גוף המייל עם המשוב, וקובץ PDF מצורף');
+  ok(r8.fb === 'כן' && S8.call(ADMIN, 'apiObservation', [d8.r, fp8]).fb === 'כן', 'לפי בקשה — המשוב מסומן כהועבר');
+  ok(S8.call(ADMIN, 'apiInit').cfg.mEmails[d8.m] === 'mash.one@gmail.com', 'המייל של המש"קית נשמר לפעם הבאה');
+  const log8 = T8.wb.getSheetByName('יומן שינויים');
+  ok(JSON.stringify(log8.cells).indexOf('משוב נשלח במייל') !== -1, 'השליחה נרשמה ביומן');
+  throws(() => S8.call(OBS, 'apiSendFeedback', [d8.r, fp8, 'not-email', false]), /לא תקינה/, 'מייל לא תקין נדחה');
+  const draft8 = S8.call(OBS, 'apiSave', [{ f: { mashakit: T8.roster[2].name, date: a8.today } }]).obs;
+  throws(() => S8.call(OBS, 'apiSendFeedback', [draft8.r, draft8.m + '|' + draft8.d, 'x@gmail.com', false]), /שהסתיימה/, 'אי אפשר לשלוח משוב על טיוטה');
+  throws(() => S8.call('', 'apiSendFeedback', [d8.r, fp8, 'x@gmail.com', false]), /לא זוהה/, 'בלי זהות אי אפשר לשלוח');
+  const inj = S8.call(ADMIN, 'apiSave', [{ row: d8.r, fp: fp8, f: { mashakit: d8.m, date: d8.d, keep: '<img src=x onerror=alert(1)>' } }]);
+  S8.call(ADMIN, 'apiSendFeedback', [d8.r, fp8, 'mash.one@gmail.com', false]);
+  ok(T8.wb.mail[T8.wb.mail.length - 1].htmlBody.indexOf('<img src=x') === -1, 'תוכן מהגיליון במייל מוצג כטקסט ולא כקוד');
+}
+
 section('מהירות: מטמון ארוך, ובדיקה בדרייב פעם בדקה');
 {
   const T5 = build({ obs: 40, edge: false });

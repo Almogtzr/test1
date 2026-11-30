@@ -481,6 +481,32 @@ async function rateAll(p, vals) {
     allErrors.push(...s7.errors); await s7.ctx.close();
   }
 
+  sec('מחוון, שליחת משוב ותצפיות משותפות');
+  {
+    const T9 = build(), S9 = new Server(T9.wb, [OUT + 'gas/SheetCode.gs', OUT + 'gas/WebApp.gs']);
+    const s9 = await open({ browser, T: T9, S: S9 }); const p = s9.page;
+    await p.evaluate(() => go('form', {})); await settle(p);
+    ok(!(await p.isVisible('.rub[data-rub="0"] .rb-now')), 'לפני בחירת ציון — אין הסבר');
+    await p.click('.rub[data-rub="0"] .rate button[data-val="5"]');
+    ok(/^5:/.test((await txt(p, '.rub[data-rub="0"] .rb-now')).trim()), 'אחרי בחירת 5 — מוצג מה אומר 5');
+    await p.click('.rub[data-rub="0"] [data-act="fRub"]');
+    ok(await p.locator('.rub[data-rub="0"] .rb dd').count() === 4 && await p.locator('.rub[data-rub="0"] .rb dd.on').count() === 1, 'המחוון המלא נפתח, והציון שנבחר מודגש');
+    await p.evaluate(() => { FORM.dirty = false; go('obs', { r: X.valid.filter(o => o.dn && o.fb !== 'כן')[0].r }); }); await settle(p);
+    await p.click('[data-act="sendFb"]'); await settle(p);
+    await p.fill('#sfTo', 'mash.two@gmail.com');
+    await p.click('[data-act="sendFbGo"]'); await settle(p);
+    const last = T9.wb.mail[T9.wb.mail.length - 1];
+    ok(last && last.to === 'mash.two@gmail.com' && /נשלח/.test(await toastText(p)), 'שליחת משוב מהאתר');
+    ok(await p.evaluate(() => X.byRow[ST.p.r].fb === 'כן') && !(await p.isVisible('.dlg')), 'המשוב סומן כהועבר והחלון נסגר');
+    await p.click('[data-act="sendFb"]'); await settle(p);
+    ok((await p.inputValue('#sfTo')) === 'mash.two@gmail.com', 'בפעם הבאה המייל כבר ממולא');
+    await p.click('[data-act="dlgClose"]');
+    await p.evaluate(() => { go('rep'); ST.tab.rep = 'obsv'; render(); }); await settle(p);
+    const jointN = await p.evaluate(() => jointPairs().length);
+    ok(/תצפיות משותפות לכיול/.test(await txt(p, '#main')) && (jointN === 0 || await p.locator('[data-tw] tbody tr, .tw table').count() > 0), 'דוח התצפיות המשותפות מוצג');
+    allErrors.push(...s9.errors); await s9.ctx.close();
+  }
+
   sec('הזרקת קוד');
   const T2 = build({ obs: 4, edge: false });
   T2.wb.getSheetByName('ניטור תצפיות').getRange(5, 3).setValue('<img src=x onerror="window.__xss=1">');

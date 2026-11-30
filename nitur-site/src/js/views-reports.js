@@ -146,6 +146,7 @@ REP.obsv = function () {
     '<div class="sheet">' + table('obsv', cols, rows, { sort: { k: 'n', d: 'd' }, row: function (r) { return 'data-act="obsvRow" data-who="' + esc(r.who) + '" tabindex="0"'; } }) + '</div>' +
     (talk.length ? '<div class="sheet"><div class="hd"><h2>שווה שיחת כיול</h2><span class="note">מתצפתים שהדירוג שלהם חורג מהשאר</span></div><div class="bd flush"><div class="list">' +
       talk.map(function (r) { return '<div class="li"><span class="t">' + esc(r.who) + '</span><span class="e"><span class="chip ' + r.cls + '">' + esc(r.status) + '</span></span><span class="m">' + esc(r.note) + '</span></div>'; }).join('') + '</div></div></div>' : '') +
+    jointHtml() +
     '<p class="sub" style="max-width:75ch">"מקל" או "מחמיר" = הממוצע שהמתצפת נותן רחוק ב-5 נקודות ומעלה מהממוצע הכללי. "דירוג אחיד" = אותו ציון ברוב הקריטריונים. כשמתצפת אחד מקל ואחר מחמיר, ההשוואה בין המש"קיות שלהם אינה הוגנת.</p>';
 };
 CH.obsRole = function (el) { ST.rep.role = el.value; render(); };
@@ -202,3 +203,44 @@ REP.mad = function () {
   h += '<p class="sub"><button type="button" class="btn sm" data-act="listFilter" data-st="madmach">פתח את תצפיות המדמ"ח ברשימה</button></p>';
   return h;
 };
+
+
+/* ---------- תצפיות משותפות (כיול) ----------
+   שני מתצפתים או יותר צפו באותה מש"קית באותו יום, וכל אחד הזין בנפרד.
+   ההשוואה מראה כמה הציונים שלהם קרובים. */
+function jointPairs() {
+  var box = {};
+  X.valid.forEach(function (o) {
+    if (!o.d || !o.ob || o.s === null) return;
+    var k = o.m + '|' + o.d;
+    (box[k] = box[k] || []).push(o);
+  });
+  var out = [];
+  Object.keys(box).forEach(function (k) {
+    var l = box[k];
+    for (var a = 0; a < l.length; a++) for (var b = a + 1; b < l.length; b++) {
+      if (same(l[a].ob, l[b].ob)) continue;
+      var worst = null, wd = -1;
+      D.cfg.criteria.forEach(function (c, i) {
+        var x = l[a].c[i], y = l[b].c[i];
+        if (typeof x === 'number' && typeof y === 'number' && Math.abs(x - y) > wd) { wd = Math.abs(x - y); worst = c.label; }
+      });
+      out.push({ m: l[a].m, d: l[a].d, a: l[a], b: l[b], gap: Math.round(Math.abs(l[a].s - l[b].s) * 10) / 10, worst: worst, wd: wd });
+    }
+  });
+  out.sort(function (x, y) { return y.d < x.d ? -1 : (y.d > x.d ? 1 : 0); });
+  return out;
+}
+function jointHtml() {
+  var P = jointPairs();
+  var h = '<div class="sheet"><div class="hd"><h2>תצפיות משותפות לכיול</h2><span class="note">שני מתצפתים באותו שיעור, כל אחד הזין בנפרד</span></div>';
+  if (!P.length) return h + '<div class="empty">עוד אין תצפיות משותפות. כדי לכייל: שני מתצפתים צופים באותו שיעור, וכל אחד מזין תצפית משלו על אותה מש"קית באותו תאריך.</div></div>';
+  return h + table('joint', [
+    { k: 'd', t: 'תאריך', f: function (r) { return '<span class="num">' + fmtD(r.d) + '</span>'; } },
+    { k: 'm', t: 'מש"קית', f: function (r) { return '<b>' + esc(r.m) + '</b>'; } },
+    { k: 'a', t: 'מתצפת א', v: function (r) { return r.a.ob; }, f: function (r) { return esc(r.a.ob) + ' ' + scHtml(r.a.s); } },
+    { k: 'b', t: 'מתצפת ב', v: function (r) { return r.b.ob; }, f: function (r) { return esc(r.b.ob) + ' ' + scHtml(r.b.s); } },
+    { k: 'gap', t: 'פער בציון', n: 1, f: function (r) { return r.gap >= 10 ? '<b style="color:var(--red)">' + r.gap + '</b>' : String(r.gap); } },
+    { k: 'worst', t: 'הפער הגדול בקריטריון', f: function (r) { return r.worst && r.wd > 0 ? esc(r.worst) + ' (' + r.wd + ')' : 'זהים'; } }
+  ], P, { sort: { k: 'd', d: 'd' } }) + '</div>';
+}

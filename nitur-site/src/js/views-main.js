@@ -261,6 +261,7 @@ VIEWS.obs = function () {
     '<div class="row-btns no-print">' +
     (o.e ? '<button type="button" class="btn pri" data-act="editObs" data-r="' + o.r + '">' + ic('edit') + (o.dn ? 'עריכה' : 'המשך מילוי') + '</button>' : '') +
     (o.doc ? '<a class="btn" href="' + esc(o.doc) + '" target="_blank" rel="noopener">' + ic('doc') + 'דוח משוב</a>' : '') +
+    (o.dn && D.user.canWrite ? '<button type="button" class="btn" data-act="sendFb" data-r="' + o.r + '">' + ic('send') + 'שלח למש"קית</button>' : '') +
     '<button type="button" class="btn" data-act="print">' + ic('print') + 'הדפסה</button>' +
     (D.user.isAdmin ? '<button type="button" class="btn danger" data-act="delObs" data-r="' + o.r + '">' + ic('trash') + 'מחיקה</button>' : '') +
     '</div></div>';
@@ -334,4 +335,32 @@ ACT.delObs = function (el) {
         recompute(); go('list'); toast('התצפית נמחקה');
       }).catch(fail);
     });
+};
+
+
+/* ---------- שליחת המשוב למש"קית במייל (עם PDF) ---------- */
+ACT.sendFb = function (el) {
+  var o = X.byRow[el.dataset.r]; if (!o) return;
+  var known = (D.cfg.mEmails || {})[o.m] || '';
+  openDlg({
+    title: 'שליחת המשוב למש"קית',
+    html: '<div class="db"><p class="sub" style="margin-bottom:12px">המשוב יישלח במייל אל ' + esc(o.m) + ', עם קובץ PDF מצורף. תשובות למייל יגיעו אליך.</p>' +
+      '<div class="fld"><label for="sfTo">המייל של ' + esc(o.m) + '</label><input id="sfTo" class="in" type="email" dir="ltr" value="' + esc(known) + '" placeholder="name@example.com"></div>' +
+      (o.fb !== 'כן' ? '<label class="chk"><input type="checkbox" id="sfMark" checked> לסמן שהמשוב הועבר</label>' : '') +
+      '</div><div class="df"><button type="button" class="btn pri" data-act="sendFbGo" data-r="' + o.r + '">' + ic('send') + 'שלח</button><button type="button" class="btn" data-act="dlgClose">ביטול</button></div>'
+  });
+  setTimeout(function () { var i = $('#sfTo'); if (i) i.focus(); }, 0);
+};
+ACT.sendFbGo = function (el) {
+  var o = X.byRow[el.dataset.r]; if (!o) return;
+  var to = (($('#sfTo') || {}).value || '').trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) { toast('כתובת המייל לא תקינה.', 'err'); return; }
+  var mark = !!($('#sfMark') && $('#sfMark').checked);
+  el.disabled = true;
+  call('apiSendFeedback', o.r, fpOf(o), to, mark).then(function (res) {
+    D.cfg.mEmails = D.cfg.mEmails || {}; D.cfg.mEmails[o.m] = res.to;
+    if (res.fb) o.fb = res.fb; if (res.fd) o.fd = res.fd;
+    closeDlg(null); delete DETAIL[o.r]; recompute(); render();
+    toast('המשוב נשלח אל ' + res.to);
+  }).catch(function (e) { el.disabled = false; fail(e); });
 };

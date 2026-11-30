@@ -115,6 +115,36 @@ const WEB = {
   // מעקב מהתצפית הקודמת: האם ניכר שיפור בנקודות לשיפור שהוגדרו בה
   FOLLOW: ['השתפרה', 'השתפרה חלקית', 'לא השתפרה', 'לא רלוונטי'],
 
+  // מחוון: מה אומר ציון 1, 3 ו-5 בכל קריטריון (2 ו-4 — בין לבין).
+  // המפתח הוא השם הקצר של הקריטריון (העמודה השלישית ב-CFG.CRITERIA).
+  // טיוטה ראשונה — לעדכן לפי הדרך שבה הצוות מפרש את הסולם.
+  RUBRIC: {
+    'שליטה בחומרים': [
+      'לא מכירה את מערך השיעור, נצמדת לדף או טועה בתוכן.',
+      'מכירה את רוב התוכן, נעזרת בדף מדי פעם ועונה על רוב השאלות.',
+      'שולטת בתוכן לעומק, מסבירה בכמה דרכים ועונה בביטחון גם על שאלות לא צפויות.'],
+    'חיבור מיומנויות': [
+      'לא מקשרת בין התוכן למיומנויות או לדמות הבוגר.',
+      'מזכירה את המיומנות בשיעור, אבל החיבור כללי.',
+      'מחברת במפורש בין המיומנות, התוכן ודמות הבוגר, והתלמידים מתרגלים אותה.'],
+    'מבנה שיעור': [
+      'אין פתיח או סיכום, והשיעור מפוזר.',
+      'יש פתיח, גוף וסיכום, אבל אחד מהם חלש או קצר מדי.',
+      'פתיח מעניין, גוף ממוקד וסיכום שמחבר את התלמידים למטרת השיעור.'],
+    'קתימב"ה': [
+      'קול חלש, גב לכיתה, בלי קשר עין.',
+      'עמידה וקול סבירים, קשר עין חלקי.',
+      'נוכחות בטוחה: קול ברור, תנועה בכיתה, קשר עין ושפת גוף פתוחה.'],
+    'ניהול קשב': [
+      'הכיתה לא קשובה, ואין התערבות.',
+      'מחזירה את הקשב ברוב הזמן; ניהול הזמן לא מדויק.',
+      'רותמת את התלמידים, מנהלת דיון ושיח, והזמן בשליטה.'],
+    'מענה לאתגרים': [
+      'מתעלמת מאתגרים, או לא נעזרת במתגברת ובמורה.',
+      'מגיבה לאתגרים, אבל לא תמיד ביעילות.',
+      'מזהה אתגרים מראש ומשתמשת נכון בחניכים, במתגברת ובמורה.']
+  },
+
   // כמה דקות הנתונים נשמרים במטמון (המקסימום של Apps Script: 6 שעות).
   // המטמון מתאפס מיד בכל כתיבה מהאתר, ותוך דקה בכל שינוי בגיליון עצמו.
   CACHE_MIN: 360,
@@ -503,7 +533,7 @@ function wApiMap_() {
     apiInit: apiInit, apiRefresh: apiRefresh, apiObservation: apiObservation, apiSave: apiSave,
     apiSetFeedback: apiSetFeedback, apiDelete: apiDelete, apiLog: apiLog, apiUsers: apiUsers,
     apiUserSave: apiUserSave, apiUserDelete: apiUserDelete, apiSyncRoster: apiSyncRoster,
-    apiPresentation: apiPresentation
+    apiPresentation: apiPresentation, apiSendFeedback: apiSendFeedback
   };
 }
 
@@ -1032,7 +1062,8 @@ function apiInit() {
       title: WEB.TITLE,
       version: WEB.VERSION,
       criteria: C.crit.map(function (x) {
-        return { key: x.key, label: x.label, weight: x.weight, title: x.title };
+        return { key: x.key, label: x.label, weight: x.weight, title: x.title,
+                 rubric: (WEB.RUBRIC || {})[x.label] || null };
       }),
       low: CFG.LOW_SCORE,
       feedbackDays: CFG.FEEDBACK_DAYS,
@@ -1049,6 +1080,7 @@ function apiInit() {
       open: wOpen_(),
       feedback: WEB.FEEDBACK,
       follow: WEB.FOLLOW,
+      mEmails: wMashEmails_(),
       boostFn: WEB.BOOST_FN,
       noBoost: WEB.NO_BOOST,
       noBoostFn: WEB.NO_BOOST_FN,
@@ -1679,4 +1711,105 @@ function apiPresentation() {
                     'ודא שהוא קיים, או הרץ "רענן הכול" בגיליון.');
   }
   return { ok: true, url: url };
+}
+
+
+
+/* ============================================================================
+   שליחת המשוב למש"קית במייל, עם קובץ PDF
+   ----------------------------------------------------------------------------
+   בקובץ השיוך אין מיילים של מש"קיות. המייל מוקלד פעם אחת ונשמר
+   (מאפיין המסמך W_MEMAIL), כדי שבפעם הבאה הוא כבר ימולא.
+   ============================================================================ */
+
+function wMashEmails_() {
+  try { return JSON.parse(wProps_().getProperty('W_MEMAIL') || '{}') || {}; }
+  catch (err) { return {}; }
+}
+
+function wEsc_(v) {
+  return wS_(v).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+
+/** מסמך המשוב: HTML שמשמש גם כגוף המייל וגם כבסיס ל-PDF. */
+function wFeedbackHtml_(o, x, C, tz) {
+  const row = function (k, v) {
+    return v ? '<tr><td style="padding:4px 10px;color:#465763;white-space:nowrap">' + wEsc_(k) +
+      '</td><td style="padding:4px 10px">' + wEsc_(v) + '</td></tr>' : '';
+  };
+  const block = function (t, v) {
+    return v && v !== '-' ? '<h3 style="font-size:15px;margin:18px 0 4px;color:#4A6A45">' + wEsc_(t) + '</h3>' +
+      '<div style="white-space:pre-wrap">' + wEsc_(v) + '</div>' : '';
+  };
+  let crit = '';
+  C.crit.forEach(function (c, i) {
+    const v = o.c[i];
+    crit += '<tr><td style="padding:4px 10px">' + wEsc_(c.label) + '</td><td style="padding:4px 10px;text-align:center;font-weight:bold">' +
+      (typeof v === 'number' ? v : (v === '-' ? 'לא נצפה' : '—')) + '</td><td style="padding:4px 10px;color:#465763">' +
+      wEsc_(x.details[i] && x.details[i] !== '-' ? x.details[i] : '') + '</td></tr>';
+  });
+  return '<div dir="rtl" style="font-family:Arial,sans-serif;font-size:14px;color:#17252F;line-height:1.55;max-width:680px">' +
+    '<div style="color:#4A6A45;font-size:13px">תוכנית גשרים · מדעי המחשב</div>' +
+    '<h2 style="font-size:22px;margin:4px 0 12px">משוב תצפית — ' + wEsc_(o.m) + '</h2>' +
+    '<table style="border-collapse:collapse;margin-bottom:8px">' +
+    row('תאריך', o.d ? Utilities.formatDate(wDate_(o.d, tz), tz, 'dd/MM/yyyy') : '') +
+    row('בית ספר', [o.sc, o.ra].filter(Boolean).join(', ')) + row('כיתה', o.k) +
+    row('שיעור', [o.sh, o.le].filter(Boolean).join(' · ')) + row('מתצפת', o.ob) +
+    row('ציון', o.s === null ? '' : String(o.s)) + '</table>' +
+    '<h3 style="font-size:15px;margin:18px 0 4px;color:#4A6A45">ציונים (1 עד 5)</h3>' +
+    '<table style="border-collapse:collapse;border:1px solid #D9E0DE">' + crit + '</table>' +
+    block('נקודות לשימור', x.keep) + block('נקודות לשיפור', x.improve) +
+    block('יעדים שסוכמו', x.goals) + block('התייחסות אישית', x.personal) +
+    '</div>';
+}
+
+function apiSendFeedback(row, fp, to, markPassed) {
+  const u = wNeed_();
+  if (!u.canWrite) throw new Error('אין לך הרשאה לשלוח משוב.');
+  const email = wS_(to).toLowerCase();
+  if (!wEmailOk_(email)) throw new Error('כתובת המייל של המש"קית לא תקינה.');
+
+  const n = Number(row);
+  const sh = wSheet_();
+  const C = wCols_(sh);
+  const tz = wTz_();
+  const r = wReadRow_(sh, C, n);
+  const o = wRowToObs_(r, C, n, tz);
+  if (!o) throw new Error('התצפית לא נמצאה.');
+  wCheckFp_(o, fp);
+  if (!o.dn) throw new Error('אפשר לשלוח משוב רק על תצפית שהסתיימה.');
+  const mine = wMineSet_(u, wRoster_());
+  if (!wCanSee_(u, o, mine)) throw new Error('אין לך הרשאה לתצפית הזו.');
+  if (MailApp.getRemainingDailyQuota() < 1) throw new Error('מכסת המיילים היומית נגמרה. נסה שוב מחר.');
+
+  const x = wDetail_(r, C, o);
+  const html = wFeedbackHtml_(o, x, C, tz);
+  const fname = 'משוב תצפית - ' + o.m + ' - ' + (o.d || '') + '.pdf';
+  const pdf = Utilities.newBlob('<html><body>' + html + '</body></html>', 'text/html', 'feedback.html')
+    .getAs('application/pdf').setName(fname);
+  MailApp.sendEmail({
+    to: email,
+    replyTo: u.email,
+    name: WEB.TITLE,
+    subject: 'משוב תצפית — ' + o.m + (o.d ? ' — ' + Utilities.formatDate(wDate_(o.d, tz), tz, 'dd/MM/yyyy') : ''),
+    htmlBody: html + '<p style="font-family:Arial,sans-serif;font-size:13px;color:#465763" dir="rtl">המשוב מצורף גם כקובץ PDF. נשלח על ידי ' + wEsc_(u.email) + '.</p>',
+    attachments: [pdf]
+  });
+
+  // המייל נשמר למש"קית, לפעם הבאה
+  const map = wMashEmails_();
+  if (map[o.m] !== email) {
+    map[o.m] = email;
+    try { wProps_().setProperty('W_MEMAIL', JSON.stringify(map)); } catch (err) {}
+  }
+  wLog_(u, n, [{ a1: 'שורה ' + n, field: 'משוב נשלח במייל', oldV: '', newV: email }]);
+
+  let fb = o.fb, fd = o.fd;
+  if (markPassed && o.fb !== 'כן') {
+    const res = apiSetFeedback(n, fp, 'כן');
+    fb = res.fb; fd = res.fd;
+  }
+  return { ok: true, to: email, fb: fb, fd: fd };
 }
