@@ -524,6 +524,25 @@ async function rateAll(p, vals) {
     allErrors.push(...s11.errors); await s11.ctx.close();
   }
 
+  sec('גרסה גלויה, ושחזור מהיומן');
+  {
+    const T14 = build(), S14 = new Server(T14.wb, [OUT + 'gas/SheetCode.gs', OUT + 'gas/WebApp.gs']);
+    const s14 = await open({ browser, T: T14, S: S14 }); const p = s14.page;
+    await p.evaluate(() => { ST.tab.adm = 'sys'; go('adm'); }); await settle(p);
+    ok(/גרסת הממשק\s*3\.0 · נבנה \d{4}-\d{2}-\d{2}/.test(await txt(p, '#main')) && !(await p.isVisible('.callout.bad')), 'גרסה ותאריך בנייה מוצגים, בלי אזהרה כשהגרסאות זהות');
+    await p.evaluate(() => { D.cfg.version = '2.0'; render(); });
+    ok(/לא מאותה גרסה/.test(await txt(p, '.callout.bad')), 'כשהשרת מגרסה אחרת — אזהרה עם הוראות');
+    const o = S14.call('almogt@cyber.org.il', 'apiInit').obs.filter(x => x.dn)[0];
+    const keep0 = S14.call('almogt@cyber.org.il', 'apiObservation', [o.r]).x.keep;
+    S14.call('dana@cyber.org.il', 'apiSave', [{ row: o.r, fp: o.m + '|' + o.d, f: { mashakit: o.m, date: o.d, keep: 'טעות' } }]);
+    await p.evaluate(() => { ST.log = null; ST.tab.care = 'log'; go('care'); }); await settle(p);
+    await p.waitForSelector('[data-act="logUndo"]');
+    await p.locator('tr', { hasText: 'טעות' }).locator('[data-act="logUndo"]').first().click(); await settle(p);
+    await p.click('.dlg .btn.pri'); await settle(p);
+    ok(/שוחזר/.test(await toastText(p)) && S14.call('almogt@cyber.org.il', 'apiObservation', [o.r]).x.keep === keep0, 'כפתור "שחזר" ביומן מחזיר את הערך הקודם');
+    allErrors.push(...s14.errors); await s14.ctx.close();
+  }
+
   sec('הזרקת קוד');
   const T2 = build({ obs: 4, edge: false });
   T2.wb.getSheetByName('ניטור תצפיות').getRange(5, 3).setValue('<img src=x onerror="window.__xss=1">');

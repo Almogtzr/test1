@@ -94,6 +94,10 @@ ACT.userDel = function (el) {
 
 ADM.sys = function () {
   var cfg = D.cfg, h = '';
+  if (cfg.version !== UI_VERSION) {
+    h += '<div class="callout bad"><div class="x"><b>השרת והממשק לא מאותה גרסה</b><br>בעורך Apps Script: WebApp בגרסה ' + esc(cfg.version) +
+      ', WebAppUI בגרסה ' + esc(UI_VERSION) + '. הדבק את שני הקבצים מאותה מסירה, ואז פריסה ← נהל פריסות ← עריכה ← גרסה חדשה.</div></div>';
+  }
   h += autoHtml();
   h += '<div class="sheet"><div class="hd"><h2>פעולות</h2></div><div class="bd"><div class="list" style="margin:0 -16px">' +
     sysRow('סנכרון קובץ השיוך', 'מושך מחדש את המש"קיות, המפקדות והמנה"דים מקובץ "כא גשרים". להריץ אחרי כל שינוי בקובץ.', 'sysSync', 'סנכרן עכשיו') +
@@ -106,7 +110,7 @@ ADM.sys = function () {
      ['משוב באיחור', 'אחרי ' + cfg.feedbackDays + ' ימים'], ['לא נצפתה זמן רב', 'אחרי ' + cfg.staleDays + ' ימים'], ['ירידה שמדליקה סיכון', cfg.riskDrop + ' נקודות ומעלה'],
      ['סמסטר נוכחי', X.sem]].map(function (p) { return '<dt>' + esc(p[0]) + '</dt><dd>' + esc(p[1]) + '</dd>'; }).join('') + '</dl></div></div>' +
     '<div class="sheet"><div class="hd"><h2>מצב המערכת</h2></div><div class="bd"><dl class="kv">' +
-    [['גרסת האתר', cfg.version], ['תצפיות', D.obs.length], ['מש"קיות בשיוך', Object.keys(X.people).length], ['רשויות', (D.rashuyot || []).length],
+    [['גרסת הממשק', UI_VERSION + ' · נבנה ' + BUILD], ['גרסת השרת', cfg.version], ['תצפיות', D.obs.length], ['מש"קיות בשיוך', Object.keys(X.people).length], ['רשויות', (D.rashuyot || []).length],
      ['שיפטים', (D.lists.shifts || []).length], ['מחובר כ', D.user.email || 'אורח']].map(function (p) { return '<dt>' + esc(p[0]) + '</dt><dd>' + esc(p[1]) + '</dd>'; }).join('') + '</dl></div></div></div>';
   return h;
 };

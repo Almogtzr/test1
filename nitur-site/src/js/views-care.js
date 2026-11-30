@@ -132,7 +132,23 @@ CARE.log = function () {
     '<div class="sheet">' + table('log', [
       { k: 't', t: 'מתי', f: function (r) { return '<span class="num">' + esc(r.t) + '</span>'; } },
       { k: 'who', t: 'מי' }, { k: 'row', t: 'שורה', n: 1 }, { k: 'field', t: 'שדה' },
-      { k: 'oldV', t: 'ערך קודם', c: 'w' }, { k: 'newV', t: 'ערך חדש', c: 'w' }
+      { k: 'oldV', t: 'ערך קודם', c: 'w' }, { k: 'newV', t: 'ערך חדש', c: 'w' },
+      { k: 'lr', t: '', f: function (r) { return r.undo ? '<button type="button" class="btn sm" data-act="logUndo" data-lr="' + r.lr + '" title="החזר את התא לערך הקודם">שחזר</button>' : ''; } }
     ], ST.log, { empty: 'היומן ריק', row: function (r) { return X.byRow[r.row] ? 'data-act="go" data-v="obs" data-r="' + esc(r.row) + '" tabindex="0"' : ''; } }) + '</div>';
 };
 ACT.logReload = function () { ST.log = null; render(); };
+
+ACT.logUndo = function (el, ev) {
+  if (ev) ev.stopPropagation();
+  var r = (ST.log || []).filter(function (x) { return String(x.lr) === el.dataset.lr; })[0];
+  if (!r) return;
+  confirmBox({ title: 'שחזור שינוי', text: 'להחזיר את "' + r.field + '" בשורה ' + r.row + ' מ-"' + r.newV + '" ל-"' + r.oldV + '"?', ok: 'שחזר' })
+    .then(function (y) {
+      if (!y) return;
+      call('apiRestore', r.lr).then(function () {
+        toast('השינוי שוחזר');
+        ST.log = null;
+        return reloadData(true);
+      }).catch(fail);
+    });
+};

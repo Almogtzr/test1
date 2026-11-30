@@ -74,7 +74,9 @@
    ============================================================================ */
 
 const WEB = {
-  VERSION: '2.0',
+  // חייב להיות זהה ל-UI_VERSION ב-src/js/core.js. האתר מזהיר כשהם שונים
+  // (למשל כשהודבק רק אחד משני הקבצים).
+  VERSION: '3.0',
   TITLE: 'ניטור תצפיות',
 
   // אתר פתוח: כל מי שנכנס (גם בלי חשבון מזוהה) מקבל את OPEN_ROLE —
@@ -534,7 +536,8 @@ function wApiMap_() {
     apiSetFeedback: apiSetFeedback, apiDelete: apiDelete, apiLog: apiLog, apiUsers: apiUsers,
     apiUserSave: apiUserSave, apiUserDelete: apiUserDelete, apiSyncRoster: apiSyncRoster,
     apiPresentation: apiPresentation, apiSendFeedback: apiSendFeedback,
-    apiAutoStatus: apiAutoStatus, apiAutoSet: apiAutoSet, apiAutoRun: apiAutoRun
+    apiAutoStatus: apiAutoStatus, apiAutoSet: apiAutoSet, apiAutoRun: apiAutoRun,
+    apiRestore: apiRestore
   };
 }
 
@@ -1580,12 +1583,16 @@ function apiLog() {
   const last = sh.getLastRow();
   const from = Math.max(2, last - WEB.LOG_VIEW + 1);
   return sh.getRange(from, 1, last - from + 1, LOG_HEAD.length).getValues()
-    .filter(function (r) { return r[0] instanceof Date; })
-    .map(function (r) {
+    .map(function (r, i) { return { r: r, lr: from + i }; })
+    .filter(function (x) { return x.r[0] instanceof Date; })
+    .map(function (x) {
+      const r = x.r;
       return {
+        lr: x.lr,
         t: Utilities.formatDate(r[0], tz, 'dd/MM/yyyy HH:mm'),
         who: wS_(r[1]), cell: wS_(r[3]), row: wS_(r[4]),
-        field: wS_(r[5]), oldV: wShow_(r[6], tz), newV: wShow_(r[7], tz)
+        field: wS_(r[5]), oldV: wShow_(r[6], tz), newV: wShow_(r[7], tz),
+        undo: wS_(r[2]) === CFG.SRC && /^[A-Z]{1,3}\d+$/.test(wS_(r[3]))
       };
     })
     .reverse();
@@ -2027,4 +2034,55 @@ function apiAutoRun(name) {
   if (name === 'wJobDaily') return { ok: true, result: wJobDaily() };
   if (name === 'wJobWeekly') return { ok: true, result: wJobWeekly() };
   throw new Error('הרצה לא מוכרת.');
+}
+
+
+
+/* ============================================================================
+   שחזור מיומן השינויים (מנהל בלבד)
+   ----------------------------------------------------------------------------
+   מחזיר תא אחד לערך הקודם שלו. משחזרים רק אם התא עדיין מכיל את הערך
+   שנרשם ביומן — אחרת מישהו שינה אותו מאז, ושחזור היה דורס את השינוי.
+   תא עם נוסחה לא משוחזר לעולם.
+   ============================================================================ */
+
+function wColIndex_(letters) {
+  let n = 0;
+  for (let i = 0; i < letters.length; i++) n = n * 26 + (letters.charCodeAt(i) - 64);
+  return n;
+}
+
+function apiRestore(logRow) {
+  const u = wNeedAdmin_();
+  const lr = Number(logRow);
+  const log = SpreadsheetApp.getActive().getSheetByName(CFG.LOG_SHEET);
+  if (!log || !(lr >= 2) || lr > log.getLastRow()) throw new Error('הרשומה לא נמצאה ביומן.');
+  const e = log.getRange(lr, 1, 1, LOG_HEAD.length).getValues()[0];
+  const a1 = wS_(e[3]);
+  const m = a1.match(/^([A-Z]{1,3})(\d+)$/);
+  if (wS_(e[2]) !== CFG.SRC || !m) throw new Error('את הרשומה הזו אי אפשר לשחזר אוטומטית.');
+  const col = wColIndex_(m[1]), row = Number(m[2]);
+  if (row < CFG.FIRST_ROW) throw new Error('את הרשומה הזו אי אפשר לשחזר אוטומטית.');
+
+  const lock = LockService.getDocumentLock();
+  if (!lock.tryLock(25000)) throw new Error('המערכת עסוקה כרגע. נסה שוב בעוד רגע.');
+  try {
+    const sh = wSheet_();
+    const tz = wTz_();
+    const cell = sh.getRange(row, col);
+    if (cell.getFormula()) throw new Error('בתא יש נוסחה — לא משחזרים אותו.');
+    const cur = cell.getValue();
+    if (wShow_(cur, tz) !== wShow_(e[7], tz)) {
+      throw new Error('התא השתנה מאז הרשומה הזו (עכשיו: "' + wShow_(cur, tz) + '"). כדי לא לדרוס שינוי מאוחר יותר, לא שוחזר.');
+    }
+    const old = e[6];
+    if (old === '' || old === null) cell.clearContent();
+    else cell.setValue(typeof old === 'string' ? wText_(old) : old);
+    SpreadsheetApp.flush();
+    wLog_(u, row, [{ a1: a1, field: 'שחזור: ' + wS_(e[5]), oldV: cur, newV: old }]);
+    wBump_();
+  } finally {
+    lock.releaseLock();
+  }
+  return { ok: true, row: row };
 }

@@ -15,6 +15,8 @@ var ST = {
   log: null, users: null
 };
 var ACT = {}, VIEWS = {}, CH = {}, INP = {};
+/* גרסת הממשק — חייבת להיות זהה ל-WEB.VERSION בשרת. BUILD נכתב בזמן הבנייה. */
+var UI_VERSION = '3.0', BUILD = '%%BUILD%%';
 
 function $(s, el) { return (el || document).querySelector(s); }
 function $$(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }

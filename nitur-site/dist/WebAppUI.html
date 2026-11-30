@@ -527,6 +527,8 @@ var ST = {
   log: null, users: null
 };
 var ACT = {}, VIEWS = {}, CH = {}, INP = {};
+/* גרסת הממשק — חייבת להיות זהה ל-WEB.VERSION בשרת. BUILD נכתב בזמן הבנייה. */
+var UI_VERSION = '3.0', BUILD = '2026-11-30 (abee38c)';
 
 function $(s, el) { return (el || document).querySelector(s); }
 function $$(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }
@@ -2737,10 +2739,26 @@ CARE.log = function () {
     '<div class="sheet">' + table('log', [
       { k: 't', t: 'מתי', f: function (r) { return '<span class="num">' + esc(r.t) + '</span>'; } },
       { k: 'who', t: 'מי' }, { k: 'row', t: 'שורה', n: 1 }, { k: 'field', t: 'שדה' },
-      { k: 'oldV', t: 'ערך קודם', c: 'w' }, { k: 'newV', t: 'ערך חדש', c: 'w' }
+      { k: 'oldV', t: 'ערך קודם', c: 'w' }, { k: 'newV', t: 'ערך חדש', c: 'w' },
+      { k: 'lr', t: '', f: function (r) { return r.undo ? '<button type="button" class="btn sm" data-act="logUndo" data-lr="' + r.lr + '" title="החזר את התא לערך הקודם">שחזר</button>' : ''; } }
     ], ST.log, { empty: 'היומן ריק', row: function (r) { return X.byRow[r.row] ? 'data-act="go" data-v="obs" data-r="' + esc(r.row) + '" tabindex="0"' : ''; } }) + '</div>';
 };
 ACT.logReload = function () { ST.log = null; render(); };
+
+ACT.logUndo = function (el, ev) {
+  if (ev) ev.stopPropagation();
+  var r = (ST.log || []).filter(function (x) { return String(x.lr) === el.dataset.lr; })[0];
+  if (!r) return;
+  confirmBox({ title: 'שחזור שינוי', text: 'להחזיר את "' + r.field + '" בשורה ' + r.row + ' מ-"' + r.newV + '" ל-"' + r.oldV + '"?', ok: 'שחזר' })
+    .then(function (y) {
+      if (!y) return;
+      call('apiRestore', r.lr).then(function () {
+        toast('השינוי שוחזר');
+        ST.log = null;
+        return reloadData(true);
+      }).catch(fail);
+    });
+};
 
 /* ==========================================================================
    מסך הניהול: משתמשים ופעולות מערכת
@@ -2838,6 +2856,10 @@ ACT.userDel = function (el) {
 
 ADM.sys = function () {
   var cfg = D.cfg, h = '';
+  if (cfg.version !== UI_VERSION) {
+    h += '<div class="callout bad"><div class="x"><b>השרת והממשק לא מאותה גרסה</b><br>בעורך Apps Script: WebApp בגרסה ' + esc(cfg.version) +
+      ', WebAppUI בגרסה ' + esc(UI_VERSION) + '. הדבק את שני הקבצים מאותה מסירה, ואז פריסה ← נהל פריסות ← עריכה ← גרסה חדשה.</div></div>';
+  }
   h += autoHtml();
   h += '<div class="sheet"><div class="hd"><h2>פעולות</h2></div><div class="bd"><div class="list" style="margin:0 -16px">' +
     sysRow('סנכרון קובץ השיוך', 'מושך מחדש את המש"קיות, המפקדות והמנה"דים מקובץ "כא גשרים". להריץ אחרי כל שינוי בקובץ.', 'sysSync', 'סנכרן עכשיו') +
@@ -2850,7 +2872,7 @@ ADM.sys = function () {
      ['משוב באיחור', 'אחרי ' + cfg.feedbackDays + ' ימים'], ['לא נצפתה זמן רב', 'אחרי ' + cfg.staleDays + ' ימים'], ['ירידה שמדליקה סיכון', cfg.riskDrop + ' נקודות ומעלה'],
      ['סמסטר נוכחי', X.sem]].map(function (p) { return '<dt>' + esc(p[0]) + '</dt><dd>' + esc(p[1]) + '</dd>'; }).join('') + '</dl></div></div>' +
     '<div class="sheet"><div class="hd"><h2>מצב המערכת</h2></div><div class="bd"><dl class="kv">' +
-    [['גרסת האתר', cfg.version], ['תצפיות', D.obs.length], ['מש"קיות בשיוך', Object.keys(X.people).length], ['רשויות', (D.rashuyot || []).length],
+    [['גרסת הממשק', UI_VERSION + ' · נבנה ' + BUILD], ['גרסת השרת', cfg.version], ['תצפיות', D.obs.length], ['מש"קיות בשיוך', Object.keys(X.people).length], ['רשויות', (D.rashuyot || []).length],
      ['שיפטים', (D.lists.shifts || []).length], ['מחובר כ', D.user.email || 'אורח']].map(function (p) { return '<dt>' + esc(p[0]) + '</dt><dd>' + esc(p[1]) + '</dd>'; }).join('') + '</dl></div></div></div>';
   return h;
 };
@@ -2980,7 +3002,7 @@ ACT.moreMenu = function () {
     html: '<div class="opts">' + rows.map(function (r) { return '<button type="button" class="opt" data-act="go" data-v="' + r[0] + '"><b>' + esc(r[1]) + '</b><span>' + esc(r[2]) + '</span></button>'; }).join('') +
       '<button type="button" class="opt" data-act="refresh"><b>רענן נתונים</b><span>טוען מחדש מהגיליון</span></button>' +
       (D.user.via === 'code' ? '<button type="button" class="opt" data-act="logout"><b>יציאה</b><span>' + esc(D.user.email) + '</span></button>' : '') + '</div>' +
-      '<div class="df"><span class="sub">' + esc(D.user.email || 'אורח') + ' · ' + esc(D.user.role) + ' · גרסה ' + esc(D.cfg.version) + '</span></div>'
+      '<div class="df"><span class="sub">' + esc(D.user.email || 'אורח') + ' · ' + esc(D.user.role) + ' · גרסה ' + esc(UI_VERSION) + '</span></div>'
   });
 };
 

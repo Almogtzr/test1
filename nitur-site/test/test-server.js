@@ -537,6 +537,39 @@ section('טבלת השיוך נקראת לפי שמות הכותרות');
   ok(before.length > 10 && JSON.stringify(before) === JSON.stringify(after), 'אחרי החלפת מקומות של עמודות בגיליון "מיפוי" — אותו שיוך בדיוק');
 }
 
+section('שחזור מיומן השינויים');
+{
+  const T13 = build({ obs: 20, edge: false });
+  const S13 = new Server(T13.wb, [MAIN, WEBGS]);
+  const m13 = T13.wb.getSheetByName('ניטור תצפיות');
+  const a13 = S13.call(ADMIN, 'apiInit');
+  const o = a13.obs.filter(x => x.dn && typeof x.c[0] === 'number')[0];
+  const fp = o.m + '|' + o.d;
+  const keepBefore = S13.call(ADMIN, 'apiObservation', [o.r, fp]).x.keep;
+  const newScore = o.c[0] === 5 ? 1 : 5;
+  const sc = o.c.slice(); sc[0] = newScore;
+  S13.call(OBS, 'apiSave', [{ row: o.r, fp: fp, f: { mashakit: o.m, date: o.d, keep: 'נכתב בטעות', scores: sc } }]);
+  let lg = S13.call(ADMIN, 'apiLog');
+  const eKeep = lg.filter(e => e.field === 'נקודות לשימור' && e.newV === 'נכתב בטעות')[0];
+  const eSc = lg.filter(e => e.row === String(o.r) && e.newV === String(newScore))[0];
+  ok(eKeep && eKeep.undo && eSc && eSc.undo, 'שינויי תאים ביומן מסומנים כניתנים לשחזור');
+  throws(() => S13.call(OBS, 'apiRestore', [eKeep.lr]), /מנהלי המערכת/, 'רק מנהל משחזר');
+  S13.call(ADMIN, 'apiRestore', [eKeep.lr]);
+  S13.call(ADMIN, 'apiRestore', [eSc.lr]);
+  const after = S13.call(ADMIN, 'apiObservation', [o.r, fp]);
+  ok(after.x.keep === keepBefore && after.c[0] === o.c[0] && typeof after.c[0] === 'number', 'הטקסט והציון חזרו לערכים הקודמים (הציון נשאר מספר)');
+  ok(m13.formulas[o.r + ',32'] === '=SCORE', 'נוסחת הציון לא נפגעה');
+  throws(() => S13.call(ADMIN, 'apiRestore', [eKeep.lr]), /השתנה מאז/, 'שחזור כפול נעצר — התא כבר לא מכיל את הערך שביומן');
+  lg = S13.call(ADMIN, 'apiLog');
+  ok(lg.some(e => /^שחזור:/.test(e.field)), 'השחזור עצמו נרשם ביומן');
+  const nw = S13.call(ADMIN, 'apiSave', [{ f: { mashakit: T13.roster[1].name, date: a13.today } }]);
+  lg = S13.call(ADMIN, 'apiLog');
+  const eNew = lg.filter(e => e.field === 'תצפית חדשה')[0];
+  ok(eNew && !eNew.undo, 'רשומה של תצפית חדשה לא מוצעת לשחזור');
+  throws(() => S13.call(ADMIN, 'apiRestore', [eNew.lr]), /אי אפשר לשחזר/, 'ניסיון לשחזר אותה נדחה');
+  throws(() => S13.call(ADMIN, 'apiRestore', [99999]), /לא נמצאה/, 'רשומה שלא קיימת');
+}
+
 section('מהירות: מטמון ארוך, ובדיקה בדרייב פעם בדקה');
 {
   const T5 = build({ obs: 40, edge: false });
