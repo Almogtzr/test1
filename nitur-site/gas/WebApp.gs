@@ -537,7 +537,8 @@ function wApiMap_() {
     apiUserSave: apiUserSave, apiUserDelete: apiUserDelete, apiSyncRoster: apiSyncRoster,
     apiPresentation: apiPresentation, apiSendFeedback: apiSendFeedback,
     apiAutoStatus: apiAutoStatus, apiAutoSet: apiAutoSet, apiAutoRun: apiAutoRun,
-    apiRestore: apiRestore
+    apiRestore: apiRestore,
+    apiUpdateCheck: apiUpdateCheck, apiUpdateApply: apiUpdateApply, apiUpdateRollback: apiUpdateRollback
   };
 }
 
@@ -2085,4 +2086,175 @@ function apiRestore(logRow) {
     lock.releaseLock();
   }
   return { ok: true, row: row };
+}
+
+
+
+/* ============================================================================
+   עדכון גרסה בלחיצה (מנהל בלבד)
+   ----------------------------------------------------------------------------
+   מושך את WebApp.gs ואת WebAppUI.html מ-GitHub, מחליף אותם בפרויקט
+   (Apps Script API), יוצר גרסה חדשה ומעביר אליה את פריסת האתר.
+   שאר הקבצים בפרויקט (קוד הגיליון, importByMatch, ההגדרות) לא משתנים.
+
+   הקמה, פעם אחת:
+     1. script.google.com/home/usersettings  ← להפעיל "Google Apps Script API".
+     2. ב-appsscript.json, ב-oauthScopes, להוסיף:
+          "https://www.googleapis.com/auth/script.projects"
+          "https://www.googleapis.com/auth/script.deployments"
+     3. בעורך: להריץ פעם אחת את wUpdateAuthorize, ולאשר את ההרשאות.
+   מאגר פרטי: מאפיין סקריפט W_GH_TOKEN עם מפתח גישה לקריאה בלבד.
+   ענף אחר: מאפיין סקריפט W_UPD_REF.
+   ============================================================================ */
+
+const W_UPD = {
+  REPO: 'Almogtzr/test1',
+  REF: 'claude/affectionate-maxwell-lyf33a',
+  FILES: [
+    // שם הקובץ בעורך, הסוג, והנתיב במאגר
+    ['WebApp', 'SERVER_JS', 'nitur-site/gas/WebApp.gs'],
+    ['WebAppUI', 'HTML', 'nitur-site/dist/WebAppUI.html']
+  ]
+};
+
+/** להרצה ידנית מהעורך, פעם אחת: מבקש את ההרשאות החדשות. */
+function wUpdateAuthorize() {
+  ScriptApp.getOAuthToken();
+  UrlFetchApp.fetch('https://script.googleapis.com/v1/projects/' + ScriptApp.getScriptId() + '/content',
+    { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+  return 'מוכן';
+}
+
+function wUpdRef_() {
+  let v = null;
+  try { v = wProps_().getProperty('W_UPD_REF'); } catch (err) {}
+  return wS_(v) || W_UPD.REF;
+}
+
+function wGhGet_(path) {
+  const headers = { Accept: 'application/vnd.github.raw' };
+  let tok = null;
+  try { tok = PropertiesService.getScriptProperties().getProperty('W_GH_TOKEN'); } catch (err) {}
+  if (tok) headers.Authorization = 'Bearer ' + tok;
+  const url = 'https://api.github.com/repos/' + W_UPD.REPO + '/contents/' +
+    path.split('/').map(encodeURIComponent).join('/') + '?ref=' + encodeURIComponent(wUpdRef_());
+  const r = UrlFetchApp.fetch(url, { headers: headers, muteHttpExceptions: true });
+  const code = r.getResponseCode();
+  if (code === 404) throw new Error('הקובץ ' + path + ' לא נמצא ב-GitHub (ענף ' + wUpdRef_() + '). אם המאגר פרטי — חסר מפתח גישה.');
+  if (code !== 200) throw new Error('GitHub החזיר שגיאה ' + code + ' בקריאת ' + path + '.');
+  return r.getContentText();
+}
+
+function wGasApi_(method, path, body) {
+  const opt = {
+    method: method, muteHttpExceptions: true, contentType: 'application/json',
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }
+  };
+  if (body) opt.payload = JSON.stringify(body);
+  const r = UrlFetchApp.fetch('https://script.googleapis.com/v1/projects/' + ScriptApp.getScriptId() + path, opt);
+  const code = r.getResponseCode();
+  let data = {};
+  try { data = JSON.parse(r.getContentText() || '{}'); } catch (err) {}
+  if (code === 403 || code === 401) {
+    throw new Error('אין הרשאה לעדכן את הפרויקט. צריך להפעיל את "Google Apps Script API" בהגדרות, ' +
+      'להוסיף את ההרשאות script.projects ו-script.deployments ל-appsscript.json, ולהריץ פעם אחת את wUpdateAuthorize בעורך.');
+  }
+  if (code < 200 || code >= 300) {
+    throw new Error('Apps Script API החזיר שגיאה ' + code + ((data.error && data.error.message) ? ': ' + data.error.message : '') + '.');
+  }
+  return data;
+}
+
+/** גרסה וחותמת בנייה מתוך הקבצים, לבדיקה שהם מאותה מסירה. */
+function wUpdInfo_(gs, html) {
+  const gv = (gs.match(/VERSION:\s*'([^']+)'/) || [])[1] || '';
+  const uv = (html.match(/UI_VERSION\s*=\s*'([^']+)'/) || [])[1] || '';
+  const b = (html.match(/BUILD\s*=\s*'([^']+)'/) || [])[1] || '';
+  return { server: gv, ui: uv, build: b };
+}
+
+function wUpdFetch_() {
+  const src = {};
+  W_UPD.FILES.forEach(function (f) { src[f[0]] = wGhGet_(f[2]); });
+  const gs = src.WebApp, html = src.WebAppUI;
+  const info = wUpdInfo_(gs, html);
+  // בדיקות שפיות לפני שנוגעים בפרויקט
+  if (gs.indexOf('const WEB = {') === -1 || gs.indexOf('function doGet(') === -1) throw new Error('קובץ השרת שהתקבל לא נראה תקין. העדכון בוטל.');
+  if (html.indexOf('<!DOCTYPE html>') !== 0 || html.indexOf('<' + '?') !== -1) throw new Error('קובץ הממשק שהתקבל לא נראה תקין. העדכון בוטל.');
+  if (!info.server || info.server !== info.ui) throw new Error('הקבצים ב-GitHub לא מאותה גרסה (שרת ' + (info.server || '?') + ', ממשק ' + (info.ui || '?') + '). העדכון בוטל.');
+  return { src: src, info: info };
+}
+
+function apiUpdateCheck() {
+  wNeedAdmin_();
+  const f = wUpdFetch_();
+  let last = null;
+  try { last = JSON.parse(wProps_().getProperty('W_UPD_LAST') || 'null'); } catch (err) {}
+  return { ok: true, current: WEB.VERSION, available: f.info.server, build: f.info.build, ref: wUpdRef_(), last: last };
+}
+
+function wWebDeployment_() {
+  const list = (wGasApi_('get', '/deployments').deployments || []).filter(function (d) {
+    const cfg = d.deploymentConfig || {};
+    return d.deploymentId && cfg.versionNumber && (d.entryPoints || []).some(function (e) { return e.entryPointType === 'WEB_APP'; });
+  });
+  if (!list.length) throw new Error('לא נמצאה פריסה של האתר. צור פריסה ראשונה בעורך (פריסה ← פריסה חדשה).');
+  if (list.length > 1) {
+    // כמה פריסות: זו שמגישה את הכתובת הנוכחית
+    const url = wSiteUrl_();
+    const hit = list.filter(function (d) { return (d.entryPoints || []).some(function (e) { return e.webApp && e.webApp.url === url; }); })[0];
+    if (hit) return hit;
+  }
+  return list[0];
+}
+
+function apiUpdateApply() {
+  const u = wNeedAdmin_();
+  const lock = LockService.getDocumentLock();
+  if (!lock.tryLock(25000)) throw new Error('המערכת עסוקה כרגע. נסה שוב בעוד רגע.');
+  try {
+    const f = wUpdFetch_();
+    const dep = wWebDeployment_();
+    const prevVersion = dep.deploymentConfig.versionNumber;
+
+    // תוכן הפרויקט: מחליפים רק את שני הקבצים, כל השאר נשאר כמו שהוא
+    const content = wGasApi_('get', '/content');
+    const files = (content.files || []).slice();
+    if (!files.some(function (x) { return x.name === 'appsscript'; })) throw new Error('לא התקבל תוכן הפרויקט. העדכון בוטל.');
+    W_UPD.FILES.forEach(function (d) {
+      const at = files.findIndex(function (x) { return x.name === d[0]; });
+      const file = { name: d[0], type: d[1], source: f.src[d[0]] };
+      if (at >= 0) files[at] = file; else files.push(file);
+    });
+    wGasApi_('put', '/content', { files: files });
+
+    const desc = 'אתר ' + f.info.server + ' · ' + f.info.build + ' · עודכן מהאתר על ידי ' + u.email;
+    const ver = wGasApi_('post', '/versions', { description: desc });
+    wGasApi_('put', '/deployments/' + dep.deploymentId, {
+      deploymentConfig: { scriptId: ScriptApp.getScriptId(), versionNumber: ver.versionNumber, manifestFileName: 'appsscript', description: desc }
+    });
+    const rec = { t: Utilities.formatDate(new Date(), wTz_(), 'yyyy-MM-dd HH:mm'), from: WEB.VERSION, to: f.info.server,
+                  build: f.info.build, version: ver.versionNumber, prev: prevVersion, by: u.email };
+    wProps_().setProperty('W_UPD_LAST', JSON.stringify(rec));
+    wLog_(u, '', [{ a1: '', field: 'עדכון גרסת האתר', oldV: 'גרסה ' + prevVersion, newV: 'גרסה ' + ver.versionNumber + ' (' + f.info.server + ', ' + f.info.build + ')' }]);
+    return { ok: true, version: ver.versionNumber, prev: prevVersion, info: f.info };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** חזרה לגרסה שהייתה פרוסה לפני העדכון האחרון. */
+function apiUpdateRollback() {
+  const u = wNeedAdmin_();
+  let last = null;
+  try { last = JSON.parse(wProps_().getProperty('W_UPD_LAST') || 'null'); } catch (err) {}
+  if (!last || !last.prev) throw new Error('אין עדכון קודם לחזור ממנו.');
+  const dep = wWebDeployment_();
+  wGasApi_('put', '/deployments/' + dep.deploymentId, {
+    deploymentConfig: { scriptId: ScriptApp.getScriptId(), versionNumber: last.prev, manifestFileName: 'appsscript',
+                        description: 'חזרה לגרסה ' + last.prev + ' על ידי ' + u.email }
+  });
+  wLog_(u, '', [{ a1: '', field: 'חזרה לגרסה קודמת', oldV: 'גרסה ' + last.version, newV: 'גרסה ' + last.prev }]);
+  wProps_().setProperty('W_UPD_LAST', JSON.stringify(Object.assign({}, last, { rolledBack: true })));
+  return { ok: true, version: last.prev };
 }

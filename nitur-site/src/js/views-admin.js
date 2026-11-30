@@ -98,6 +98,7 @@ ADM.sys = function () {
     h += '<div class="callout bad"><div class="x"><b>השרת והממשק לא מאותה גרסה</b><br>בעורך Apps Script: WebApp בגרסה ' + esc(cfg.version) +
       ', WebAppUI בגרסה ' + esc(UI_VERSION) + '. הדבק את שני הקבצים מאותה מסירה, ואז פריסה ← נהל פריסות ← עריכה ← גרסה חדשה.</div></div>';
   }
+  h += updHtml();
   h += autoHtml();
   h += '<div class="sheet"><div class="hd"><h2>פעולות</h2></div><div class="bd"><div class="list" style="margin:0 -16px">' +
     sysRow('סנכרון קובץ השיוך', 'מושך מחדש את המש"קיות, המפקדות והמנה"דים מקובץ "כא גשרים". להריץ אחרי כל שינוי בקובץ.', 'sysSync', 'סנכרן עכשיו') +
@@ -183,4 +184,53 @@ ACT.autoRun = function (el) {
       ST.auto = null; render();
     }).catch(function (e) { el.disabled = false; fail(e); });
   });
+};
+
+
+/* ---------- עדכון גרסה ---------- */
+function updHtml() {
+  var U = ST.upd || {};
+  var h = '<div class="sheet"><div class="hd"><h2>עדכון גרסה</h2><span class="note">מושך את הגרסה האחרונה מ-GitHub ופורס אותה, בלי להעתיק ולהדביק</span><span class="sp"></span>' +
+    '<button type="button" class="btn sm" data-act="updCheck"' + (U.busy ? ' disabled' : '') + '>' + (U.busy === 'check' ? 'בודק…' : 'בדוק עדכון') + '</button></div><div class="bd">';
+  if (U.err) {
+    h += '<div class="callout bad"><div class="x"><b>לא הצלחנו להשלים</b><br>' + esc(U.err) + '</div></div>';
+  }
+  if (U.info) {
+    var I = U.info, newer = I.available !== UI_VERSION || (I.build && I.build !== BUILD);
+    h += '<dl class="kv"><dt>הגרסה באתר עכשיו</dt><dd>' + esc(UI_VERSION) + ' · ' + esc(BUILD) + '</dd>' +
+      '<dt>הגרסה ב-GitHub</dt><dd>' + esc(I.available) + ' · ' + esc(I.build) + '</dd>' +
+      '<dt>ענף</dt><dd dir="ltr" style="text-align:end">' + esc(I.ref) + '</dd>' +
+      (I.last ? '<dt>עדכון אחרון</dt><dd>' + esc(I.last.t) + ' · גרסה ' + esc(I.last.version) + (I.last.rolledBack ? ' (בוטל — חזרה לגרסה ' + esc(I.last.prev) + ')' : '') + '</dd>' : '') + '</dl>' +
+      '<div class="row-btns" style="margin-top:12px">' +
+      (newer ? '<button type="button" class="btn pri" data-act="updApply"' + (U.busy ? ' disabled' : '') + '>' + (U.busy === 'apply' ? 'מעדכן…' : 'עדכן עכשיו') + '</button>'
+        : '<span class="chip green">האתר מעודכן</span>') +
+      (I.last && I.last.prev && !I.last.rolledBack ? '<button type="button" class="btn" data-act="updRollback">חזור לגרסה הקודמת</button>' : '') + '</div>';
+  } else if (!U.err) {
+    h += '<p class="sub">לחץ "בדוק עדכון" כדי לראות אם יש גרסה חדשה.</p>';
+  }
+  if (U.done) h += '<div class="callout"><div class="x"><b>האתר עודכן לגרסה ' + esc(U.done) + '</b><br>רענן את הדף (F5) כדי לעבור לגרסה החדשה.</div></div>';
+  return h + '</div></div>';
+}
+ACT.updCheck = function () {
+  ST.upd = { busy: 'check' }; render();
+  call('apiUpdateCheck').then(function (r) { ST.upd = { info: r }; })
+    .catch(function (e) { ST.upd = { err: cleanErr(e) }; })
+    .then(function () { if (ST.view === 'adm') render(); });
+};
+ACT.updApply = function () {
+  confirmBox({ title: 'עדכון גרסה', text: 'שני קבצי האתר יוחלפו בגרסה מ-GitHub, ותיווצר גרסה חדשה בפריסה. קוד הגיליון לא משתנה. אפשר לחזור לגרסה הקודמת בלחיצה. להמשיך?', ok: 'עדכן' })
+    .then(function (y) {
+      if (!y) return;
+      var info = ST.upd.info; ST.upd = { info: info, busy: 'apply' }; render();
+      call('apiUpdateApply').then(function (r) { ST.upd = { info: info, done: r.version }; toast('האתר עודכן'); })
+        .catch(function (e) { ST.upd = { info: info, err: cleanErr(e) }; })
+        .then(function () { if (ST.view === 'adm') render(); });
+    });
+};
+ACT.updRollback = function () {
+  confirmBox({ title: 'חזרה לגרסה הקודמת', text: 'הפריסה תחזור לגרסה שהייתה לפני העדכון האחרון. להמשיך?', ok: 'חזור' })
+    .then(function (y) {
+      if (!y) return;
+      call('apiUpdateRollback').then(function (r) { ST.upd = { done: r.version }; toast('חזרנו לגרסה ' + r.version); render(); }).catch(fail);
+    });
 };

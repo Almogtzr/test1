@@ -570,6 +570,76 @@ section('שחזור מיומן השינויים');
   throws(() => S13.call(ADMIN, 'apiRestore', [99999]), /לא נמצאה/, 'רשומה שלא קיימת');
 }
 
+section('עדכון גרסה בלחיצה');
+{
+  const fs = require('fs');
+  const T15 = build({ obs: 10, edge: false });
+  const S15 = new Server(T15.wb, [MAIN, WEBGS]);
+  const wb = T15.wb;
+  const GS = fs.readFileSync(WEBGS, 'utf8'), HTML = fs.readFileSync(OUT + 'dist/WebAppUI.html', 'utf8');
+  // מאגר מדומה ב-GitHub ופרויקט מדומה ב-Apps Script
+  const gh = { 'nitur-site/gas/WebApp.gs': GS, 'nitur-site/dist/WebAppUI.html': HTML };
+  const project = { files: [
+    { name: 'appsscript', type: 'JSON', source: '{"timeZone":"Asia/Jerusalem"}' },
+    { name: 'nitur', type: 'SERVER_JS', source: '// main sheet code' },
+    { name: 'importByMatch', type: 'SERVER_JS', source: '// ibm' },
+    { name: 'WebApp', type: 'SERVER_JS', source: '// old webapp' },
+    { name: 'WebAppUI', type: 'HTML', source: '<!-- old ui -->' }
+  ] };
+  let versions = 7, gasDown = 0;
+  const deps = [
+    { deploymentId: '@HEAD', deploymentConfig: {}, entryPoints: [{ entryPointType: 'WEB_APP', webApp: { url: 'https://x/dev' } }] },
+    { deploymentId: 'DEP1', deploymentConfig: { versionNumber: 7 }, entryPoints: [{ entryPointType: 'WEB_APP', webApp: { url: 'https://script.google.com/macros/s/FAKE/exec' } }] }
+  ];
+  wb.fetch = (url, opt) => {
+    let m = url.match(/^https:\/\/api\.github\.com\/repos\/Almogtzr\/test1\/contents\/(.+)\?ref=(.+)$/);
+    if (m) { const path = decodeURIComponent(m[1]); return path in gh ? { code: 200, body: gh[path] } : { code: 404, body: '' }; }
+    m = url.match(/^https:\/\/script\.googleapis\.com\/v1\/projects\/SCRIPT1(\/.*)$/);
+    if (m) {
+      if (gasDown) return { code: gasDown, body: '{"error":{"message":"denied"}}' };
+      const meth = (opt.method || 'get').toLowerCase(), body = opt.payload ? JSON.parse(opt.payload) : null;
+      if (m[1] === '/content' && meth === 'get') return { code: 200, body: JSON.stringify(project) };
+      if (m[1] === '/content' && meth === 'put') { project.files = body.files; return { code: 200, body: '{}' }; }
+      if (m[1] === '/versions' && meth === 'post') { versions++; return { code: 200, body: JSON.stringify({ versionNumber: versions }) }; }
+      if (m[1] === '/deployments' && meth === 'get') return { code: 200, body: JSON.stringify({ deployments: deps }) };
+      const dm = m[1].match(/^\/deployments\/(.+)$/);
+      if (dm && meth === 'put') { deps.filter(d => d.deploymentId === dm[1])[0].deploymentConfig.versionNumber = body.deploymentConfig.versionNumber; return { code: 200, body: '{}' }; }
+    }
+    return { code: 500, body: '' };
+  };
+  throws(() => S15.call(OBS, 'apiUpdateCheck'), /מנהלי המערכת/, 'רק מנהל מעדכן גרסה');
+  const ck = S15.call(ADMIN, 'apiUpdateCheck');
+  ok(ck.ok && ck.available === '3.0' && /^\d{4}-\d{2}-\d{2}/.test(ck.build) && ck.ref === 'claude/affectionate-maxwell-lyf33a', 'בדיקה: הגרסה הזמינה ב-GitHub ותאריך הבנייה');
+  const before = JSON.stringify(project.files.filter(f => !/^WebApp/.test(f.name)));
+  const ap = S15.call(ADMIN, 'apiUpdateApply');
+  const byName = n => project.files.filter(f => f.name === n)[0];
+  ok(ap.ok && byName('WebApp').source === GS && byName('WebAppUI').source === HTML, 'שני הקבצים הוחלפו בפרויקט');
+  ok(JSON.stringify(project.files.filter(f => !/^WebApp/.test(f.name))) === before, 'קוד הגיליון, importByMatch וההגדרות לא השתנו');
+  ok(ap.version === 8 && ap.prev === 7 && deps[1].deploymentConfig.versionNumber === 8 && !deps[0].deploymentConfig.versionNumber, 'נוצרה גרסה 8, והפריסה של האתר הועברה אליה');
+  ok(JSON.stringify(wb.getSheetByName('יומן שינויים').cells).indexOf('עדכון גרסת האתר') !== -1, 'העדכון נרשם ביומן');
+  ok(S15.call(ADMIN, 'apiUpdateCheck').last.version === 8, 'מוצג מתי ולאיזו גרסה עודכן לאחרונה');
+  const rb = S15.call(ADMIN, 'apiUpdateRollback');
+  ok(rb.ok && deps[1].deploymentConfig.versionNumber === 7, 'חזרה לגרסה הקודמת מעבירה את הפריסה חזרה');
+
+  // מקרים שבהם אסור לגעת בפרויקט
+  const putCount = () => wb.fetchLog.filter(x => /\/content$/.test(x.url) && (x.opt.method || '').toLowerCase() === 'put').length;
+  let n0 = putCount();
+  gh['nitur-site/dist/WebAppUI.html'] = HTML.replace("UI_VERSION = '3.0'", "UI_VERSION = '3.1'");
+  throws(() => S15.call(ADMIN, 'apiUpdateApply'), /לא מאותה גרסה/, 'קבצים מגרסאות שונות — העדכון מבוטל');
+  gh['nitur-site/dist/WebAppUI.html'] = HTML.replace('<!DOCTYPE html>', '<' + '?= x ?><!DOCTYPE html>');
+  throws(() => S15.call(ADMIN, 'apiUpdateApply'), /לא נראה תקין/, 'ממשק פגום — העדכון מבוטל');
+  gh['nitur-site/dist/WebAppUI.html'] = HTML;
+  delete gh['nitur-site/gas/WebApp.gs'];
+  throws(() => S15.call(ADMIN, 'apiUpdateApply'), /לא נמצא ב-GitHub/, 'קובץ חסר ב-GitHub — הודעה ברורה');
+  gh['nitur-site/gas/WebApp.gs'] = GS;
+  ok(putCount() === n0, 'באף אחד מהמקרים האלה הפרויקט לא נכתב');
+  gasDown = 403;
+  throws(() => S15.call(ADMIN, 'apiUpdateApply'), /Google Apps Script API/, 'בלי הפעלת ה-API — הסבר מה לעשות');
+  gasDown = 0;
+  wb.props.W_UPD_REF = 'main';
+  ok(S15.call(ADMIN, 'apiUpdateCheck').ref === 'main' && wb.fetchLog[wb.fetchLog.length - 1].url.indexOf('ref=main') !== -1, 'אפשר לבחור ענף אחר במאפיין W_UPD_REF');
+}
+
 section('מהירות: מטמון ארוך, ובדיקה בדרייב פעם בדקה');
 {
   const T5 = build({ obs: 40, edge: false });

@@ -107,7 +107,7 @@ class Range {
 }
 
 class Workbook {
-  constructor() { this.sheets = {}; this.order = []; this.props = {}; this.cache = {}; this.mail = []; this.cacheExp = {}; this.driveCalls = 0; this.drive = { folders: [], copies: [] }; this.driveFails = ''; this.trigSeq = 0;
+  constructor() { this.sheets = {}; this.order = []; this.props = {}; this.cache = {}; this.mail = []; this.cacheExp = {}; this.driveCalls = 0; this.drive = { folders: [], copies: [] }; this.fetch = null; this.fetchLog = []; this.driveFails = ''; this.trigSeq = 0;
     this.triggers = [{ fn: 'dailyMaintenance', id: 'OWN1', spec: { hour: 5 } }, { fn: 'onEditInstalled', id: 'OWN2', spec: {} }]; this.mailFails = ''; this.mailQuota = 100; this.tz = ''; this.__proxy = chain(this); return this.__proxy; }
   add(sh) { this.sheets[sh.getName()] = sh; this.order.push(sh.getName()); return sh; }
   getSheetByName(n) { return this.sheets[n] || null; }
@@ -176,6 +176,14 @@ function makeEnv(wb, state) {
     Utilities: { formatDate: fmtDate, parseDate: parseDate, sleep: () => {}, getUuid: () => globalThis.crypto.randomUUID(),
       newBlob: (data, type, name) => ({ data: String(data), type, name,
         getAs: t => ({ type: t, src: String(data), name: '', setName(n) { this.name = n; return this; } }) }) },
+    // רשת: התשובות מוגדרות בבדיקה (wb.fetch), וכל בקשה נרשמת
+    UrlFetchApp: {
+      fetch: (url, opt) => {
+        wb.fetchLog.push({ url, opt: opt || {} });
+        const r = wb.fetch ? wb.fetch(url, opt || {}) : { code: 404, body: '' };
+        return { getResponseCode: () => r.code, getContentText: () => r.body };
+      }
+    },
     MailApp: {
       sendEmail: o => { if (wb.mailFails) throw new Error(wb.mailFails); wb.mail.push(JSON.parse(JSON.stringify(o))); },
       getRemainingDailyQuota: () => wb.mailQuota
@@ -189,6 +197,7 @@ function makeEnv(wb, state) {
     HtmlService: chain({ createHtmlOutputFromFile: anyChain, createHtmlOutput: anyChain, XFrameOptionsMode: { ALLOWALL: 1 } }),
     ScriptApp: {
       getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/FAKE/exec' }),
+      getScriptId: () => 'SCRIPT1', getOAuthToken: () => 'oauth-token',
       WeekDay: { SUNDAY: 'SUNDAY', MONDAY: 'MONDAY' },
       getProjectTriggers: () => wb.triggers.map(t => ({ getHandlerFunction: () => t.fn, getUniqueId: () => t.id, _t: t })),
       deleteTrigger: x => { wb.triggers = wb.triggers.filter(t => t !== x._t); },

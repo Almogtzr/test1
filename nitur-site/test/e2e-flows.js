@@ -543,6 +543,34 @@ async function rateAll(p, vals) {
     allErrors.push(...s14.errors); await s14.ctx.close();
   }
 
+  sec('עדכון גרסה בלחיצה');
+  {
+    const fs = require('fs');
+    const T16 = build(), S16 = new Server(T16.wb, [OUT + 'gas/SheetCode.gs', OUT + 'gas/WebApp.gs']);
+    const GS = fs.readFileSync(OUT + 'gas/WebApp.gs', 'utf8');
+    const HTML = fs.readFileSync(OUT + 'dist/WebAppUI.html', 'utf8').replace(/BUILD = '[^']*'/, "BUILD = '2099-01-01 (newer)'");
+    const project = { files: [{ name: 'appsscript', type: 'JSON', source: '{}' }, { name: 'WebApp', type: 'SERVER_JS', source: 'old' }, { name: 'WebAppUI', type: 'HTML', source: 'old' }] };
+    const dep = { deploymentId: 'DEP1', deploymentConfig: { versionNumber: 3 }, entryPoints: [{ entryPointType: 'WEB_APP', webApp: { url: 'https://script.google.com/macros/s/FAKE/exec' } }] };
+    T16.wb.fetch = (url, opt) => {
+      if (/api\.github\.com/.test(url)) return { code: 200, body: /WebApp\.gs/.test(url) ? GS : HTML };
+      const m = url.match(/SCRIPT1(\/.*)$/), meth = (opt.method || 'get').toLowerCase(), body = opt.payload ? JSON.parse(opt.payload) : null;
+      if (m[1] === '/content') { if (meth === 'put') project.files = body.files; return { code: 200, body: JSON.stringify(project) }; }
+      if (m[1] === '/versions') return { code: 200, body: '{"versionNumber":4}' };
+      if (m[1] === '/deployments') return { code: 200, body: JSON.stringify({ deployments: [dep] }) };
+      if (/^\/deployments\//.test(m[1])) { dep.deploymentConfig.versionNumber = body.deploymentConfig.versionNumber; return { code: 200, body: '{}' }; }
+      return { code: 500, body: '' };
+    };
+    const s16 = await open({ browser, T: T16, S: S16 }); const p = s16.page;
+    await p.evaluate(() => { ST.tab.adm = 'sys'; go('adm'); }); await settle(p);
+    await p.click('[data-act="updCheck"]'); await settle(p);
+    ok(/2099-01-01/.test(await txt(p, '#main')) && await p.isVisible('[data-act="updApply"]'), 'בדיקת עדכון מציגה את הגרסה החדשה ב-GitHub');
+    await p.click('[data-act="updApply"]'); await settle(p);
+    await p.click('.dlg .btn.pri'); await settle(p);
+    ok(dep.deploymentConfig.versionNumber === 4 && project.files.filter(f => f.name === 'WebAppUI')[0].source === HTML, 'עדכן עכשיו — הקבצים הוחלפו והפריסה עברה לגרסה 4');
+    ok(/עודכן לגרסה 4/.test(await txt(p, '#main')) && /רענן את הדף/.test(await txt(p, '#main')), 'הודעה ברורה: רענן כדי לעבור לגרסה החדשה');
+    allErrors.push(...s16.errors); await s16.ctx.close();
+  }
+
   sec('הזרקת קוד');
   const T2 = build({ obs: 4, edge: false });
   T2.wb.getSheetByName('ניטור תצפיות').getRange(5, 3).setValue('<img src=x onerror="window.__xss=1">');

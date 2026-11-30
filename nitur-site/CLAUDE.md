@@ -24,6 +24,7 @@
 - **אוטומציות** (מסך ניהול ← מערכת): `wJobWarm` כל 10 דקות, `wJobDaily` תזכורות ב-07:00 (ימים 3, 6, 9, 12 אחרי התצפית, למייל שהזין), `wJobWeekly` ביום ראשון ב-07:00: סיכום למנהל וגיבוי לתיקייה "גיבויים — ניטור תצפיות". נוצרות ונמחקות רק לפי שם הפונקציה (`W_JOBS`), בלי לגעת בטריגרים של הגיליון.
 - **שחזור מהיומן** (`apiRestore`, מנהל): רק אם התא עדיין מכיל את הערך שנרשם, ולא בתא עם נוסחה.
 - **בדיקות ב-GitHub Actions:** `.github/workflows/nitur-site-tests.yml` בשורש המאגר.
+- **עדכון גרסה בלחיצה** (מסך ניהול ← מערכת, `apiUpdateCheck` / `apiUpdateApply` / `apiUpdateRollback`): מושך את `gas/WebApp.gs` ואת `dist/WebAppUI.html` מ-GitHub (`W_UPD.REPO`, ענף `W_UPD.REF` או מאפיין `W_UPD_REF`), מחליף רק את שני הקבצים בפרויקט דרך Apps Script API, יוצר גרסה ומעביר אליה את פריסת האתר. עוצר לפני כל כתיבה אם הקבצים פגומים או לא מאותה גרסה. **לכן `dist/WebAppUI.html` שבמאגר חייב תמיד להיות בנוי ועדכני**, ו-`WEB.VERSION` = `UI_VERSION`. דורש הפעלה חד-פעמית: Apps Script API בהגדרות המשתמש, ההרשאות `script.projects` ו-`script.deployments` ב-`gas/appsscript.json`, והרצת `wUpdateAuthorize` בעורך. מאגר פרטי: מאפיין סקריפט `W_GH_TOKEN`.
 - קובץ שיוך חיצוני בשם "כא גשרים" (`1DjKCO0gbsplARuqtQE6L8dHw1rF_NklHdtKoG6BQBbc`) מסונכרן לגיליון "מיפוי".
 
 ## קבצים
@@ -32,6 +33,7 @@
 |---|---|---|
 | `gas/SheetCode.gs` | קוד הגיליון (~10,000 שורות): CFG, `colMap_`/`findCol_`, טריגרים, גיליונות ניתוח, סנכרון | הקובץ הראשי הקיים |
 | `gas/WebApp.gs` | השרת של האתר: זהות, הרשאות, API, מטמון, כתיבה | קובץ סקריפט בשם `WebApp` |
+| `gas/appsscript.json` | הגדרות הפרויקט וההרשאות | `appsscript.json` (מוצג אחרי "הצג את קובץ המניפסט" בהגדרות הפרויקט) |
 | `src/` | קוד המקור של הממשק: `shell.html`, `styles.css`, `js/*.js`, `assets/logo.webp` | — |
 | `dist/WebAppUI.html` | הממשק שנבנה מ-`src` בפקודה `npm run build` (קובץ יחיד) | קובץ HTML בשם `WebAppUI` |
 | `test/` | חיקוי של Apps Script ב-Node, וגיליון מדומה במבנה האמיתי | — |
@@ -64,7 +66,7 @@
 npm install
 npx playwright install chromium   # פעם אחת
 npm run build          # src -> dist/WebAppUI.html
-npm test               # build + בדיקות שרת (229) + קצה-לקצה בדפדפן (191) + דמו (18)
+npm test               # build + בדיקות שרת (243) + קצה-לקצה בדפדפן (194) + דמו (18)
 npm run shots          # צילומי מסך של כל המסכים, במחשב ובנייד, לתיקייה shots/
 npm run demo           # דמו עצמאי: demo/nitur-demo.html, נפתח בלחיצה כפולה, נתונים מדומים, החלפת משתמש
 ```
@@ -85,6 +87,7 @@ npm run demo           # דמו עצמאי: demo/nitur-demo.html, נפתח בל�
 
 ## פריסה אצל אלמוג
 
+0. **מגרסה 3 והלאה:** מסך ניהול ← מערכת ← "בדוק עדכון" ← "עדכן עכשיו". השלבים הידניים למטה נדרשים רק אם קוד הגיליון השתנה, או אם העדכון בלחיצה לא מוגדר.
 1. מדביקים בעורך: את `gas/SheetCode.gs` לקובץ הראשי, את `gas/WebApp.gs` לקובץ `WebApp`, ואת `dist/WebAppUI.html` לקובץ `WebAppUI`.
 2. **פריסה ← נהל פריסות ← עריכה ← גרסה חדשה ← פרוס.** בלי הצעד הזה הכתובת ממשיכה להגיש את הגרסה הישנה.
 3. הגדרות הפריסה: "הפעל בתור: אני", "למי יש גישה: כל מי שיש לו חשבון Google".
