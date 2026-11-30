@@ -564,6 +564,27 @@ body.stale .busy::after{content:"";position:absolute;inset-block:0;width:40%;bac
 .s1{background:#F2B8B8}.s2{background:#F7CDB3}.s3{background:#FBE3A2}.s4{background:#CFE8B4}.s5{background:#A9DBA9}.s0{background:#DDE3E6}
 .callout.good{border-color:#BFE0BF;background:var(--green-wash)}
 
+/* דשבורד במסך הבית */
+.dash{display:grid;gap:16px;margin-bottom:16px}
+@media(min-width:760px){.dash{grid-template-columns:1fr 1fr}}
+@media(min-width:1180px){.dash{grid-template-columns:1fr 1fr 1fr}}
+.dash>.sheet{margin-bottom:0;display:flex;flex-direction:column}
+.dash>.sheet>.bd{flex:1}
+.dw-lead{font-size:13px;color:var(--ink-2);margin-bottom:10px}
+.dw-big{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.dw-big b{font-size:40px;line-height:1;font-weight:700;letter-spacing:-.5px;color:var(--ink)}
+.dw-big span{font-size:13px;color:var(--ink-2);flex:1;min-width:140px}
+.dw-foot{font-size:13px;color:var(--ink-2);margin-top:10px}
+.meter{height:10px;border-radius:5px;background:var(--rule-2);overflow:hidden}
+.meter i{display:block;height:100%;border-radius:5px}
+.meter i.ok{background:var(--green)}.meter i.mid{background:var(--yellow)}.meter i.bad{background:var(--red)}
+.dw-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.dw-two h3{font-size:13px;color:var(--ink-3);font-weight:600;margin-bottom:6px}
+.dw-rank{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.dw-rank li{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center;font-size:14px}
+.dw-rank li span{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dw-rank li small{grid-column:1/-1;color:var(--ink-3);font-size:12px}
+
 </style>
 </head>
 <body>
@@ -598,7 +619,7 @@ var ST = {
 };
 var ACT = {}, VIEWS = {}, CH = {}, INP = {};
 /* גרסת הממשק — חייבת להיות זהה ל-WEB.VERSION בשרת. BUILD נכתב בזמן הבנייה. */
-var UI_VERSION = '3.1', BUILD = '2026-11-30 (64d26d2)';
+var UI_VERSION = '3.1', BUILD = '2026-11-30 (77d23ac)';
 
 function $(s, el) { return (el || document).querySelector(s); }
 function $$(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }
@@ -1652,8 +1673,70 @@ VIEWS.home = function () {
   right += '<div class="sheet"><div class="hd"><h2>תצפיות אחרונות</h2><span class="sp"></span><button type="button" class="btn ghost sm" data-act="go" data-v="list">לכל התצפיות</button></div>' +
     '<div class="bd flush"><div class="list">' + X.valid.slice(0, 5).map(function (o) { return obsLi(o); }).join('') + '</div></div></div>';
   h += '<div class="cols c21"><div>' + left + '</div><div>' + right + '</div></div>';
+  h += dashboard();
   return h;
 };
+
+/* ---------- דשבורד: נקודות עניין לכולם ---------- */
+function dashboard() {
+  var cfg = D.cfg, cr = cfg.criteria, nat = X.nat, list = X.valid;
+  var card = function (cls, title, body, more) {
+    return '<div class="sheet dw ' + cls + '"><div class="hd"><h2>' + title + '</h2><span class="sp"></span>' + (more || '') + '</div><div class="bd">' + body + '</div></div>';
+  };
+  var link = function (act, label, attrs) { return '<button type="button" class="btn ghost sm" data-act="' + act + '" ' + (attrs || '') + '>' + label + '</button>'; };
+  var w = [];
+
+  // 1. חוזקות וחולשות
+  var items = cr.map(function (c, i) { return { l: c.label, v: nat.ca[i], tip: f2(nat.ca[i]) + '|' + c.label + '|משקל ' + Math.round(c.weight * 100) + '%' }; })
+    .filter(function (x) { return x.v !== null; }).sort(function (a, b) { return b.v - a.v; });
+  if (items.length) {
+    w.push(card('', 'חוזקות וחולשות', '<p class="dw-lead">החזק: <b>' + esc(items[0].l) + '</b> · הכי צריך חיזוק: <b>' + esc(items[items.length - 1].l) + '</b></p>' + hbars(items, 5),
+      link('repTab', 'לפירוט', 'data-t="crit"')));
+  }
+  // 2. התפלגות ציונים
+  w.push(card('', 'התפלגות הציונים', histogram(list), link('repTab', 'לדוח', 'data-t="nat"')));
+
+  // 3. רשויות בולטות
+  var ras = pivot(list, function (o) { return o.ra; }).filter(function (r) { return r.n >= 3 && r.avg !== null; }).sort(function (a, b) { return b.avg - a.avg; });
+  if (ras.length >= 2) {
+    var k = Math.min(3, Math.floor(ras.length / 2));
+    var li = function (r) { return '<li><span>' + esc(r.key) + '</span>' + scHtml(r.avg) + '<small>' + r.n + ' תצפיות</small></li>'; };
+    w.push(card('', 'רשויות בולטות', '<div class="dw-two"><div><h3>הגבוהות</h3><ol class="dw-rank">' + ras.slice(0, k).map(li).join('') + '</ol></div>' +
+      '<div><h3>הנמוכות</h3><ol class="dw-rank">' + ras.slice(-k).reverse().map(li).join('') + '</ol></div></div>', link('repTab', 'לכל הרשויות', 'data-t="dim"')));
+  }
+  // 4. משוב בזמן
+  var due = list.filter(function (o) { return o.dn && o.age !== undefined && o.age !== null && o.age > cfg.feedbackDays; });
+  var done = due.filter(function (o) { return o.fb === 'כן'; }).length;
+  if (due.length) {
+    var pc = Math.round(done / due.length * 100);
+    w.push(card('', 'משוב הועבר', '<div class="dw-big"><b>' + pc + '%</b><span>מהתצפיות שהסתיימו לפני יותר מ-' + cfg.feedbackDays + ' ימים</span></div>' +
+      '<div class="meter" role="img" aria-label="' + pc + '% מהמשובים הועברו"><i style="width:' + pc + '%" class="' + (pc >= 80 ? 'ok' : pc >= 50 ? 'mid' : 'bad') + '"></i></div>' +
+      '<p class="dw-foot">' + (due.length - done) + ' משובים עוד לא סומנו</p>', link('listFilter', 'לרשימה', 'data-st="nofb"')));
+  }
+  // 5. שיפור בין תצפיות
+  var PS = pairStats();
+  if (PS.pairs) {
+    var upc = Math.round(PS.up / PS.pairs * 100), best = null, bi = -1;
+    PS.cd.forEach(function (x, i) { if (x.n && (best === null || x.sum / x.n > best)) { best = x.sum / x.n; bi = i; } });
+    w.push(card('', 'האם המש"קיות משתפרות?', '<div class="dw-big"><b>' + upc + '%</b><span>מהתצפיות החוזרות — הציון עלה מהפעם הקודמת</span></div>' +
+      '<div class="meter"><i style="width:' + upc + '%" class="' + (upc >= 50 ? 'ok' : 'mid') + '"></i></div>' +
+      (bi >= 0 ? '<p class="dw-foot">השיפור הגדול ביותר: <b>' + esc(cr[bi].label) + '</b> (' + sg(Math.round(best * 100) / 100) + ')</p>' : ''), link('repTab', 'לדוח המעקב', 'data-t="follow"')));
+  }
+  // 6. פעילות החודש
+  var mk = D.today.slice(0, 7), prevD = toD(mk + '-01'); prevD.setMonth(prevD.getMonth() - 1);
+  var pk = isoOf(prevD).slice(0, 7);
+  var cur = list.filter(function (o) { return o.d && o.d.slice(0, 7) === mk; }), prev = list.filter(function (o) { return o.d && o.d.slice(0, 7) === pk; });
+  var obs = {};
+  cur.forEach(function (o) { if (o.ob) obs[o.ob] = (obs[o.ob] || 0) + 1; });
+  var top = Object.keys(obs).sort(function (a, b) { return obs[b] - obs[a]; }).slice(0, 3);
+  w.push(card('', 'פעילות החודש', '<div class="dw-big"><b>' + cur.length + '</b><span>תצפיות ב' + esc(monthLabel(mk)) + (prev.length ? ' · ' + prev.length + ' בחודש הקודם' : '') + '</span></div>' +
+    '<p class="dw-foot">' + Object.keys(obs).length + ' מתצפתים פעילים' + (top.length ? '. הכי פעילים: ' + top.map(function (n) { return esc(n) + ' (' + obs[n] + ')'; }).join(', ') : '') + '</p>',
+    link('repMonthGo', 'לפירוט החודש', 'data-k="' + mk + '"')));
+
+  return '<h2 class="sec-t">במבט רחב</h2><div class="dash">' + w.join('') + '</div>';
+}
+ACT.repTab = function (el) { ST.tab.rep = el.dataset.t; go('rep'); };
+ACT.repMonthGo = function (el) { ST.tab.rep = 'month'; ST.rep.month = el.dataset.k; go('rep'); };
 ACT.homeChart = function (el) { ST.homeChart = el.dataset.val; render(); };
 function alertLi(a) {
   return '<button type="button" class="li" data-act="go" ' + (a.o.r ? 'data-v="obs" data-r="' + a.o.r + '"' : 'data-v="card" data-n="' + esc(a.m) + '"') + '>' +
@@ -3001,17 +3084,7 @@ REP.follow = function () {
   var withF = X.valid.filter(function (o) { return o.fo; });
   var h = '';
   // שינוי בציון בין תצפיות רצופות של אותה מש"קית — לא תלוי במילוי שדה המעקב
-  var pairs = 0, up = 0, dsum = 0, cd = cr.map(function () { return { n: 0, sum: 0, up: 0 }; });
-  Object.keys(X.byMash).forEach(function (n) {
-    var l = X.byMash[n].filter(function (o) { return o.dn && o.d; }).slice().sort(function (a, b) { return a.d < b.d ? -1 : (a.d > b.d ? 1 : a.r - b.r); });
-    for (var i = 1; i < l.length; i++) {
-      var p = l[i - 1], c = l[i];
-      if (p.s !== null && c.s !== null) { pairs++; dsum += c.s - p.s; if (c.s > p.s) up++; }
-      cr.forEach(function (x, k) {
-        if (typeof p.c[k] === 'number' && typeof c.c[k] === 'number') { cd[k].n++; cd[k].sum += c.c[k] - p.c[k]; if (c.c[k] > p.c[k]) cd[k].up++; }
-      });
-    }
-  });
+  var PS = pairStats(), pairs = PS.pairs, up = PS.up, dsum = PS.dsum, cd = PS.cd;
   h += '<div class="ledger" style="--n:4">' +
     '<div class="cell"><div class="k">זוגות תצפיות רצופות</div><div class="v">' + pairs + '</div><div class="f">אותה מש"קית, תצפית אחרי תצפית</div></div>' +
     '<div class="cell"><div class="k">הציון עלה</div><div class="v">' + (pairs ? Math.round(up / pairs * 100) + '<small>%</small>' : '—') + '</div><div class="f">מהזוגות</div></div>' +
@@ -3058,6 +3131,23 @@ REP.follow = function () {
   }
   return h;
 };
+
+
+/* שינוי בין תצפיות רצופות של אותה מש"קית (משמש בדוח ובמסך הבית) */
+function pairStats() {
+  var cr = D.cfg.criteria, pairs = 0, up = 0, dsum = 0, cd = cr.map(function () { return { n: 0, sum: 0, up: 0 }; });
+  Object.keys(X.byMash).forEach(function (n) {
+    var l = X.byMash[n].filter(function (o) { return o.dn && o.d; }).slice().sort(function (a, b) { return a.d < b.d ? -1 : (a.d > b.d ? 1 : a.r - b.r); });
+    for (var i = 1; i < l.length; i++) {
+      var p = l[i - 1], c = l[i];
+      if (p.s !== null && c.s !== null) { pairs++; dsum += c.s - p.s; if (c.s > p.s) up++; }
+      cr.forEach(function (x, k) {
+        if (typeof p.c[k] === 'number' && typeof c.c[k] === 'number') { cd[k].n++; cd[k].sum += c.c[k] - p.c[k]; if (c.c[k] > p.c[k]) cd[k].up++; }
+      });
+    }
+  });
+  return { pairs: pairs, up: up, dsum: dsum, cd: cd };
+}
 
 /* ==========================================================================
    מסך הטיפול: התראות, המלצות, סיכון, בקרת נתונים, יומן שינויים

@@ -425,17 +425,7 @@ REP.follow = function () {
   var withF = X.valid.filter(function (o) { return o.fo; });
   var h = '';
   // שינוי בציון בין תצפיות רצופות של אותה מש"קית — לא תלוי במילוי שדה המעקב
-  var pairs = 0, up = 0, dsum = 0, cd = cr.map(function () { return { n: 0, sum: 0, up: 0 }; });
-  Object.keys(X.byMash).forEach(function (n) {
-    var l = X.byMash[n].filter(function (o) { return o.dn && o.d; }).slice().sort(function (a, b) { return a.d < b.d ? -1 : (a.d > b.d ? 1 : a.r - b.r); });
-    for (var i = 1; i < l.length; i++) {
-      var p = l[i - 1], c = l[i];
-      if (p.s !== null && c.s !== null) { pairs++; dsum += c.s - p.s; if (c.s > p.s) up++; }
-      cr.forEach(function (x, k) {
-        if (typeof p.c[k] === 'number' && typeof c.c[k] === 'number') { cd[k].n++; cd[k].sum += c.c[k] - p.c[k]; if (c.c[k] > p.c[k]) cd[k].up++; }
-      });
-    }
-  });
+  var PS = pairStats(), pairs = PS.pairs, up = PS.up, dsum = PS.dsum, cd = PS.cd;
   h += '<div class="ledger" style="--n:4">' +
     '<div class="cell"><div class="k">זוגות תצפיות רצופות</div><div class="v">' + pairs + '</div><div class="f">אותה מש"קית, תצפית אחרי תצפית</div></div>' +
     '<div class="cell"><div class="k">הציון עלה</div><div class="v">' + (pairs ? Math.round(up / pairs * 100) + '<small>%</small>' : '—') + '</div><div class="f">מהזוגות</div></div>' +
@@ -482,3 +472,20 @@ REP.follow = function () {
   }
   return h;
 };
+
+
+/* שינוי בין תצפיות רצופות של אותה מש"קית (משמש בדוח ובמסך הבית) */
+function pairStats() {
+  var cr = D.cfg.criteria, pairs = 0, up = 0, dsum = 0, cd = cr.map(function () { return { n: 0, sum: 0, up: 0 }; });
+  Object.keys(X.byMash).forEach(function (n) {
+    var l = X.byMash[n].filter(function (o) { return o.dn && o.d; }).slice().sort(function (a, b) { return a.d < b.d ? -1 : (a.d > b.d ? 1 : a.r - b.r); });
+    for (var i = 1; i < l.length; i++) {
+      var p = l[i - 1], c = l[i];
+      if (p.s !== null && c.s !== null) { pairs++; dsum += c.s - p.s; if (c.s > p.s) up++; }
+      cr.forEach(function (x, k) {
+        if (typeof p.c[k] === 'number' && typeof c.c[k] === 'number') { cd[k].n++; cd[k].sum += c.c[k] - p.c[k]; if (c.c[k] > p.c[k]) cd[k].up++; }
+      });
+    }
+  });
+  return { pairs: pairs, up: up, dsum: dsum, cd: cd };
+}

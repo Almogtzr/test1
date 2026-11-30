@@ -49,12 +49,12 @@ async function rateAll(p, vals) {
   ok(await p.locator('.acts .act').count() === 3, 'שלושה כרטיסי "מה דורש תשומת לב"');
   const critN = await p.evaluate(() => X.alerts.filter(a => a.sev === 1).length);
   ok((await txt(p, '.act[data-k="crit"] .an')).trim() === String(critN), 'מספר הקריטיים בכרטיס תואם');
-  ok(await p.locator('.chart svg').count() === 1, 'גרף מגמה אחד');
-  ok(await p.locator('.chart .hit[data-tip]').count() >= 3, 'לסימני התרשים יש רמזים');
-  await p.hover('.chart .hit >> nth=0');
+  ok(await p.locator('.cols.c21 .chart svg').count() === 1, 'גרף מגמה אחד');
+  ok(await p.locator('.cols.c21 .chart .hit[data-tip]').count() >= 3, 'לסימני התרשים יש רמזים');
+  await p.hover('.cols.c21 .chart .hit >> nth=0');
   ok(await p.isVisible('.tip'), 'רמז מופיע בריחוף');
   await p.click('[data-act="homeChart"][data-val="n"]'); await settle(p);
-  ok(await p.evaluate(() => ST.homeChart) === 'n' && await p.locator('.chart svg').count() === 1, 'מעבר לגרף מספר התצפיות');
+  ok(await p.evaluate(() => ST.homeChart) === 'n' && await p.locator('.cols.c21 .chart svg').count() === 1, 'מעבר לגרף מספר התצפיות');
   await p.click('.act[data-k="crit"]'); await settle(p);
   ok(await p.evaluate(() => ST.view === 'care' && ST.tab.care === 'alerts'), 'כרטיס "קריטי" פותח את ההתראות');
   await p.evaluate(() => go('card', { n: X.valid[0].m })); await settle(p);
@@ -751,6 +751,21 @@ async function rateAll(p, vals) {
     await p.evaluate(() => { ST.tab.rep = 'follow'; render(); }); await settle(p);
     ok(/זוגות תצפיות רצופות/.test(await txt(p, '#main')) && await p.locator('table.t tbody tr').count() === 6, 'מעקב שיפור: שינוי לכל קריטריון בין תצפיות רצופות');
     allErrors.push(...s30.errors); await s30.ctx.close();
+  }
+
+  sec('דשבורד במסך הבית');
+  {
+    const s31 = await open({ browser, T, S }); const p = s31.page;
+    ok(await p.locator('.dash .dw').count() === 6, 'שש קוביות בדשבורד');
+    ok(/חוזקות וחולשות/.test(await txt(p, '.dash')) && /משוב הועבר/.test(await txt(p, '.dash')) && /פעילות החודש/.test(await txt(p, '.dash')), 'הקוביות העיקריות מוצגות');
+    const nm = await p.evaluate(() => X.valid.filter(o => o.d && o.d.slice(0, 7) === D.today.slice(0, 7)).length);
+    ok((await txt(p, '.dw:last-child .dw-big b')).trim() === String(nm), 'פעילות החודש — מספר התצפיות החודש');
+    await p.click('.dash [data-act="repMonthGo"]'); await settle(p);
+    ok(await p.evaluate(() => ST.view === 'rep' && ST.tab.rep === 'month' && ST.rep.month === D.today.slice(0, 7)), '"לפירוט החודש" פותח את החודש בדוחות');
+    await p.evaluate(() => { ST.rep.month = ''; go('home'); }); await settle(p);
+    await p.click('.dash [data-act="repTab"][data-t="crit"]'); await settle(p);
+    ok(await p.evaluate(() => ST.tab.rep === 'crit'), '"לפירוט" בחוזקות וחולשות פותח את דוח הקריטריונים');
+    allErrors.push(...s31.errors); await s31.ctx.close();
   }
 
   sec('הזרקת קוד');
