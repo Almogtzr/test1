@@ -1,0 +1,6 @@
+config.json
+state*.json
+reports/
+logs/
+.venv/
+__pycache__/

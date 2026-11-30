@@ -1,0 +1,33 @@
+{
+  "user": {
+    "name": "השם שלך",
+    "role": "התפקיד שלך בארגון (משפט אחד)",
+    "context": "במה היחידה עוסקת, פרויקטים עיקריים, מה חשוב לך",
+    "tone": "מקצועי, ענייני וחברי. משפטים קצרים. בלי חנופה ובלי מילוי.",
+    "signature": "בברכה,\nהשם שלך",
+    "key_people": [
+      "שם מלא - המנהל/ת הישיר/ה שלי (מיילים ממנו/ה בעדיפות גבוהה)",
+      "שם מלא - ראש צוות X"
+    ]
+  },
+  "model": "claude-opus-5-5",
+  "effort": "medium",
+  "use_fallbacks": true,
+  "parallel_requests": 4,
+  "max_body_chars": 15000,
+
+  "dry_run": true,
+  "create_drafts": true,
+  "accept_meetings": true,
+  "apply_categories": true,
+  "category_prefix": "סוכן",
+
+  "learn_style": false,
+  "style_samples": 15,
+
+  "no_reply_sender_patterns": ["noreply", "no-reply", "donotreply", "do-not-reply", "notification", "mailer-daemon", "newsletter"],
+
+  "report_dir": "reports",
+  "state_file": "state.json",
+  "open_report_in_browser": true
+}
