@@ -515,6 +515,11 @@ body.stale .busy::after{content:"";position:absolute;inset-block:0;width:40%;bac
 .bank .opts{overflow:visible;flex:none;min-height:0;border:1px solid var(--rule-2);border-radius:8px}
 .bank .opt:first-child{border-top:0}
 
+/* ספריית שיטות מוצלחות */
+.best-i .t{font-weight:500;white-space:normal;line-height:1.5}
+.lnk{border:0;background:none;color:var(--blue);padding:0;font-size:12.5px}
+.txt-b h3.lbl-row{display:flex;justify-content:space-between;align-items:center}
+
 </style>
 </head>
 <body>
@@ -548,7 +553,7 @@ var ST = {
 };
 var ACT = {}, VIEWS = {}, CH = {}, INP = {};
 /* גרסת הממשק — חייבת להיות זהה ל-WEB.VERSION בשרת. BUILD נכתב בזמן הבנייה. */
-var UI_VERSION = '3.0', BUILD = '2026-11-30 (879d677)';
+var UI_VERSION = '3.0', BUILD = '2026-11-30 (530cbfe)';
 
 function $(s, el) { return (el || document).querySelector(s); }
 function $$(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }
@@ -1770,7 +1775,10 @@ VIEWS.obs = function () {
   else {
     var parts = [['נקודות לשימור', x.keep], ['נקודות לשיפור', x.improve], ['יעדים שסוכמו עם המש"קית', x.goals], ['התייחסות אישית', x.personal], ['הערות על המתגברת', x.boostNote]]
       .filter(function (p) { return p[1] && p[1] !== '-'; });
-    texts += parts.length ? parts.map(function (p) { return '<div class="txt-b"><h3>' + esc(p[0]) + '</h3><div class="txt">' + esc(p[1]) + '</div></div>'; }).join('')
+    texts += parts.length ? parts.map(function (p) {
+        var star = p[0] === 'נקודות לשימור' && D.user.canWrite ? '<button type="button" class="btn ghost sm no-print" data-act="bestNew" data-r="' + o.r + '">' + ic('plus') + 'הוסף לשיטות המוצלחות</button>' : '';
+        return '<div class="txt-b"><h3 class="lbl-row">' + esc(p[0]) + star + '</h3><div class="txt">' + esc(p[1]) + '</div></div>';
+      }).join('')
       : '<div class="muted">לא נכתב משוב מילולי.</div>';
   }
   texts += '</div></div>';
@@ -1832,6 +1840,29 @@ ACT.sendFbGo = function (el) {
     if (res.fb) o.fb = res.fb; if (res.fd) o.fd = res.fd;
     closeDlg(null); delete DETAIL[o.r]; recompute(); render();
     toast('המשוב נשלח אל ' + res.to);
+  }).catch(function (e) { el.disabled = false; fail(e); });
+};
+
+
+/* הוספה לספריית השיטות המוצלחות מתוך תצפית */
+ACT.bestNew = function (el) {
+  var o = X.byRow[el.dataset.r], x = DETAIL[el.dataset.r]; if (!o || !x) return;
+  var best = null, bi = -1;
+  o.c.forEach(function (v, i) { if (typeof v === 'number' && (best === null || v > best)) { best = v; bi = i; } });
+  openDlg({
+    title: 'הוספה לשיטות המוצלחות',
+    html: '<div class="db"><p class="sub" style="margin-bottom:10px">ערוך כך שיישאר רק התיאור של מה שעבד — כדי שמש"קיות אחרות יוכלו ללמוד ממנו.</p>' +
+      '<div class="fld"><label for="bnT">השיטה</label><textarea id="bnT" class="in" rows="4">' + esc(x.keep) + '</textarea></div>' +
+      '<div class="fld"><label for="bnC">קריטריון</label><select id="bnC" class="in"><option value="">כללי</option>' +
+      D.cfg.criteria.map(function (c, i) { return '<option' + (i === bi ? ' selected' : '') + '>' + esc(c.label) + '</option>'; }).join('') + '</select></div></div>' +
+      '<div class="df"><button type="button" class="btn pri" data-act="bestSave" data-r="' + o.r + '">הוסף לספרייה</button><button type="button" class="btn" data-act="dlgClose">ביטול</button></div>'
+  });
+};
+ACT.bestSave = function (el) {
+  var o = X.byRow[el.dataset.r]; if (!o) return;
+  el.disabled = true;
+  call('apiBestAdd', o.r, fpOf(o), $('#bnT').value, $('#bnC').value).then(function (l) {
+    ST.best = { list: l }; closeDlg(null); toast('נוסף לספריית השיטות המוצלחות');
   }).catch(function (e) { el.disabled = false; fail(e); });
 };
 
@@ -2475,10 +2506,11 @@ VIEWS.rep = function () {
   if (X.universe.length) T.push(['resp', 'אחריות']);
   T.push(['obsv', 'מתצפתים'], ['month', 'חודש אחר חודש']);
   if (hasMad) T.push(['mad', 'מדמ"ח']);
+  T.push(['best', 'שיטות מוצלחות']);
   if (!T.some(function (t) { return t[0] === ST.tab.rep; })) ST.tab.rep = 'nat';
   var h = ph('דוחות', D.user.seesAll ? '' : 'הדוחות מחושבים מהתצפיות שבתחום ההרשאה שלך.',
     '<button type="button" class="btn no-print" data-act="print">' + ic('print') + 'הדפסה</button>') + tabs('rep', T);
-  if (!X.valid.length) return h + '<div class="sheet"><div class="empty"><b>אין עדיין נתונים לדוחות</b>הדוחות יתמלאו כשיוזנו תצפיות.</div></div>';
+  if (!X.valid.length && ST.tab.rep !== 'best') return h + '<div class="sheet"><div class="empty"><b>אין עדיין נתונים לדוחות</b>הדוחות יתמלאו כשיוזנו תצפיות.</div></div>';
   return h + REP[ST.tab.rep]();
 };
 var REP = {};
@@ -2694,6 +2726,55 @@ function jointHtml() {
     { k: 'worst', t: 'הפער הגדול בקריטריון', f: function (r) { return r.worst && r.wd > 0 ? esc(r.worst) + ' (' + r.wd + ')' : 'זהים'; } }
   ], P, { sort: { k: 'd', d: 'd' } }) + '</div>';
 }
+
+
+/* ---------- ספריית שיטות מוצלחות ---------- */
+REP.best = function () {
+  if (!ST.best) { loadBest(); return '<div class="sheet"><div class="spin">טוען את הספרייה…</div></div>'; }
+  if (ST.best.err) return '<div class="sheet"><div class="empty"><b>הספרייה לא נטענה</b>' + esc(ST.best.err) + '</div></div>';
+  var all = ST.best.list, F = ST.bestF || (ST.bestF = { c: '', q: '' });
+  var q = norm(F.q).toLowerCase();
+  var rows = all.filter(function (x) {
+    if (F.c && x.c !== F.c) return false;
+    if (q && norm([x.t, x.m, x.c].join(' ')).toLowerCase().indexOf(q) === -1) return false;
+    return true;
+  });
+  var h = '<div class="bar no-print"><input class="in grow" type="search" data-inp="bestQ" value="' + esc(F.q) + '" placeholder="חיפוש בשיטות" aria-label="חיפוש בשיטות">' +
+    sel('bestC', F.c, 'כל הקריטריונים', D.cfg.criteria.map(function (c) { return c.label; })) +
+    '<span class="cnt">' + rows.length + (rows.length === all.length ? '' : ' מתוך ' + all.length) + '</span></div>';
+  if (!all.length) return h + '<div class="sheet"><div class="empty"><b>הספרייה עוד ריקה</b>בדף של תצפית, ליד "נקודות לשימור", לחץ "הוסף לשיטות המוצלחות" כדי לשמור כאן שיטה שעבדה טוב.</div></div>';
+  if (!rows.length) return h + '<div class="sheet"><div class="empty">אין שיטות שמתאימות לחיפוש.</div></div>';
+  var groups = {};
+  rows.forEach(function (x) { var k = x.c || 'כללי'; (groups[k] = groups[k] || []).push(x); });
+  var order = D.cfg.criteria.map(function (c) { return c.label; });
+  Object.keys(groups).sort(function (a, b) {
+    var x = order.indexOf(a), y = order.indexOf(b);
+    return (x < 0 ? 99 : x) - (y < 0 ? 99 : y);
+  }).forEach(function (k) {
+    h += '<div class="sheet best"><div class="hd"><h2>' + esc(k) + '</h2><span class="note">' + groups[k].length + '</span></div><div class="bd flush"><div class="list">' +
+      groups[k].map(function (x) {
+        return '<div class="li best-i"><span class="t">' + esc(x.t) + '</span>' +
+          (D.user.isAdmin ? '<span class="e no-print"><button type="button" class="btn ghost sm" data-act="bestDel" data-id="' + x.id + '" aria-label="מחק">' + ic('trash') + '</button></span>' : '') +
+          '<span class="m"><span>' + esc(x.m) + '</span>' + (x.d ? '<span>' + fmtD(x.d) + '</span>' : '') +
+          (x.r && X.byRow[x.r] ? '<button type="button" class="lnk no-print" data-act="go" data-v="obs" data-r="' + x.r + '">לתצפית</button>' : '') + '</span></div>';
+      }).join('') + '</div></div></div>';
+  });
+  return h;
+};
+function loadBest() {
+  if (ST._bestLoading) return;
+  ST._bestLoading = true;
+  call('apiBestList').then(function (l) { ST.best = { list: l }; }).catch(function (e) { ST.best = { err: cleanErr(e) }; })
+    .then(function () { ST._bestLoading = false; if (ST.view === 'rep') render(); });
+}
+INP.bestQ = function (el) { ST.bestF.q = el.value; render(); var i = $('[data-inp=bestQ]'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } };
+CH.bestC = function (el) { ST.bestF.c = el.value; render(); };
+ACT.bestDel = function (el) {
+  confirmBox({ title: 'מחיקה מהספרייה', text: 'להוציא את השיטה הזו מהספרייה?', ok: 'מחק', danger: true }).then(function (y) {
+    if (!y) return;
+    call('apiBestDelete', +el.dataset.id).then(function (l) { ST.best = { list: l }; render(); toast('נמחק מהספרייה'); }).catch(fail);
+  });
+};
 
 /* ==========================================================================
    מסך הטיפול: התראות, המלצות, סיכון, בקרת נתונים, יומן שינויים

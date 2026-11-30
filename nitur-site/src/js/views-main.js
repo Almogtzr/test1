@@ -289,7 +289,10 @@ VIEWS.obs = function () {
   else {
     var parts = [['נקודות לשימור', x.keep], ['נקודות לשיפור', x.improve], ['יעדים שסוכמו עם המש"קית', x.goals], ['התייחסות אישית', x.personal], ['הערות על המתגברת', x.boostNote]]
       .filter(function (p) { return p[1] && p[1] !== '-'; });
-    texts += parts.length ? parts.map(function (p) { return '<div class="txt-b"><h3>' + esc(p[0]) + '</h3><div class="txt">' + esc(p[1]) + '</div></div>'; }).join('')
+    texts += parts.length ? parts.map(function (p) {
+        var star = p[0] === 'נקודות לשימור' && D.user.canWrite ? '<button type="button" class="btn ghost sm no-print" data-act="bestNew" data-r="' + o.r + '">' + ic('plus') + 'הוסף לשיטות המוצלחות</button>' : '';
+        return '<div class="txt-b"><h3 class="lbl-row">' + esc(p[0]) + star + '</h3><div class="txt">' + esc(p[1]) + '</div></div>';
+      }).join('')
       : '<div class="muted">לא נכתב משוב מילולי.</div>';
   }
   texts += '</div></div>';
@@ -351,5 +354,28 @@ ACT.sendFbGo = function (el) {
     if (res.fb) o.fb = res.fb; if (res.fd) o.fd = res.fd;
     closeDlg(null); delete DETAIL[o.r]; recompute(); render();
     toast('המשוב נשלח אל ' + res.to);
+  }).catch(function (e) { el.disabled = false; fail(e); });
+};
+
+
+/* הוספה לספריית השיטות המוצלחות מתוך תצפית */
+ACT.bestNew = function (el) {
+  var o = X.byRow[el.dataset.r], x = DETAIL[el.dataset.r]; if (!o || !x) return;
+  var best = null, bi = -1;
+  o.c.forEach(function (v, i) { if (typeof v === 'number' && (best === null || v > best)) { best = v; bi = i; } });
+  openDlg({
+    title: 'הוספה לשיטות המוצלחות',
+    html: '<div class="db"><p class="sub" style="margin-bottom:10px">ערוך כך שיישאר רק התיאור של מה שעבד — כדי שמש"קיות אחרות יוכלו ללמוד ממנו.</p>' +
+      '<div class="fld"><label for="bnT">השיטה</label><textarea id="bnT" class="in" rows="4">' + esc(x.keep) + '</textarea></div>' +
+      '<div class="fld"><label for="bnC">קריטריון</label><select id="bnC" class="in"><option value="">כללי</option>' +
+      D.cfg.criteria.map(function (c, i) { return '<option' + (i === bi ? ' selected' : '') + '>' + esc(c.label) + '</option>'; }).join('') + '</select></div></div>' +
+      '<div class="df"><button type="button" class="btn pri" data-act="bestSave" data-r="' + o.r + '">הוסף לספרייה</button><button type="button" class="btn" data-act="dlgClose">ביטול</button></div>'
+  });
+};
+ACT.bestSave = function (el) {
+  var o = X.byRow[el.dataset.r]; if (!o) return;
+  el.disabled = true;
+  call('apiBestAdd', o.r, fpOf(o), $('#bnT').value, $('#bnC').value).then(function (l) {
+    ST.best = { list: l }; closeDlg(null); toast('נוסף לספריית השיטות המוצלחות');
   }).catch(function (e) { el.disabled = false; fail(e); });
 };

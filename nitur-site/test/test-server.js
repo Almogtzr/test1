@@ -696,6 +696,26 @@ section('תצפית קליטה: מש"קיות חדשות בקובץ השיוך')
   ok(!S20.call(ADMIN, 'apiInit').newMash['מש"קית חדשה לגמרי'], 'אחרי 90 יום כבר לא נחשבת חדשה');
 }
 
+section('ספריית שיטות מוצלחות');
+{
+  const T23 = build({ obs: 10, edge: false });
+  const S23 = new Server(T23.wb, [MAIN, WEBGS]);
+  const a23 = S23.call(ADMIN, 'apiInit');
+  const o = a23.obs.filter(x => x.dn)[0], fp = o.m + '|' + o.d;
+  ok(S23.call(OBS, 'apiBestList').length === 0 && !T23.wb.getSheetByName('שיטות מוצלחות'), 'בהתחלה הספרייה ריקה, והגיליון עוד לא נוצר');
+  throws(() => S23.call(OBS, 'apiBestAdd', [o.r, fp, 'קצר', '']), /משפט או שניים/, 'טקסט קצר מדי נדחה');
+  throws(() => S23.call(OBS, 'apiBestAdd', [o.r, fp, 'פתיחה עם חידה שמעוררת סקרנות', 'לא קיים']), /לא מוכר/, 'קריטריון לא מוכר נדחה');
+  let l = S23.call(OBS, 'apiBestAdd', [o.r, fp, '=פתיחה עם חידה שמעוררת סקרנות', 'מבנה שיעור']);
+  ok(l.length === 1 && l[0].m === o.m && l[0].d === o.d && l[0].c === 'מבנה שיעור' && l[0].by === OBS && l[0].r === o.r, 'שיטה נוספה עם המש"קית, התאריך, הקריטריון ומי הוסיף');
+  ok(l[0].t === '=פתיחה עם חידה שמעוררת סקרנות' && !T23.wb.getSheetByName('שיטות מוצלחות').formulas['2,5'], 'טקסט שמתחיל ב-= נשמר כטקסט');
+  throws(() => S23.call(OBS, 'apiBestAdd', [o.r, fp, '=פתיחה עם חידה שמעוררת סקרנות', 'מבנה שיעור']), /כבר בספרייה/, 'אותה שיטה מאותה תצפית לא נכנסת פעמיים');
+  l = S23.call(OTHER, 'apiBestAdd', [o.r, fp, 'שימוש בשמות התלמידים להחזרת קשב', '']);
+  ok(l.length === 2 && l[0].c === '' && S23.call('x9@gmail.com', 'apiBestList').length === 2, 'כולם רואים את הספרייה');
+  throws(() => S23.call(OBS, 'apiBestDelete', [l[0].id]), /מנהלי המערכת/, 'רק מנהל מוחק מהספרייה');
+  l = S23.call(ADMIN, 'apiBestDelete', [l[0].id]);
+  ok(l.length === 1 && l[0].t === '=פתיחה עם חידה שמעוררת סקרנות', 'מנהל מחק שיטה אחת, השנייה נשארה');
+}
+
 section('מהירות: מטמון ארוך, ובדיקה בדרייב פעם בדקה');
 {
   const T5 = build({ obs: 40, edge: false });

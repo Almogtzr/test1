@@ -25,10 +25,11 @@ VIEWS.rep = function () {
   if (X.universe.length) T.push(['resp', 'אחריות']);
   T.push(['obsv', 'מתצפתים'], ['month', 'חודש אחר חודש']);
   if (hasMad) T.push(['mad', 'מדמ"ח']);
+  T.push(['best', 'שיטות מוצלחות']);
   if (!T.some(function (t) { return t[0] === ST.tab.rep; })) ST.tab.rep = 'nat';
   var h = ph('דוחות', D.user.seesAll ? '' : 'הדוחות מחושבים מהתצפיות שבתחום ההרשאה שלך.',
     '<button type="button" class="btn no-print" data-act="print">' + ic('print') + 'הדפסה</button>') + tabs('rep', T);
-  if (!X.valid.length) return h + '<div class="sheet"><div class="empty"><b>אין עדיין נתונים לדוחות</b>הדוחות יתמלאו כשיוזנו תצפיות.</div></div>';
+  if (!X.valid.length && ST.tab.rep !== 'best') return h + '<div class="sheet"><div class="empty"><b>אין עדיין נתונים לדוחות</b>הדוחות יתמלאו כשיוזנו תצפיות.</div></div>';
   return h + REP[ST.tab.rep]();
 };
 var REP = {};
@@ -244,3 +245,52 @@ function jointHtml() {
     { k: 'worst', t: 'הפער הגדול בקריטריון', f: function (r) { return r.worst && r.wd > 0 ? esc(r.worst) + ' (' + r.wd + ')' : 'זהים'; } }
   ], P, { sort: { k: 'd', d: 'd' } }) + '</div>';
 }
+
+
+/* ---------- ספריית שיטות מוצלחות ---------- */
+REP.best = function () {
+  if (!ST.best) { loadBest(); return '<div class="sheet"><div class="spin">טוען את הספרייה…</div></div>'; }
+  if (ST.best.err) return '<div class="sheet"><div class="empty"><b>הספרייה לא נטענה</b>' + esc(ST.best.err) + '</div></div>';
+  var all = ST.best.list, F = ST.bestF || (ST.bestF = { c: '', q: '' });
+  var q = norm(F.q).toLowerCase();
+  var rows = all.filter(function (x) {
+    if (F.c && x.c !== F.c) return false;
+    if (q && norm([x.t, x.m, x.c].join(' ')).toLowerCase().indexOf(q) === -1) return false;
+    return true;
+  });
+  var h = '<div class="bar no-print"><input class="in grow" type="search" data-inp="bestQ" value="' + esc(F.q) + '" placeholder="חיפוש בשיטות" aria-label="חיפוש בשיטות">' +
+    sel('bestC', F.c, 'כל הקריטריונים', D.cfg.criteria.map(function (c) { return c.label; })) +
+    '<span class="cnt">' + rows.length + (rows.length === all.length ? '' : ' מתוך ' + all.length) + '</span></div>';
+  if (!all.length) return h + '<div class="sheet"><div class="empty"><b>הספרייה עוד ריקה</b>בדף של תצפית, ליד "נקודות לשימור", לחץ "הוסף לשיטות המוצלחות" כדי לשמור כאן שיטה שעבדה טוב.</div></div>';
+  if (!rows.length) return h + '<div class="sheet"><div class="empty">אין שיטות שמתאימות לחיפוש.</div></div>';
+  var groups = {};
+  rows.forEach(function (x) { var k = x.c || 'כללי'; (groups[k] = groups[k] || []).push(x); });
+  var order = D.cfg.criteria.map(function (c) { return c.label; });
+  Object.keys(groups).sort(function (a, b) {
+    var x = order.indexOf(a), y = order.indexOf(b);
+    return (x < 0 ? 99 : x) - (y < 0 ? 99 : y);
+  }).forEach(function (k) {
+    h += '<div class="sheet best"><div class="hd"><h2>' + esc(k) + '</h2><span class="note">' + groups[k].length + '</span></div><div class="bd flush"><div class="list">' +
+      groups[k].map(function (x) {
+        return '<div class="li best-i"><span class="t">' + esc(x.t) + '</span>' +
+          (D.user.isAdmin ? '<span class="e no-print"><button type="button" class="btn ghost sm" data-act="bestDel" data-id="' + x.id + '" aria-label="מחק">' + ic('trash') + '</button></span>' : '') +
+          '<span class="m"><span>' + esc(x.m) + '</span>' + (x.d ? '<span>' + fmtD(x.d) + '</span>' : '') +
+          (x.r && X.byRow[x.r] ? '<button type="button" class="lnk no-print" data-act="go" data-v="obs" data-r="' + x.r + '">לתצפית</button>' : '') + '</span></div>';
+      }).join('') + '</div></div></div>';
+  });
+  return h;
+};
+function loadBest() {
+  if (ST._bestLoading) return;
+  ST._bestLoading = true;
+  call('apiBestList').then(function (l) { ST.best = { list: l }; }).catch(function (e) { ST.best = { err: cleanErr(e) }; })
+    .then(function () { ST._bestLoading = false; if (ST.view === 'rep') render(); });
+}
+INP.bestQ = function (el) { ST.bestF.q = el.value; render(); var i = $('[data-inp=bestQ]'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } };
+CH.bestC = function (el) { ST.bestF.c = el.value; render(); };
+ACT.bestDel = function (el) {
+  confirmBox({ title: 'מחיקה מהספרייה', text: 'להוציא את השיטה הזו מהספרייה?', ok: 'מחק', danger: true }).then(function (y) {
+    if (!y) return;
+    call('apiBestDelete', +el.dataset.id).then(function (l) { ST.best = { list: l }; render(); toast('נמחק מהספרייה'); }).catch(fail);
+  });
+};

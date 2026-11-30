@@ -570,7 +570,8 @@ function wApiMap_() {
     apiAutoStatus: apiAutoStatus, apiAutoSet: apiAutoSet, apiAutoRun: apiAutoRun,
     apiRestore: apiRestore,
     apiUpdateCheck: apiUpdateCheck, apiUpdateApply: apiUpdateApply, apiUpdateRollback: apiUpdateRollback,
-    apiManhadEmails: apiManhadEmails, apiManhadEmailsSave: apiManhadEmailsSave
+    apiManhadEmails: apiManhadEmails, apiManhadEmailsSave: apiManhadEmailsSave,
+    apiBestList: apiBestList, apiBestAdd: apiBestAdd, apiBestDelete: apiBestDelete
   };
 }
 
@@ -2444,4 +2445,78 @@ function wManhadDigests_(url) {
     n++;
   });
   return n;
+}
+
+
+
+/* ============================================================================
+   ספריית שיטות מוצלחות
+   ----------------------------------------------------------------------------
+   נקודות לשימור בולטות מתצפיות נאספות לגיליון "שיטות מוצלחות", כדי
+   ללמוד מהן ולשתף. כל משתמש מוסיף; רק מנהל מוחק.
+   ============================================================================ */
+
+const W_BEST = { SHEET: 'שיטות מוצלחות',
+  HEAD: ['נוסף', 'מש"קית', 'תאריך התצפית', 'קריטריון', 'השיטה', 'נוסף על ידי', 'שורת התצפית'] };
+
+function wBestSheet_(create) {
+  const ss = SpreadsheetApp.getActive();
+  let sh = ss.getSheetByName(W_BEST.SHEET);
+  if (!sh && create) {
+    sh = ss.insertSheet(W_BEST.SHEET);
+    sh.getRange(1, 1, 1, W_BEST.HEAD.length).setValues([W_BEST.HEAD]);
+    try { sh.setRightToLeft(true); sh.setFrozenRows(1); sh.getRange(1, 1, 1, W_BEST.HEAD.length).setFontWeight('bold'); } catch (err) {}
+  }
+  return sh;
+}
+
+function apiBestList() {
+  wNeed_();
+  const sh = wBestSheet_(false);
+  if (!sh || sh.getLastRow() < 2) return [];
+  const tz = wTz_();
+  return sh.getRange(2, 1, sh.getLastRow() - 1, W_BEST.HEAD.length).getValues()
+    .map(function (r, i) {
+      return { id: i + 2, at: wIso_(r[0], tz), m: wS_(r[1]), d: wIso_(r[2], tz), c: wS_(r[3]), t: wS_(r[4]),
+               by: wS_(r[5]), r: Number(r[6]) || null };
+    })
+    .filter(function (x) { return x.t; })
+    .reverse();
+}
+
+function apiBestAdd(row, fp, text, crit) {
+  const u = wNeed_();
+  if (!u.canWrite) throw new Error('אין לך הרשאה להוסיף.');
+  const t = wS_(text);
+  if (t.length < 10) throw new Error('תאר את השיטה במשפט או שניים.');
+  if (t.length > 600) throw new Error('הטקסט ארוך מדי (עד 600 תווים).');
+  const c = wS_(crit);
+  const sh0 = wSheet_(), C = wCols_(sh0), tz = wTz_();
+  const n = Number(row);
+  const o = wRowToObs_(wReadRow_(sh0, C, n), C, n, tz);
+  if (!o) throw new Error('התצפית לא נמצאה.');
+  wCheckFp_(o, fp);
+  if (c && !C.crit.some(function (x) { return x.label === c; })) throw new Error('קריטריון לא מוכר.');
+  const lock = LockService.getDocumentLock();
+  if (!lock.tryLock(25000)) throw new Error('המערכת עסוקה כרגע. נסה שוב בעוד רגע.');
+  try {
+    const sh = wBestSheet_(true);
+    const exists = sh.getLastRow() >= 2 && sh.getRange(2, 1, sh.getLastRow() - 1, W_BEST.HEAD.length).getValues()
+      .some(function (r) { return Number(r[6]) === n && wS_(r[4]) === t; });
+    if (exists) throw new Error('השיטה הזו כבר בספרייה.');
+    sh.appendRow([new Date(), wText_(o.m), o.d ? wDate_(o.d, tz) : '', c, wText_(t), wWho_(u), n]);
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+  return apiBestList();
+}
+
+function apiBestDelete(id) {
+  wNeedAdmin_();
+  const sh = wBestSheet_(false);
+  const n = Number(id);
+  if (!sh || !(n >= 2) || n > sh.getLastRow()) throw new Error('הרשומה לא נמצאה.');
+  sh.deleteRow(n);
+  return apiBestList();
 }

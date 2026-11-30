@@ -661,6 +661,26 @@ async function rateAll(p, vals) {
     allErrors.push(...s22.errors); await s22.ctx.close();
   }
 
+  sec('ספריית שיטות מוצלחות בממשק');
+  {
+    const T24 = build(), S24 = new Server(T24.wb, [OUT + 'gas/SheetCode.gs', OUT + 'gas/WebApp.gs']);
+    const s24 = await open({ browser, T: T24, S: S24, email: 'dana@cyber.org.il' }); const p = s24.page;
+    await p.evaluate(() => go('obs', { r: X.valid.filter(o => o.dn)[0].r })); await settle(p);
+    await p.waitForSelector('[data-act="bestNew"]');
+    await p.click('[data-act="bestNew"]'); await settle(p);
+    ok((await p.inputValue('#bnT')).length > 5, 'החלון נפתח עם הנקודות לשימור, לעריכה');
+    await p.fill('#bnT', 'שאלת פתיחה שמחברת את הנושא לחיי התלמידים');
+    await p.click('[data-act="bestSave"]'); await settle(p);
+    ok(/נוסף לספריית/.test(await toastText(p)), 'נוסף לספרייה');
+    await p.evaluate(() => { ST.tab.rep = 'best'; go('rep'); }); await settle(p);
+    await p.waitForSelector('.best-i');
+    ok(/שאלת פתיחה שמחברת/.test(await txt(p, '#main')), 'השיטה מופיעה בדוחות ← שיטות מוצלחות');
+    ok(!(await p.isVisible('[data-act="bestDel"]')), 'משתמש רגיל לא רואה מחיקה');
+    await p.fill('[data-inp="bestQ"]', 'משהו שלא קיים'); await p.waitForTimeout(400); await settle(p);
+    ok(/אין שיטות שמתאימות/.test(await txt(p, '#main')), 'חיפוש בספרייה');
+    allErrors.push(...s24.errors); await s24.ctx.close();
+  }
+
   sec('הזרקת קוד');
   const T2 = build({ obs: 4, edge: false });
   T2.wb.getSheetByName('ניטור תצפיות').getRange(5, 3).setValue('<img src=x onerror="window.__xss=1">');
