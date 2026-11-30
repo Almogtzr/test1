@@ -23,7 +23,7 @@ VIEWS.rep = function () {
   var hasMad = X.valid.some(isMadmach);
   var T = [['nat', 'תמונת מצב'], ['crit', 'קריטריונים'], ['dim', 'פילוחים']];
   if (X.universe.length) T.push(['resp', 'אחריות']);
-  T.push(['obsv', 'מתצפתים'], ['month', 'חודש אחר חודש'], ['cmp', 'השוואת תקופות'], ['follow', 'מעקב שיפור'], ['sc', 'בתי ספר'], ['boost', 'מתגברות'], ['cohort', 'מחזורים']);
+  T.push(['obsv', 'מתצפתים'], ['month', 'חודש אחר חודש'], ['cmp', 'השוואת תקופות'], ['follow', 'מעקב שיפור'], ['sc', 'בתי ספר'], ['boost', 'מתגברות'], ['cohort', 'מחזורים'], ['map', 'מפה']);
   if (hasMad) T.push(['mad', 'מדמ"ח']);
   T.push(['best', 'שיטות מוצלחות']);
   if (!T.some(function (t) { return t[0] === ST.tab.rep; })) ST.tab.rep = 'nat';

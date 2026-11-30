@@ -66,7 +66,9 @@ function colChart(pts, o) {
   o = o || {};
   var W = o.w || (isWide() ? 640 : 350), H = o.h || 170, L = 30, R = 10, T = 18, B = 26;
   var max = Math.max.apply(null, pts.map(function (p) { return p.y || 0; }).concat([1]));
-  var ticks = niceTicks(0, max, 3), hi = Math.max(ticks[ticks.length - 1], max);
+  var ticks = niceTicks(0, max, 3);
+  if (o.int) ticks = ticks.filter(function (t) { return t === Math.round(t); });
+  var hi = Math.max(ticks[ticks.length - 1], max);
   if (hi < max) hi = max;
   var n = pts.length, iw = W - L - R, ih = H - T - B, slot = iw / n, bw = Math.min(24, slot - 2);
   var Y_ = function (v) { return T + ih - v / hi * ih; };

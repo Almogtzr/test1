@@ -3,7 +3,8 @@
    ========================================================================== */
 VIEWS.adm = function () {
   if (!D.user.isAdmin) return '<div class="sheet"><div class="empty"><b>המסך הזה פתוח למנהלי המערכת בלבד</b></div></div>';
-  return ph('ניהול', '') + tabs('adm', [['users', 'משתמשים והרשאות'], ['sys', 'מערכת']]) + ADM[ST.tab.adm]();
+  if (!ADM[ST.tab.adm]) ST.tab.adm = 'users';
+  return ph('ניהול', '') + tabs('adm', [['users', 'משתמשים והרשאות'], ['lists', 'רשימות'], ['usage', 'שימוש באתר'], ['sys', 'מערכת']]) + ADM[ST.tab.adm]();
 };
 var ADM = {};
 var ROLE_HELP = {
@@ -104,7 +105,8 @@ ADM.sys = function () {
   h += '<div class="sheet"><div class="hd"><h2>פעולות</h2></div><div class="bd"><div class="list" style="margin:0 -16px">' +
     sysRow('סנכרון קובץ השיוך', 'מושך מחדש את המש"קיות, המפקדות והמנה"דים מקובץ "כא גשרים". להריץ אחרי כל שינוי בקובץ.', 'sysSync', 'סנכרן עכשיו') +
     sysRow('רענון הנתונים', 'האתר שומר את הנתונים כמה דקות כדי לעבוד מהר. אם ערכת משהו ישירות בגיליון ואינך רואה אותו — רענן.', 'refresh', 'רענן') +
-    sysRow('מצגת חודשית', 'יוצר מצגת Google Slides מהגרפים שבגיליון "דשבורד", ושומר אותה לצד הקובץ.', 'sysPres', 'הפק מצגת') +
+    sysRow('מצגת חודשית מהאתר', 'מצגת Google Slides שנבנית ישירות מהתצפיות: מדדים, קריטריונים, רשויות, מגמה וציונים נמוכים. נשמרת לצד הקובץ.', 'deckOpen', 'הפק מצגת') +
+    sysRow('מצגת מהדשבורד', 'יוצר מצגת Google Slides מהגרפים שבגיליון "דשבורד", ושומר אותה לצד הקובץ.', 'sysPres', 'הפק מצגת') +
     (cfg.sheetUrl ? '<div class="li"><span class="t">הגיליון</span><span class="e"><a class="btn sm" href="' + esc(cfg.sheetUrl) + '" target="_blank" rel="noopener">' + ic('ext') + 'פתח</a></span><span class="m">מקום האחסון של כל הנתונים. לעבודה שוטפת אין צורך לפתוח אותו.</span></div>' : '') +
     '</div></div></div>';
   h += '<div class="cols c2"><div class="sheet"><div class="hd"><h2>כללי החישוב</h2><span class="note">מוגדרים בקוד הגיליון, תחת CFG</span></div><div class="bd"><dl class="kv">' +
@@ -286,4 +288,110 @@ VIEWS.a11y = function () {
     (c.email ? '<dt>מייל</dt><dd><a href="mailto:' + esc(c.email) + '" dir="ltr">' + esc(c.email) + '</a></dd>' : '') +
     (c.phone ? '<dt>טלפון</dt><dd dir="ltr" style="text-align:end">' + esc(c.phone) + '</dd>' : '') +
     '</dl></div></div>';
+};
+
+
+/* ---------- מצגת חודשית מנתוני האתר ---------- */
+ACT.deckOpen = function () {
+  var mons = monthly(X.valid).map(function (m) { return m.key; }).reverse();
+  if (!mons.length) { toast('אין עדיין תצפיות.', 'err'); return; }
+  openDlg({
+    title: 'מצגת חודשית',
+    html: '<div class="db"><p class="sub" style="margin-bottom:10px">המצגת נבנית מכל התצפיות בחודש שתבחר, מול החודש שלפניו. לוקח כחצי דקה.</p>' +
+      '<div class="fld"><label for="dkM">חודש</label><select id="dkM" class="in">' + mons.map(function (k) { return '<option value="' + k + '">' + esc(monthLabel(k)) + '</option>'; }).join('') + '</select></div></div>' +
+      '<div class="df"><button type="button" class="btn pri" data-act="deckGo">' + ic('doc') + 'הפק מצגת</button><button type="button" class="btn" data-act="dlgClose">ביטול</button></div>'
+  });
+};
+ACT.deckGo = function (el) {
+  var m = ($('#dkM') || {}).value;
+  el.disabled = true; el.textContent = 'מפיק…';
+  call('apiMonthDeck', m).then(function (r) {
+    closeDlg(null);
+    openDlg({ title: 'המצגת נוצרה', html: '<div class="db"><p>' + r.slides + ' שקפים על ' + esc(monthLabel(r.month)) + '. המצגת נשמרה לצד הגיליון בדרייב, ואפשר לערוך בה הכול.</p></div><div class="df"><a class="btn pri" href="' + esc(r.url) + '" target="_blank" rel="noopener">' + ic('ext') + 'פתח את המצגת</a><button type="button" class="btn" data-act="dlgClose">סגור</button></div>' });
+  }).catch(function (e) { el.disabled = false; el.textContent = 'הפק מצגת'; fail(e); });
+};
+
+/* ---------- רשימות: שיפטים, שיעורים, תפקידים, מתצפתים, מחזורים ---------- */
+var LISTS = [['shifts', 'שיפטים'], ['lessons', 'שיעורים בשיפט'], ['roles', 'תפקידי מתצפת'], ['observers', 'מתצפתים בתפקיד'], ['machzorim', 'מחזורים']];
+ADM.lists = function () {
+  var L = D.lists || {}, S = ST.lst || (ST.lst = { k: 'shifts', key: '' });
+  var needKey = S.k === 'lessons' || S.k === 'observers';
+  var keys = S.k === 'lessons' ? (L.shifts || []) : (S.k === 'observers' ? (L.roles || []) : []);
+  if (needKey && keys.indexOf(S.key) === -1) S.key = keys[0] || '';
+  var items = needKey ? ((S.k === 'lessons' ? L.lessons : L.observers) || {})[S.key] || [] : (L[S.k] || []);
+  var h = '<div class="callout"><div class="x">הרשימות שמופיעות בטופס ההזנה. הן נשמרות בגיליון "נתונים" — כל רשימה בעמודה משלה. הסרה מהרשימה לא משנה תצפיות שכבר הוזנו.</div></div>';
+  h += '<div class="bar"><select class="in" data-ch="lstK" aria-label="רשימה">' + LISTS.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === S.k ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select>' +
+    (needKey ? '<select class="in" data-ch="lstKey" aria-label="' + (S.k === 'lessons' ? 'שיפט' : 'תפקיד') + '">' + keys.map(function (k) { return '<option' + (k === S.key ? ' selected' : '') + '>' + esc(k) + '</option>'; }).join('') + '</select>' : '') +
+    '<span class="cnt">' + items.length + ' פריטים</span></div>';
+  h += '<div class="sheet"><div class="bd"><div class="lst">' + (items.length ? items.map(function (v) {
+    return '<span class="lst-i">' + esc(v) + '<button type="button" data-act="lstDel" data-v="' + esc(v) + '" aria-label="הסר ' + esc(v) + '">×</button></span>';
+  }).join('') : '<span class="muted">הרשימה ריקה</span>') + '</div>' +
+    '<div class="lst-add"><input id="lstNew" class="in" aria-label="פריט חדש" placeholder="' + (S.k === 'lessons' ? 'שם השיעור החדש' : 'פריט חדש') + '" maxlength="120">' +
+    '<button type="button" class="btn pri" data-act="lstAdd">' + ic('plus') + 'הוסף</button></div>' +
+    (S.k === 'shifts' || S.k === 'roles' ? '<p class="sub">' + (S.k === 'shifts' ? 'לשיפט חדש תיפתח גם עמודה לשיעורים שלו.' : 'לתפקיד חדש תיפתח גם עמודה למתצפתים בו.') + '</p>' : '') +
+    '</div></div>';
+  return h;
+};
+CH.lstK = function (el) { ST.lst = { k: el.value, key: '' }; render(); };
+CH.lstKey = function (el) { ST.lst.key = el.value; render(); };
+function lstCall(op, v, el) {
+  var S = ST.lst;
+  if (el) el.disabled = true;
+  return call('apiListEdit', S.k, S.key, op, v).then(function (r) {
+    D.lists = r.lists; render(); toast(op === 'add' ? 'נוסף: ' + v : 'הוסר: ' + v);
+  }).catch(function (e) { if (el) el.disabled = false; fail(e); });
+}
+ACT.lstAdd = function (el) {
+  var v = (($('#lstNew') || {}).value || '').trim();
+  if (!v) { toast('כתוב את הפריט החדש.', 'err'); return; }
+  lstCall('add', v, el);
+};
+ACT.lstDel = function (el) {
+  var v = el.dataset.v;
+  confirmBox({ title: 'הסרה מהרשימה', text: 'להסיר את "' + v + '"?\nתצפיות שכבר הוזנו לא ישתנו.', ok: 'הסר', danger: true })
+    .then(function (yes) { if (yes) lstCall('del', v, el); });
+};
+
+/* ---------- שימוש באתר ---------- */
+ADM.usage = function () {
+  var U = ST.usage;
+  if (!U) {
+    ST.usage = 'loading';
+    call('apiUsage').then(function (r) { ST.usage = r; if (ST.view === 'adm') render(); }).catch(function (e) { ST.usage = { err: cleanErr(e) }; if (ST.view === 'adm') render(); });
+    return '<div class="sheet"><div class="bd"><div class="spin">טוען…</div></div></div>';
+  }
+  if (U === 'loading') return '<div class="sheet"><div class="bd"><div class="spin">טוען…</div></div></div>';
+  if (U.err) return '<div class="sheet"><div class="empty">' + esc(U.err) + '</div></div>';
+  var cut = new Date(toD(D.today).getTime() - 29 * 86400000), cutK = cut.getFullYear() + '-' + ('0' + (cut.getMonth() + 1)).slice(-2) + '-' + ('0' + cut.getDate()).slice(-2);
+  var days = U.days.filter(function (d) { return d.d >= cutK; });
+  var tot = 0, m = 0, users = {}, today = 0;
+  days.forEach(function (d) {
+    tot += d.n; m += d.m;
+    if (d.d === D.today) today = Object.keys(d.u).length;
+    Object.keys(d.u).forEach(function (e) { var x = users[e] || (users[e] = { e: e, n: 0, days: 0, last: '' }); x.n += d.u[e]; x.days++; if (d.d > x.last) x.last = d.d; });
+  });
+  var ul = Object.keys(users).map(function (k) { return users[k]; });
+  var byEmail = {};
+  X.valid.forEach(function (o) { if (o.by && o.d >= cutK) byEmail[o.by] = (byEmail[o.by] || 0) + 1; });
+  ul.forEach(function (u) { u.obs = byEmail[u.e] || 0; });
+  var cells = [
+    '<div class="cell"><div class="k">כניסות ב-30 יום</div><div class="v">' + tot + '</div><div class="f">&nbsp;</div></div>',
+    '<div class="cell"><div class="k">משתמשים שונים</div><div class="v">' + ul.length + '</div><div class="f">&nbsp;</div></div>',
+    '<div class="cell"><div class="k">נכנסו היום</div><div class="v">' + today + '</div><div class="f">&nbsp;</div></div>',
+    '<div class="cell"><div class="k">מהטלפון</div><div class="v">' + (tot ? Math.round(m / tot * 100) + '%' : '—') + '</div><div class="f">&nbsp;</div></div>'
+  ];
+  var pts = [];
+  for (var i = 29; i >= 0; i--) {
+    var dt = new Date(toD(D.today).getTime() - i * 86400000), k = dt.getFullYear() + '-' + ('0' + (dt.getMonth() + 1)).slice(-2) + '-' + ('0' + dt.getDate()).slice(-2);
+    var rec = U.days.filter(function (d) { return d.d === k; })[0];
+    pts.push({ x: i % 5 === 0 ? k.slice(8) + '/' + k.slice(5, 7) : '', y: rec ? rec.n : 0, tip: (rec ? rec.n : 0) + ' כניסות|' + fmtD(k) + (rec ? '|' + Object.keys(rec.u).length + ' משתמשים' : '') });
+  }
+  return '<div class="ledger" style="--n:4">' + cells.join('') + '</div>' +
+    '<div class="sheet"><div class="hd"><h2>כניסות ביום</h2><span class="note">30 הימים האחרונים</span></div><div class="bd">' + colChart(pts, { label: 'כניסות ביום', h: 180, int: 1 }) + '</div></div>' +
+    '<div class="sheet"><div class="hd"><h2>לפי משתמש</h2><span class="note">נשמר רק מי ומתי, לא מה נצפה</span></div>' + (ul.length ? table('usage', [
+      { k: 'e', t: 'משתמש', f: function (u) { return '<span dir="ltr">' + esc(u.e) + '</span>'; } },
+      { k: 'n', t: 'כניסות', n: 1 }, { k: 'days', t: 'ימים פעילים', n: 1 },
+      { k: 'obs', t: 'תצפיות שהזין', n: 1 },
+      { k: 'last', t: 'כניסה אחרונה', f: function (u) { return '<span class="num">' + fmtD(u.last) + '</span>'; } }
+    ], ul, { sort: { k: 'n', d: 'd' } }) : '<div class="bd"><div class="muted">עוד אין נתוני שימוש.</div></div>') + '</div>';
 };

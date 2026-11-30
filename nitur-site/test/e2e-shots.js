@@ -12,13 +12,14 @@ const { open, settle } = require('./e2e-lib.js');
   await nav('mash'); await shot('mash', false);
   await p.evaluate(() => { const n = Object.keys(X.byMash).sort((a, b) => X.byMash[b].length - X.byMash[a].length)[0]; go('card', { n }); }); await shot('card');
   await nav('rep'); await shot('rep-nat');
-  for (const t of ['crit', 'dim', 'resp', 'obsv', 'month', 'follow', 'mad', 'cmp', 'sc', 'boost', 'cohort']) { await p.evaluate(t => { ST.tab.rep = t; render(); }, t); await shot('rep-' + t, t === 'crit' || t === 'follow' || t === 'cohort' || t === 'boost'); }
+  for (const t of ['crit', 'dim', 'resp', 'obsv', 'month', 'follow', 'mad', 'cmp', 'sc', 'boost', 'cohort', 'map']) { await p.evaluate(t => { ST.tab.rep = t; render(); }, t); await shot('rep-' + t, t === 'crit' || t === 'follow' || t === 'cohort' || t === 'boost'); }
   await p.evaluate(() => { ST.tab.rep = 'month'; ST.rep.month = monthly(X.valid).slice(-1)[0].key; render(); }); await shot('rep-month-one');
   await p.evaluate(() => { ST.rep.month = ''; });
   await nav('care'); await shot('care-alerts', false);
   for (const t of ['reco', 'risk', 'quality', 'log']) { await p.evaluate(t => { ST.tab.care = t; render(); }, t); await settle(p); await shot('care-' + t, false); }
   await nav('adm'); await settle(p); await shot('adm-users', false);
   await p.evaluate(() => { ST.tab.adm = 'sys'; render(); }); await shot('adm-sys');
+  for (const t of ['lists', 'usage']) { await p.evaluate(t => { ST.tab.adm = t; render(); }, t); await settle(p); await p.waitForTimeout(200); await shot('adm-' + t, false); }
   await nav('form'); await shot('form-empty');
   await nav('home'); await p.evaluate(() => ACT.gSearch()); await p.fill('#gsQ', (await p.evaluate(() => X.valid[0].m)).split(' ')[0]); await p.waitForTimeout(150); await shot('search', false);
   await p.keyboard.press('Escape'); await p.evaluate(() => { ST.tab.rep = 'crit'; go('rep'); }); await settle(p);

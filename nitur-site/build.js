@@ -7,7 +7,7 @@ function buildStamp() {
   return d + (h ? ' (' + h + ')' : '');
 }
 const dir = __dirname;
-const order = ['core', 'compute', 'charts', 'views-main', 'views-form', 'views-people', 'views-reports', 'views-care', 'views-admin', 'boot'];
+const order = ['core', 'compute', 'charts', 'views-main', 'views-form', 'views-people', 'views-reports', 'map', 'views-care', 'views-admin', 'boot'];
 const js = order.map(n => fs.readFileSync(path.join(dir, 'src', 'js', n + '.js'), 'utf8')).join('\n');
 const css = fs.readFileSync(path.join(dir, 'src', 'styles.css'), 'utf8');
 // הלוגו נטמע בקובץ עצמו (Apps Script מגיש קובץ HTML אחד)

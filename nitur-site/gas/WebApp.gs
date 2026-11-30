@@ -76,7 +76,7 @@
 const WEB = {
   // חייב להיות זהה ל-UI_VERSION ב-src/js/core.js. האתר מזהיר כשהם שונים
   // (למשל כשהודבק רק אחד משני הקבצים).
-  VERSION: '3.2',
+  VERSION: '3.3',
   TITLE: 'ניטור תצפיות',
 
   // אתר פתוח: כל מי שנכנס (גם בלי חשבון מזוהה) מקבל את OPEN_ROLE —
@@ -584,7 +584,8 @@ function wApiMap_() {
     apiUpdateCheck: apiUpdateCheck, apiUpdateApply: apiUpdateApply, apiUpdateRollback: apiUpdateRollback,
     apiManhadEmails: apiManhadEmails, apiManhadEmailsSave: apiManhadEmailsSave,
     apiBestList: apiBestList, apiBestAdd: apiBestAdd, apiBestDelete: apiBestDelete,
-    apiPersonFile: apiPersonFile, apiSaveTalk: apiSaveTalk
+    apiPersonFile: apiPersonFile, apiSaveTalk: apiSaveTalk,
+    apiPing: apiPing, apiUsage: apiUsage, apiListEdit: apiListEdit, apiMonthDeck: apiMonthDeck
   };
 }
 
@@ -2636,4 +2637,263 @@ function apiSaveTalk(row, fp, goals, mark) {
     lock.releaseLock();
   }
   return { ok: true, row: n, goals: g, fb: fb, fd: fd, stamp: wFresh_() };
+}
+
+
+/* ===================== סטטיסטיקת שימוש =====================
+   כל כניסה לאתר נספרת: ליום, למשתמש ולסוג מכשיר. נשמר במאפייני המסמך
+   (W_USE_yyyy-MM-dd), ונמחק אחרי 60 יום. בלי תוכן — רק מי ומתי. */
+const W_USE_DAYS = 60;
+function apiPing(dev) {
+  const u = wUser_();
+  if (!u.ok) return { ok: false };
+  const lock = LockService.getDocumentLock();
+  if (!lock.tryLock(3000)) return { ok: false };
+  try {
+    const p = wProps_(), tz = wTz_();
+    const day = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+    const key = 'W_USE_' + day;
+    let rec = null;
+    try { rec = JSON.parse(p.getProperty(key) || 'null'); } catch (err) {}
+    const fresh = !rec;
+    rec = rec || { n: 0, u: {}, m: 0, w: 0 };
+    const e = u.email || '?';
+    rec.n++; rec.u[e] = (rec.u[e] || 0) + 1;
+    if (dev === 'm') rec.m++; else rec.w++;
+    p.setProperty(key, JSON.stringify(rec));
+    if (fresh) {
+      const cut = Utilities.formatDate(new Date(Date.now() - W_USE_DAYS * 86400000), tz, 'yyyy-MM-dd');
+      p.getKeys().forEach(function (k) { if (k.indexOf('W_USE_') === 0 && k.slice(6) < cut) p.deleteProperty(k); });
+    }
+  } finally { lock.releaseLock(); }
+  return { ok: true };
+}
+function apiUsage() {
+  wNeedAdmin_();
+  const p = wProps_();
+  const days = p.getKeys().filter(function (k) { return k.indexOf('W_USE_') === 0; }).sort().map(function (k) {
+    let r = {};
+    try { r = JSON.parse(p.getProperty(k) || '{}') || {}; } catch (err) {}
+    return { d: k.slice(6), n: r.n || 0, m: r.m || 0, w: r.w || 0, u: r.u || {} };
+  });
+  return { ok: true, days: days };
+}
+
+
+/* ===================== ניהול רשימות (גיליון "נתונים") =====================
+   השיפטים, השיעורים של כל שיפט, תפקידי המתצפתים, המתצפתים בכל תפקיד והמחזורים.
+   כל רשימה היא עמודה בגיליון "נתונים" לפי הכותרת שלה. שיפט חדש או תפקיד חדש
+   מקבלים גם עמודה משלהם (לשיעורים / למתצפתים). */
+function apiListEdit(kind, key, op, value) {
+  wNeedAdmin_();
+  const v = wS_(value);
+  if (!v) throw new Error('הערך ריק.');
+  if (v.length > 120) throw new Error('הערך ארוך מדי.');
+  if (op !== 'add' && op !== 'del') throw new Error('פעולה לא מוכרת.');
+  const TITLES = { shifts: 'שם השיפט', roles: 'תפקיד מתצפת', machzorim: 'מחזור' };
+  let title = TITLES[kind];
+  if (kind === 'lessons' || kind === 'observers') title = wS_(key);
+  if (!title) throw new Error('רשימה לא מוכרת.');
+  const sh = SpreadsheetApp.getActive().getSheetByName(CFG.DATA_SHEET);
+  if (!sh) throw new Error('לא נמצא הגיליון "' + CFG.DATA_SHEET + '".');
+  const lock = LockService.getDocumentLock();
+  if (!lock.tryLock(25000)) throw new Error('המערכת עסוקה כרגע. נסה שוב בעוד רגע.');
+  try {
+    const lastCol = sh.getLastColumn();
+    const hdr = sh.getRange(1, 1, 1, lastCol).getValues()[0].map(function (x) { return wS_(x); });
+    const norm = function (s) { return wNorm_(s).replace(/\s/g, ''); };
+    const find = function (t) {
+      let i = hdr.indexOf(t);
+      if (i < 0 && kind === 'observers') { for (let j = 0; j < hdr.length; j++) if (hdr[j] && norm(hdr[j]) === norm(t)) return j; }
+      return i;
+    };
+    const addCol = function (t) {
+      if (find(t) >= 0) return;
+      let at = hdr.length;
+      while (at > 0 && !hdr[at - 1]) at--;
+      if (at + 1 > sh.getMaxColumns()) sh.insertColumnsAfter(sh.getMaxColumns(), 1);
+      sh.getRange(1, at + 1).setValue(t);
+      hdr[at] = t;
+    };
+    let ci = find(title);
+    if (ci < 0) {
+      if (kind === 'lessons' || kind === 'observers') { addCol(title); ci = find(title); }
+      else throw new Error('לא נמצאה בגיליון עמודה בשם "' + title + '".');
+    }
+    const last = Math.max(sh.getLastRow(), 1);
+    const raw = last > 1 ? sh.getRange(2, ci + 1, last - 1, 1).getValues().map(function (r) { return wS_(r[0]); }).filter(function (x) { return x; }) : [];
+    let list;
+    if (op === 'add') {
+      if (raw.indexOf(v) >= 0) throw new Error('"' + v + '" כבר ברשימה.');
+      list = raw.concat([v]);
+      if (kind === 'shifts' || kind === 'roles') addCol(v);
+    } else {
+      if (raw.indexOf(v) < 0) throw new Error('"' + v + '" לא נמצא ברשימה.');
+      list = raw.filter(function (x) { return x !== v; });
+    }
+    const rows = Math.max(raw.length, list.length);
+    if (rows + 1 > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), rows + 1 - sh.getMaxRows());
+    if (rows) {
+      const out = [];
+      for (let i = 0; i < rows; i++) out.push([i < list.length ? list[i] : '']);
+      sh.getRange(2, ci + 1, rows, 1).setValues(out);
+    }
+    SpreadsheetApp.flush();
+    wBump_();
+  } finally {
+    lock.releaseLock();
+  }
+  return { ok: true, lists: wLists_() };
+}
+
+
+/* ===================== מצגת חודשית מנתוני האתר =====================
+   נבנית ישירות מהתצפיות (לא מגיליון הדשבורד): כותרת, מדדים מול החודש הקודם,
+   ממוצע לכל קריטריון, רשויות בולטות, מגמת חצי שנה וציונים נמוכים החודש.
+   הגרפים הם צורות של Slides — אפשר לערוך אותם במצגת. */
+function apiMonthDeck(month) {
+  wNeedAdmin_();
+  const tz = wTz_();
+  const C = wCols_(wSheet_());
+  const low = CFG.LOW_SCORE;
+  const all = wObs_().filter(function (o) { return o.m && o.d; });
+  const mk = (month && /^\d{4}-\d{2}$/.test(month)) ? month : Utilities.formatDate(new Date(), tz, 'yyyy-MM');
+  const prevKey = function (k) { const y = +k.slice(0, 4), m = +k.slice(5, 7); return m === 1 ? (y - 1) + '-12' : y + '-' + ('0' + (m - 1)).slice(-2); };
+  const pk = prevKey(mk);
+  const inM = function (k) { return all.filter(function (o) { return o.d.slice(0, 7) === k; }); };
+  const cur = inM(mk), prev = inM(pk);
+  if (!cur.length) throw new Error('אין תצפיות בחודש הזה.');
+  const MONTHS = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'];
+  const lbl = function (k) { return MONTHS[+k.slice(5, 7) - 1] + ' ' + k.slice(0, 4); };
+  const agg = function (l) {
+    const sc = l.filter(function (o) { return o.s !== null && o.s !== undefined; });
+    const ca = C.crit.map(function (x, i) {
+      const v = l.map(function (o) { return o.c[i]; }).filter(function (x) { return typeof x === 'number'; });
+      return v.length ? v.reduce(function (a, b) { return a + b; }, 0) / v.length : null;
+    });
+    const ms = {}; l.forEach(function (o) { ms[o.m] = 1; });
+    return { n: l.length, mash: Object.keys(ms).length, avg: sc.length ? sc.reduce(function (a, o) { return a + o.s; }, 0) / sc.length : null,
+             low: sc.filter(function (o) { return o.s < low; }).length, cnt: sc.length, fb: l.filter(function (o) { return o.fb === 'כן'; }).length, ca: ca };
+  };
+  const a = agg(cur), b = agg(prev);
+  const r1 = function (x) { return x === null ? '—' : String(Math.round(x * 10) / 10); };
+  const dl = function (x, y) { if (x === null || y === null) return ''; const d = Math.round((x - y) * 10) / 10; return (d > 0 ? '+' : '') + d + ' מהחודש הקודם'; };
+
+  const GREEN = '#6C9066', CYAN = '#00AEEF', INK = '#17252F', GREY = '#5F6C78', WASH = '#EEF4EC', RED = '#D03B3B';
+  const pres = SlidesApp.create('ניטור תצפיות — ' + lbl(mk));
+  try { pres.getSlides()[0].remove(); } catch (err) {}
+  const W = 720, H = 405;
+  const box = function (s, text, x, y, w, h, size, color, bold) {
+    const t = s.insertTextBox(String(text), x, y, w, h);
+    const st = t.getText().getTextStyle();
+    st.setFontSize(size || 14); st.setForegroundColor(color || INK); st.setBold(!!bold); st.setFontFamily('Heebo');
+    try { t.getText().getParagraphStyle().setParagraphAlignment(SlidesApp.ParagraphAlignment.END); } catch (err) {}
+    return t;
+  };
+  const rect = function (s, x, y, w, h, color) {
+    const r = s.insertShape(SlidesApp.ShapeType.RECTANGLE, x, y, Math.max(1, w), h);
+    r.getFill().setSolidFill(color); r.getBorder().setTransparent();
+    return r;
+  };
+  const slide = function (title) {
+    const s = pres.appendSlide(SlidesApp.PredefinedLayout.BLANK);
+    rect(s, 0, 0, W, 6, GREEN);
+    if (title) box(s, title, 30, 18, W - 60, 40, 24, INK, true);
+    box(s, 'ניטור תצפיות · תוכנית גשרים · ' + lbl(mk), 30, H - 30, W - 60, 20, 9, GREY);
+    return s;
+  };
+  const bars = function (s, items, max, x0, y0, w, rowH, fmt) {
+    items.forEach(function (it, i) {
+      const y = y0 + i * rowH;
+      box(s, it.l, x0 + w * 0.62, y, w * 0.38, rowH - 4, 12, INK);
+      rect(s, x0 + w * 0.12, y + 6, w * 0.48, rowH - 16, '#ECF0EF');
+      if (it.v !== null) rect(s, x0 + w * 0.12 + w * 0.48 * (1 - Math.min(1, it.v / max)), y + 6, w * 0.48 * Math.min(1, it.v / max), rowH - 16, it.c || CYAN);
+      box(s, it.v === null ? '—' : fmt(it.v), x0, y, w * 0.11, rowH - 4, 12, INK, true);
+    });
+  };
+
+  // 1. שער
+  let s = pres.appendSlide(SlidesApp.PredefinedLayout.BLANK);
+  rect(s, 0, 0, W, H, WASH);
+  rect(s, W - 230, 150, 200, 4, CYAN);
+  box(s, 'ניטור תצפיות', 30, 90, W - 60, 60, 40, INK, true);
+  box(s, 'תמונת מצב — ' + lbl(mk), 30, 165, W - 60, 40, 22, GREEN, true);
+  box(s, 'תוכנית גשרים · הופק ' + Utilities.formatDate(new Date(), tz, 'dd/MM/yyyy'), 30, 215, W - 60, 24, 12, GREY);
+
+  // 2. מדדים
+  s = slide('החודש במספרים');
+  const kp = [
+    ['תצפיות', String(a.n), prev.length ? (a.n - b.n >= 0 ? '+' : '') + (a.n - b.n) + ' מהחודש הקודם' : ''],
+    ['מש"קיות שנצפו', String(a.mash), ''],
+    ['ממוצע ציונים', r1(a.avg), dl(a.avg, b.avg)],
+    ['ציונים מתחת ל-' + low, String(a.low), a.cnt ? Math.round(a.low / a.cnt * 100) + '% מהתצפיות' : ''],
+    ['משוב הועבר', a.n ? Math.round(a.fb / a.n * 100) + '%' : '—', '']
+  ];
+  kp.forEach(function (k, i) {
+    const x = W - 30 - (i + 1) * 132;
+    rect(s, x, 90, 124, 150, '#F6F8F7');
+    box(s, k[0], x + 6, 100, 112, 24, 12, GREY);
+    box(s, k[1], x + 6, 128, 112, 50, 34, INK, true);
+    box(s, k[2], x + 6, 190, 112, 40, 10, GREY);
+  });
+
+  // 3. קריטריונים
+  s = slide('ממוצע לכל קריטריון (1–5)');
+  bars(s, C.crit.map(function (c, i) { return { l: c.label, v: a.ca[i], c: GREEN }; }), 5, 30, 80, W - 60, 44, function (v) { return (Math.round(v * 100) / 100).toFixed(2); });
+
+  // 4. רשויות
+  const byRa = {};
+  cur.forEach(function (o) { if (o.ra && o.s !== null && o.s !== undefined) (byRa[o.ra] = byRa[o.ra] || []).push(o.s); });
+  const ras = Object.keys(byRa).filter(function (k) { return byRa[k].length >= 2; })
+    .map(function (k) { return { l: k + ' (' + byRa[k].length + ')', v: byRa[k].reduce(function (x, y) { return x + y; }, 0) / byRa[k].length }; })
+    .sort(function (x, y) { return y.v - x.v; });
+  if (ras.length) {
+    s = slide('רשויות — הגבוהות והנמוכות החודש');
+    const top = ras.slice(0, 5), bot = ras.length > 5 ? ras.slice(-Math.min(5, ras.length - 5)).reverse() : [];
+    box(s, 'הגבוהות', W / 2 + 10, 64, W / 2 - 40, 20, 12, GREEN, true);
+    bars(s, top.map(function (x) { return { l: x.l, v: x.v, c: GREEN }; }), 100, W / 2 + 10, 88, W / 2 - 40, 40, r1);
+    if (bot.length) {
+      box(s, 'הנמוכות', 30, 64, W / 2 - 40, 20, 12, RED, true);
+      bars(s, bot.map(function (x) { return { l: x.l, v: x.v, c: x.v < low ? RED : '#EC835A' }; }), 100, 30, 88, W / 2 - 40, 40, r1);
+    }
+  }
+
+  // 5. מגמה — שישה חודשים
+  const keys = [mk]; for (let i = 0; i < 5; i++) keys.unshift(prevKey(keys[0]));
+  const tr = keys.map(function (k) { const g = agg(inM(k)); return { k: k, v: g.avg, n: g.n }; }).filter(function (x) { return x.n; });
+  if (tr.length >= 2) {
+    s = slide('מגמת הממוצע — חצי שנה');
+    const lo = 40, hi = 100, gx = 60, gy = 80, gw = W - 120, gh = 230, bw = gw / tr.length;
+    rect(s, gx, gy + gh * (1 - (low - lo) / (hi - lo)), gw, 1.5, RED);
+    box(s, 'סף ' + low, gx - 50, gy + gh * (1 - (low - lo) / (hi - lo)) - 10, 46, 18, 9, RED);
+    tr.forEach(function (t, i) {
+      const x = gx + gw - (i + 1) * bw + bw * 0.2, v = t.v === null ? lo : Math.max(lo, t.v), h = gh * (v - lo) / (hi - lo);
+      rect(s, x, gy + gh - h, bw * 0.6, h, t.k === mk ? CYAN : '#9FD4E9');
+      box(s, r1(t.v), x - 6, gy + gh - h - 22, bw * 0.6 + 12, 20, 11, INK, true);
+      box(s, lbl(t.k) + ' · ' + t.n, x - 14, gy + gh + 6, bw * 0.6 + 28, 30, 9, GREY);
+    });
+  }
+
+  // 6. ציונים נמוכים
+  const lows = cur.filter(function (o) { return o.s !== null && o.s !== undefined && o.s < low; }).sort(function (x, y) { return x.s - y.s; });
+  s = slide('ציונים נמוכים החודש');
+  if (!lows.length) box(s, 'אין החודש ציונים מתחת ל-' + low + '.', 30, 90, W - 60, 30, 16, GREEN, true);
+  else {
+    box(s, lows.length + ' תצפיות מתחת ל-' + low + '. כדאי לוודא שלכל אחת נקבעו שיחת משוב ותצפית חוזרת.', 30, 64, W - 60, 24, 12, GREY);
+    lows.slice(0, 8).forEach(function (o, i) {
+      const y = 96 + i * 32;
+      rect(s, 30, y, W - 60, 28, i % 2 ? '#FFFFFF' : '#F6F8F7');
+      box(s, o.m + ' · ' + (o.ra || '') + (o.sc ? ', ' + o.sc : ''), 200, y + 2, W - 240, 24, 12, INK);
+      box(s, String(o.s), 40, y + 2, 60, 24, 12, RED, true);
+      box(s, o.fb === 'כן' ? 'משוב הועבר' : 'משוב לא סומן', 100, y + 2, 100, 24, 10, GREY);
+    });
+  }
+
+  pres.saveAndClose();
+  const id = pres.getId();
+  try {
+    const parent = DriveApp.getFileById(SpreadsheetApp.getActive().getId()).getParents();
+    if (parent.hasNext()) DriveApp.getFileById(id).moveTo(parent.next());
+  } catch (err) {}
+  return { ok: true, url: pres.getUrl(), slides: pres.getSlides().length, month: mk };
 }

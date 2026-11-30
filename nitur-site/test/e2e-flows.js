@@ -909,6 +909,45 @@ async function rateAll(p, vals) {
     allErrors.push(...s35.errors); await s35.ctx.close();
   }
 
+  sec('מפה, רשימות, שימוש באתר, מצגת חודשית');
+  {
+    const T36 = build(), S36 = new Server(T36.wb, [OUT + 'gas/SheetCode.gs', OUT + 'gas/WebApp.gs']);
+    const s36 = await open({ browser, T: T36, S: S36 }); const p = s36.page;
+    await p.evaluate(() => { ST.tab.rep = 'map'; go('rep'); }); await settle(p);
+    const nRa = await p.evaluate(() => new Set(X.valid.map(o => o.ra).filter(Boolean)).size);
+    const nPin = await p.locator('.ilmap .pin').count();
+    ok(await p.locator('.ilmap .il').count() === 1 && nPin === nRa, 'מפה: נקודה לכל רשות (' + nPin + ' מתוך ' + nRa + ')');
+    ok(await p.evaluate(() => { const c = [...document.querySelectorAll('.ilmap .pin')]; return c.every(x => +x.getAttribute('cx') >= 0 && +x.getAttribute('cx') <= 300 && +x.getAttribute('cy') >= 0); }), 'כל הנקודות בתוך גבולות המפה');
+    const eilat = await p.evaluate(() => { const e = document.querySelector('.ilmap .pin[data-key="אילת"]'), n = document.querySelector('.ilmap .pin[data-key="נהריה"]'); return e && n ? +e.getAttribute('cy') > +n.getAttribute('cy') : null; });
+    ok(eilat === true, 'אילת מתחת לנהריה');
+    await p.click('[data-act="mapBy"][data-val="days"]'); await settle(p);
+    ok(/יותר מחודש/.test(await txt(p, '.stack-legend')) && /הכי הרבה זמן/.test(await txt(p, '#main')), 'מפה: מעבר לצביעה לפי זמן מאז תצפית');
+    await p.locator('.ilmap .pin[data-key="אילת"]').click(); await settle(p);
+    ok(await p.evaluate(() => ST.view === 'list' && ST.list.ra === 'אילת'), 'לחיצה על נקודה פותחת את התצפיות של הרשות');
+    // רשימות
+    await p.evaluate(() => { ST.tab.adm = 'lists'; go('adm'); }); await settle(p);
+    const n0 = await p.locator('.lst-i').count();
+    await p.fill('#lstNew', 'Shift2Bio'); await p.click('[data-act="lstAdd"]'); await settle(p);
+    ok(await p.locator('.lst-i').count() === n0 + 1 && await p.evaluate(() => D.lists.shifts.indexOf('Shift2Bio') >= 0), 'רשימות: שיפט נוסף');
+    await p.selectOption('[data-ch="lstK"]', 'lessons'); await settle(p);
+    await p.selectOption('[data-ch="lstKey"]', 'Shift2Bio'); await settle(p);
+    ok(await p.locator('.lst-i').count() === 0, 'לשיפט החדש אין עדיין שיעורים');
+    await p.fill('#lstNew', 'מפגש 1: תאים'); await p.click('[data-act="lstAdd"]'); await settle(p);
+    ok(await p.evaluate(() => (D.lists.lessons['Shift2Bio'] || []).length === 1), 'שיעור נוסף לשיפט');
+    await p.click('.lst-i button'); await p.click('.dlg .btn.danger'); await settle(p);
+    ok(await p.evaluate(() => (D.lists.lessons['Shift2Bio'] || []).length === 0), 'הסרה עם אישור');
+    // שימוש
+    await p.evaluate(() => { ST.tab.adm = 'usage'; ST.usage = null; render(); }); await settle(p); await p.waitForTimeout(200);
+    ok(Number((await txt(p, '.ledger .cell:first-child .v')).trim()) >= 1 && await p.locator('table.t tbody tr').count() >= 1, 'שימוש: הכניסה שלי נספרה ומוצגת');
+    // מצגת
+    await p.evaluate(() => { ST.tab.adm = 'sys'; render(); }); await settle(p);
+    await p.click('[data-act="deckOpen"]'); await settle(p);
+    ok(await p.locator('#dkM option').count() >= 2, 'מצגת: בחירת חודש');
+    await p.click('[data-act="deckGo"]'); await settle(p); await p.waitForTimeout(300);
+    ok(/שקפים/.test(await txt(p, '.dlg')) && await p.locator('.dlg a[href*="presentation"]').count() === 1, 'מצגת נוצרה, עם קישור');
+    allErrors.push(...s36.errors); await s36.ctx.close();
+  }
+
   sec('הזרקת קוד');
   const T2 = build({ obs: 4, edge: false });
   T2.wb.getSheetByName('ניטור תצפיות').getRange(5, 3).setValue('<img src=x onerror="window.__xss=1">');

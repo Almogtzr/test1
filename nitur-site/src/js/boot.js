@@ -199,6 +199,7 @@ function start() {
     if (!res || !res.ok) { noAccess(res); return; }
     var same = fromSnap && D && D.fromSnap && D.stamp === res.stamp && D.user.email === res.user.email;
     applyData(res);
+    call('apiPing', isWide() ? 'w' : 'm').catch(function () { });
     if (!fromSnap) showApp();
     else if (!same) {
       // הגיעו נתונים חדשים: מציירים מחדש, אבל לא באמצע טופס או חלון

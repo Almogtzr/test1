@@ -29,9 +29,9 @@ async function check(p, where) {
     await p.evaluate(() => go('obs', { r: X.valid.filter(o => o.dn)[0].r })); await settle(p); await p.waitForTimeout(250); await check(p, dev + ': תצפית');
     await nav('mash'); await check(p, dev + ': מש"קיות');
     await p.evaluate(() => { const n = Object.keys(X.byMash)[0]; go('card', { n }); }); await settle(p); await p.waitForTimeout(300); await check(p, dev + ': כרטיס');
-    for (const t of ['nat', 'crit', 'dim', 'resp', 'obsv', 'month', 'follow', 'best', 'cmp', 'sc', 'boost', 'cohort']) { await nav('rep', { rep: t }); await p.waitForTimeout(150); await check(p, dev + ': דוחות/' + t); }
+    for (const t of ['nat', 'crit', 'dim', 'resp', 'obsv', 'month', 'follow', 'best', 'cmp', 'sc', 'boost', 'cohort', 'map']) { await nav('rep', { rep: t }); await p.waitForTimeout(150); await check(p, dev + ': דוחות/' + t); }
     for (const t of ['alerts', 'reco', 'risk', 'quality', 'log']) { await nav('care', { care: t }); await p.waitForTimeout(150); await check(p, dev + ': טיפול/' + t); }
-    for (const t of ['users', 'sys']) { await nav('adm', { adm: t }); await p.waitForTimeout(300); await check(p, dev + ': ניהול/' + t); }
+    for (const t of ['users', 'lists', 'usage', 'sys']) { await nav('adm', { adm: t }); await p.waitForTimeout(300); await check(p, dev + ': ניהול/' + t); }
     await nav('form'); await check(p, dev + ': טופס');
     await p.evaluate(() => ACT.bankOpen()); await settle(p); await check(p, dev + ': בנק המלצות');
     await p.evaluate(() => closeDlg(null));

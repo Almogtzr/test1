@@ -712,6 +712,22 @@ body.stale .busy::after{content:"";position:absolute;inset-block:0;width:40%;bac
 .auto-st{font-size:12px;color:var(--ink-3);min-height:0}
 .auto-st:empty{display:none}
 
+/* ניהול רשימות */
+.lst{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.lst-i{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--rule);border-radius:99px;padding:3px 4px 3px 12px;background:var(--wash);font-size:14px}
+.lst-i button{border:0;background:none;width:26px;height:26px;border-radius:50%;color:var(--ink-3);font-size:17px;line-height:1}
+.lst-i button:hover{background:var(--red-wash);color:var(--red)}
+.lst-add{display:flex;gap:8px;max-width:520px}
+.lst-add .in{flex:1}
+
+/* מפת רשויות */
+.map-bd{display:flex;flex-direction:column;align-items:center}
+.ilmap{width:100%;max-width:330px;max-height:640px;display:block}
+.ilmap .il{fill:var(--g-green-wash);stroke:var(--g-green);stroke-width:1.2}
+.ilmap .pin{stroke:var(--sheet);stroke-width:1.5;fill-opacity:.85;cursor:pointer}
+.ilmap .pin:hover,.ilmap .pin:focus{stroke:var(--ink);stroke-width:2;outline:none}
+.dotc{display:inline-block;width:10px;height:10px;border-radius:50%;margin-inline-end:6px;vertical-align:middle}
+
 </style>
 </head>
 <body>
@@ -747,7 +763,7 @@ var ST = {
 };
 var ACT = {}, VIEWS = {}, CH = {}, INP = {};
 /* גרסת הממשק — חייבת להיות זהה ל-WEB.VERSION בשרת. BUILD נכתב בזמן הבנייה. */
-var UI_VERSION = '3.2', BUILD = '2026-11-30 (2091382)';
+var UI_VERSION = '3.3', BUILD = '2026-11-30 (849b607)';
 
 function $(s, el) { return (el || document).querySelector(s); }
 function $$(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }
@@ -1078,7 +1094,9 @@ document.addEventListener('input', function (ev) {
 /* ---------- רמז לתרשים ---------- */
 (function () {
   var tip = null;
+  var owner = null;
   function show(el) {
+    owner = el;
     if (!tip) { tip = document.createElement('div'); tip.className = 'tip'; document.body.appendChild(tip); }
     var parts = String(el.getAttribute('data-tip')).split('|');
     tip.textContent = '';
@@ -1090,11 +1108,12 @@ document.addEventListener('input', function (ev) {
     var y = r.top - h - 8; if (y < 8) y = r.bottom + 8;
     tip.style.left = x + 'px'; tip.style.top = y + 'px';
   }
-  function hide() { if (tip) tip.style.display = 'none'; }
-  document.addEventListener('mouseover', function (ev) { var el = ev.target.closest && ev.target.closest('[data-tip]'); if (el) show(el); else hide(); });
+  function hide() { owner = null; if (tip) tip.style.display = 'none'; }
+  document.addEventListener('mouseover', function (ev) { var el = ev.target.closest && ev.target.closest('[data-tip]'); if (el) show(el); else if (!owner || owner !== document.activeElement) hide(); });
   document.addEventListener('focusin', function (ev) { var el = ev.target.closest && ev.target.closest('[data-tip]'); if (el) show(el); });
   document.addEventListener('focusout', hide);
-  window.addEventListener('scroll', hide, true);
+  // גלילה: אם הרמז שייך לפריט שבמיקוד (מקלדת) — הוא זז איתו; אחרת נסגר
+  window.addEventListener('scroll', function () { if (owner && owner === document.activeElement && document.contains(owner)) show(owner); else hide(); }, true);
 })();
 
 /* ---------- אחסון מקומי ---------- */
@@ -1634,7 +1653,9 @@ function colChart(pts, o) {
   o = o || {};
   var W = o.w || (isWide() ? 640 : 350), H = o.h || 170, L = 30, R = 10, T = 18, B = 26;
   var max = Math.max.apply(null, pts.map(function (p) { return p.y || 0; }).concat([1]));
-  var ticks = niceTicks(0, max, 3), hi = Math.max(ticks[ticks.length - 1], max);
+  var ticks = niceTicks(0, max, 3);
+  if (o.int) ticks = ticks.filter(function (t) { return t === Math.round(t); });
+  var hi = Math.max(ticks[ticks.length - 1], max);
   if (hi < max) hi = max;
   var n = pts.length, iw = W - L - R, ih = H - T - B, slot = iw / n, bw = Math.min(24, slot - 2);
   var Y_ = function (v) { return T + ih - v / hi * ih; };
@@ -3014,7 +3035,7 @@ VIEWS.rep = function () {
   var hasMad = X.valid.some(isMadmach);
   var T = [['nat', 'תמונת מצב'], ['crit', 'קריטריונים'], ['dim', 'פילוחים']];
   if (X.universe.length) T.push(['resp', 'אחריות']);
-  T.push(['obsv', 'מתצפתים'], ['month', 'חודש אחר חודש'], ['cmp', 'השוואת תקופות'], ['follow', 'מעקב שיפור'], ['sc', 'בתי ספר'], ['boost', 'מתגברות'], ['cohort', 'מחזורים']);
+  T.push(['obsv', 'מתצפתים'], ['month', 'חודש אחר חודש'], ['cmp', 'השוואת תקופות'], ['follow', 'מעקב שיפור'], ['sc', 'בתי ספר'], ['boost', 'מתגברות'], ['cohort', 'מחזורים'], ['map', 'מפה']);
   if (hasMad) T.push(['mad', 'מדמ"ח']);
   T.push(['best', 'שיטות מוצלחות']);
   if (!T.some(function (t) { return t[0] === ST.tab.rep; })) ST.tab.rep = 'nat';
@@ -3644,6 +3665,96 @@ CH.cmpSel = function (el) {
 };
 
 /* ==========================================================================
+   מפת הרשויות — מיקום משוער של כל רשות על קווי מתאר של ישראל.
+   הצבע לפי ממוצע הציונים או לפי הזמן מאז התצפית האחרונה, הגודל לפי מספר התצפיות.
+   מיקומים: טבלה מוטמעת (קו רוחב, קו אורך). רשות שלא נמצאה בטבלה מוצגת ברשימה מתחת.
+   ========================================================================== */
+var TOWNS = {
+  'ירושלים': [31.77, 35.21], 'תל אביב': [32.08, 34.78], 'תל אביב יפו': [32.08, 34.78], 'חיפה': [32.80, 34.99], 'באר שבע': [31.25, 34.79],
+  'אשדוד': [31.80, 34.65], 'אשקלון': [31.67, 34.57], 'נתניה': [32.33, 34.86], 'ראשון לציון': [31.96, 34.80], 'פתח תקווה': [32.09, 34.88],
+  'חולון': [32.01, 34.78], 'בת ים': [32.02, 34.75], 'רמת גן': [32.07, 34.82], 'בני ברק': [32.08, 34.83], 'רחובות': [31.89, 34.81],
+  'הרצליה': [32.16, 34.84], 'כפר סבא': [32.18, 34.91], 'רעננה': [32.18, 34.87], 'הוד השרון': [32.15, 34.89], 'רמלה': [31.93, 34.87],
+  'לוד': [31.95, 34.89], 'מודיעין': [31.90, 35.01], 'מודיעין מכבים רעות': [31.90, 35.01], 'בית שמש': [31.75, 34.99], 'קריית גת': [31.61, 34.76],
+  'קריית מלאכי': [31.73, 34.75], 'שדרות': [31.52, 34.60], 'נתיבות': [31.42, 34.59], 'אופקים': [31.31, 34.62], 'דימונה': [31.07, 35.03],
+  'ירוחם': [30.99, 34.93], 'מצפה רמון': [30.61, 34.80], 'אילת': [29.56, 34.95], 'ערד': [31.26, 35.21], 'רהט': [31.39, 34.75],
+  'כרמיאל': [32.92, 35.30], 'נהריה': [33.01, 35.10], 'עכו': [32.93, 35.08], 'מעלות': [33.02, 35.27], 'מעלות תרשיחא': [33.02, 35.27],
+  'קריית שמונה': [33.21, 35.57], 'צפת': [32.96, 35.50], 'טבריה': [32.79, 35.53], 'עפולה': [32.61, 35.29], 'נוף הגליל': [32.71, 35.33],
+  'נצרת עילית': [32.71, 35.33], 'נצרת': [32.70, 35.30], 'בית שאן': [32.50, 35.50], 'יקנעם': [32.66, 35.11], 'יקנעם עילית': [32.66, 35.11],
+  'טירת כרמל': [32.76, 34.97], 'קריית אתא': [32.81, 35.11], 'קריית ביאליק': [32.83, 35.09], 'קריית מוצקין': [32.84, 35.08], 'קריית ים': [32.85, 35.07],
+  'נשר': [32.77, 35.04], 'חדרה': [32.44, 34.92], 'אור עקיבא': [32.51, 34.92], 'זכרון יעקב': [32.57, 34.95], 'פרדס חנה כרכור': [32.47, 34.97],
+  'אום אל פחם': [32.52, 35.15], 'טייבה': [32.27, 34.99], 'טירה': [32.23, 34.95], 'כפר קאסם': [32.11, 34.98], 'ראש העין': [32.10, 34.96],
+  'אלעד': [32.05, 34.95], 'אור יהודה': [32.03, 34.85], 'יהוד': [32.03, 34.89], 'יהוד מונוסון': [32.03, 34.89], 'קריית אונו': [32.06, 34.86],
+  'גבעתיים': [32.07, 34.81], 'נס ציונה': [31.93, 34.80], 'יבנה': [31.88, 34.74], 'גדרה': [31.81, 34.78], 'גן יבנה': [31.79, 34.71],
+  'קריית עקרון': [31.86, 34.82], 'מעלה אדומים': [31.78, 35.30], 'ביתר עילית': [31.70, 35.12], 'מודיעין עילית': [31.93, 35.04], 'אריאל': [32.10, 35.18],
+  'שלומי': [33.08, 35.15], 'מגדל העמק': [32.68, 35.24], 'שפרעם': [32.81, 35.17], 'סכנין': [32.86, 35.30], 'טמרה': [32.85, 35.20],
+  'קצרין': [32.99, 35.69], 'קריית טבעון': [32.72, 35.13], 'עראבה': [32.85, 35.33], 'מגאר': [32.89, 35.41], 'ראש פינה': [32.97, 35.54],
+  'חצור הגלילית': [32.98, 35.54], 'מטולה': [33.28, 35.58], 'כפר יונה': [32.32, 34.94], 'אבן יהודה': [32.27, 34.89], 'קדימה צורן': [32.28, 34.92],
+  'תל מונד': [32.25, 34.92], 'באקה אל גרבייה': [32.42, 35.04], 'כסיפה': [31.24, 35.09], 'חורה': [31.30, 35.02], 'לקיה': [31.33, 34.97],
+  'תל שבע': [31.25, 34.86], 'שגב שלום': [31.20, 34.84], 'ערערה בנגב': [31.15, 35.02], 'מבשרת ציון': [31.80, 35.15], 'קריית ארבע': [31.53, 35.12],
+  'גבעת שמואל': [32.08, 34.85], 'רמת השרון': [32.15, 34.84], 'כפר יאסיף': [32.95, 35.16], 'ג\'דיידה מכר': [32.93, 35.15], 'דאלית אל כרמל': [32.69, 35.05],
+  'עוספיא': [32.72, 35.06], 'כפר כנא': [32.75, 35.34], 'יפיע': [32.69, 35.28], 'ריינה': [32.72, 35.31], 'עין מאהל': [32.72, 35.35],
+  'קלנסווה': [32.28, 34.98], 'ג\'לג\'וליה': [32.15, 34.95], 'כפר מנדא': [32.81, 35.26], 'נחף': [32.93, 35.32], 'דייר חנא': [32.86, 35.37],
+  'בית ג\'ן': [32.96, 35.38], 'חריש': [32.46, 35.04], 'כוכב יאיר צור יגאל': [32.22, 34.99], 'שוהם': [32.00, 34.95], 'גני תקווה': [32.06, 34.87],
+  'ראש פינה ': [32.97, 35.54], 'צור הדסה': [31.72, 35.10], 'קריית יערים': [31.80, 35.10], 'אפרת': [31.65, 35.15], 'עמנואל': [32.16, 35.13]
+};
+// קווי מתאר משוערים (קו אורך, קו רוחב), מראש הנקרה עם כיוון השעון
+var IL_OUTLINE = [[35.10, 33.09], [35.30, 33.11], [35.50, 33.10], [35.57, 33.28], [35.65, 33.29], [35.82, 33.28], [35.90, 32.95], [35.75, 32.74],
+  [35.58, 32.69], [35.55, 32.40], [35.52, 32.05], [35.48, 31.75], [35.45, 31.50], [35.40, 31.12], [35.30, 30.90], [35.15, 30.40], [35.05, 29.90],
+  [34.97, 29.55], [34.90, 29.49], [34.60, 30.30], [34.27, 31.22], [34.22, 31.32], [34.49, 31.60], [34.57, 31.70], [34.65, 31.82], [34.75, 32.05],
+  [34.82, 32.25], [34.86, 32.40], [34.92, 32.60], [34.95, 32.82], [35.00, 32.84], [35.07, 32.93], [35.10, 33.09]];
+var MAP_BOX = { lon0: 34.15, lon1: 35.98, lat0: 29.40, lat1: 33.40 };
+function townOf(name) {
+  var n = norm(name).replace(/[-–־]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (TOWNS[n]) return TOWNS[n];
+  var best = null;
+  Object.keys(TOWNS).forEach(function (k) { if (!best && k.length >= 3 && (n.indexOf(k) === 0 || k.indexOf(n) === 0) && n.length >= 3) best = TOWNS[k]; });
+  return best;
+}
+function mapXY(lat, lon, W, H) {
+  var B = MAP_BOX;
+  return [(lon - B.lon0) / (B.lon1 - B.lon0) * W, (B.lat1 - lat) / (B.lat1 - B.lat0) * H];
+}
+REP.map = function () {
+  var mode = ST.rep.mapBy || 'avg', low = D.cfg.low;
+  var rows = pivot(X.valid, function (o) { return o.ra; });
+  var W = 300, H = Math.round(W * (MAP_BOX.lat1 - MAP_BOX.lat0) * 1.18 / (MAP_BOX.lon1 - MAP_BOX.lon0));
+  var placed = [], missing = [];
+  rows.forEach(function (r) { var t = townOf(r.key); if (t) { r.xy = mapXY(t[0], t[1], W, H); placed.push(r); } else missing.push(r); });
+  var maxN = Math.max.apply(null, rows.map(function (r) { return r.n; }).concat([1]));
+  var color = function (r) {
+    if (mode === 'days') { var d = daysAgo(r.last); return d > 30 ? 'var(--red)' : d > 14 ? 'var(--yellow)' : 'var(--green)'; }
+    if (r.avg === null) return 'var(--ink-3)';
+    return r.avg < low ? 'var(--red)' : r.avg < low + 8 ? 'var(--yellow)' : 'var(--green)';
+  };
+  var tipOf = function (r) { return r.key + '|ממוצע ' + f1(r.avg) + ' · ' + r.n + ' תצפיות|תצפית אחרונה ' + fmtD(r.last) + ' (' + ago(r.last) + ')'; };
+  var pts = IL_OUTLINE.map(function (p) { var q = mapXY(p[1], p[0], W, H); return q[0].toFixed(1) + ',' + q[1].toFixed(1); }).join(' ');
+  var svg = '<svg class="ilmap" viewBox="-10 -10 ' + (W + 20) + ' ' + (H + 20) + '" role="group" aria-label="מפת הרשויות: ' + placed.length + ' רשויות">' +
+    '<polygon class="il" points="' + pts + '"/>';
+  placed.slice().sort(function (a, b) { return b.n - a.n; }).forEach(function (r) {
+    var rad = 4 + 9 * Math.sqrt(r.n / maxN);
+    svg += '<circle class="pin" cx="' + r.xy[0].toFixed(1) + '" cy="' + r.xy[1].toFixed(1) + '" r="' + rad.toFixed(1) + '" style="fill:' + color(r) + '" tabindex="0" role="button" aria-label="' + esc(r.key) + '" data-act="dimRow" data-dim="ra" data-key="' + esc(r.key) + '" data-tip="' + esc(tipOf(r)) + '"/>';
+  });
+  svg += '</svg>';
+  var legend = mode === 'days'
+    ? [['var(--green)', 'עד שבועיים'], ['var(--yellow)', '15–30 ימים'], ['var(--red)', 'יותר מחודש']]
+    : [['var(--green)', low + 8 + ' ומעלה'], ['var(--yellow)', low + '–' + (low + 7)], ['var(--red)', 'מתחת ל-' + low]];
+  var side = rows.slice().sort(function (a, b) { return mode === 'days' ? (a.last < b.last ? -1 : 1) : ((a.avg === null ? 999 : a.avg) - (b.avg === null ? 999 : b.avg)); });
+  var h = '<div class="bar no-print">' + seg('mapBy', mode, [['avg', 'לפי ממוצע'], ['days', 'לפי זמן מאז תצפית']]) +
+    '<span class="cnt">' + placed.length + ' רשויות על המפה · גודל הנקודה = מספר התצפיות · לחיצה פותחת את התצפיות</span></div>';
+  h += '<div class="cols c21 map-cols"><div class="sheet"><div class="bd map-bd">' + svg +
+    '<div class="stack-legend">' + legend.map(function (l) { return '<span><i style="background:' + l[0] + '"></i>' + esc(l[1]) + '</span>'; }).join('') + '</div></div></div>' +
+    '<div class="sheet"><div class="hd"><h2>' + (mode === 'days' ? 'הכי הרבה זמן בלי תצפית' : 'הממוצע הנמוך ביותר') + '</h2></div>' + table('mapSide', [
+      { k: 'key', t: 'רשות', f: function (r) { return '<span class="dotc" style="background:' + color(r) + '"></span><b>' + esc(r.key) + '</b>'; } },
+      { k: 'avg', t: 'ממוצע', n: 1, f: function (r) { return scHtml(r.avg); } },
+      { k: 'n', t: 'תצפיות', n: 1 },
+      { k: 'last', t: 'אחרונה', f: function (r) { return '<span class="num">' + ago(r.last) + '</span>'; } }
+    ], side.slice(0, 12), { row: function (r) { return 'data-act="dimRow" data-dim="ra" data-key="' + esc(r.key) + '" tabindex="0"'; } }) + '</div></div>';
+  if (missing.length) h += '<div class="callout"><div class="x"><b>' + missing.length + ' רשויות שלא אותרו על המפה</b><br>' + missing.map(function (r) { return esc(r.key); }).join(', ') + '. המיקומים לפי שם — אפשר להוסיף שם לטבלה בקוד (src/js/map.js).</div></div>';
+  return h;
+};
+ACT.mapBy = function (el) { ST.rep.mapBy = el.dataset.val; render(); };
+
+/* ==========================================================================
    מסך הטיפול: התראות, המלצות, סיכון, בקרת נתונים, יומן שינויים
    ========================================================================== */
 VIEWS.care = function () {
@@ -3804,7 +3915,8 @@ ACT.logUndo = function (el, ev) {
    ========================================================================== */
 VIEWS.adm = function () {
   if (!D.user.isAdmin) return '<div class="sheet"><div class="empty"><b>המסך הזה פתוח למנהלי המערכת בלבד</b></div></div>';
-  return ph('ניהול', '') + tabs('adm', [['users', 'משתמשים והרשאות'], ['sys', 'מערכת']]) + ADM[ST.tab.adm]();
+  if (!ADM[ST.tab.adm]) ST.tab.adm = 'users';
+  return ph('ניהול', '') + tabs('adm', [['users', 'משתמשים והרשאות'], ['lists', 'רשימות'], ['usage', 'שימוש באתר'], ['sys', 'מערכת']]) + ADM[ST.tab.adm]();
 };
 var ADM = {};
 var ROLE_HELP = {
@@ -3905,7 +4017,8 @@ ADM.sys = function () {
   h += '<div class="sheet"><div class="hd"><h2>פעולות</h2></div><div class="bd"><div class="list" style="margin:0 -16px">' +
     sysRow('סנכרון קובץ השיוך', 'מושך מחדש את המש"קיות, המפקדות והמנה"דים מקובץ "כא גשרים". להריץ אחרי כל שינוי בקובץ.', 'sysSync', 'סנכרן עכשיו') +
     sysRow('רענון הנתונים', 'האתר שומר את הנתונים כמה דקות כדי לעבוד מהר. אם ערכת משהו ישירות בגיליון ואינך רואה אותו — רענן.', 'refresh', 'רענן') +
-    sysRow('מצגת חודשית', 'יוצר מצגת Google Slides מהגרפים שבגיליון "דשבורד", ושומר אותה לצד הקובץ.', 'sysPres', 'הפק מצגת') +
+    sysRow('מצגת חודשית מהאתר', 'מצגת Google Slides שנבנית ישירות מהתצפיות: מדדים, קריטריונים, רשויות, מגמה וציונים נמוכים. נשמרת לצד הקובץ.', 'deckOpen', 'הפק מצגת') +
+    sysRow('מצגת מהדשבורד', 'יוצר מצגת Google Slides מהגרפים שבגיליון "דשבורד", ושומר אותה לצד הקובץ.', 'sysPres', 'הפק מצגת') +
     (cfg.sheetUrl ? '<div class="li"><span class="t">הגיליון</span><span class="e"><a class="btn sm" href="' + esc(cfg.sheetUrl) + '" target="_blank" rel="noopener">' + ic('ext') + 'פתח</a></span><span class="m">מקום האחסון של כל הנתונים. לעבודה שוטפת אין צורך לפתוח אותו.</span></div>' : '') +
     '</div></div></div>';
   h += '<div class="cols c2"><div class="sheet"><div class="hd"><h2>כללי החישוב</h2><span class="note">מוגדרים בקוד הגיליון, תחת CFG</span></div><div class="bd"><dl class="kv">' +
@@ -4087,6 +4200,112 @@ VIEWS.a11y = function () {
     (c.email ? '<dt>מייל</dt><dd><a href="mailto:' + esc(c.email) + '" dir="ltr">' + esc(c.email) + '</a></dd>' : '') +
     (c.phone ? '<dt>טלפון</dt><dd dir="ltr" style="text-align:end">' + esc(c.phone) + '</dd>' : '') +
     '</dl></div></div>';
+};
+
+
+/* ---------- מצגת חודשית מנתוני האתר ---------- */
+ACT.deckOpen = function () {
+  var mons = monthly(X.valid).map(function (m) { return m.key; }).reverse();
+  if (!mons.length) { toast('אין עדיין תצפיות.', 'err'); return; }
+  openDlg({
+    title: 'מצגת חודשית',
+    html: '<div class="db"><p class="sub" style="margin-bottom:10px">המצגת נבנית מכל התצפיות בחודש שתבחר, מול החודש שלפניו. לוקח כחצי דקה.</p>' +
+      '<div class="fld"><label for="dkM">חודש</label><select id="dkM" class="in">' + mons.map(function (k) { return '<option value="' + k + '">' + esc(monthLabel(k)) + '</option>'; }).join('') + '</select></div></div>' +
+      '<div class="df"><button type="button" class="btn pri" data-act="deckGo">' + ic('doc') + 'הפק מצגת</button><button type="button" class="btn" data-act="dlgClose">ביטול</button></div>'
+  });
+};
+ACT.deckGo = function (el) {
+  var m = ($('#dkM') || {}).value;
+  el.disabled = true; el.textContent = 'מפיק…';
+  call('apiMonthDeck', m).then(function (r) {
+    closeDlg(null);
+    openDlg({ title: 'המצגת נוצרה', html: '<div class="db"><p>' + r.slides + ' שקפים על ' + esc(monthLabel(r.month)) + '. המצגת נשמרה לצד הגיליון בדרייב, ואפשר לערוך בה הכול.</p></div><div class="df"><a class="btn pri" href="' + esc(r.url) + '" target="_blank" rel="noopener">' + ic('ext') + 'פתח את המצגת</a><button type="button" class="btn" data-act="dlgClose">סגור</button></div>' });
+  }).catch(function (e) { el.disabled = false; el.textContent = 'הפק מצגת'; fail(e); });
+};
+
+/* ---------- רשימות: שיפטים, שיעורים, תפקידים, מתצפתים, מחזורים ---------- */
+var LISTS = [['shifts', 'שיפטים'], ['lessons', 'שיעורים בשיפט'], ['roles', 'תפקידי מתצפת'], ['observers', 'מתצפתים בתפקיד'], ['machzorim', 'מחזורים']];
+ADM.lists = function () {
+  var L = D.lists || {}, S = ST.lst || (ST.lst = { k: 'shifts', key: '' });
+  var needKey = S.k === 'lessons' || S.k === 'observers';
+  var keys = S.k === 'lessons' ? (L.shifts || []) : (S.k === 'observers' ? (L.roles || []) : []);
+  if (needKey && keys.indexOf(S.key) === -1) S.key = keys[0] || '';
+  var items = needKey ? ((S.k === 'lessons' ? L.lessons : L.observers) || {})[S.key] || [] : (L[S.k] || []);
+  var h = '<div class="callout"><div class="x">הרשימות שמופיעות בטופס ההזנה. הן נשמרות בגיליון "נתונים" — כל רשימה בעמודה משלה. הסרה מהרשימה לא משנה תצפיות שכבר הוזנו.</div></div>';
+  h += '<div class="bar"><select class="in" data-ch="lstK" aria-label="רשימה">' + LISTS.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === S.k ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select>' +
+    (needKey ? '<select class="in" data-ch="lstKey" aria-label="' + (S.k === 'lessons' ? 'שיפט' : 'תפקיד') + '">' + keys.map(function (k) { return '<option' + (k === S.key ? ' selected' : '') + '>' + esc(k) + '</option>'; }).join('') + '</select>' : '') +
+    '<span class="cnt">' + items.length + ' פריטים</span></div>';
+  h += '<div class="sheet"><div class="bd"><div class="lst">' + (items.length ? items.map(function (v) {
+    return '<span class="lst-i">' + esc(v) + '<button type="button" data-act="lstDel" data-v="' + esc(v) + '" aria-label="הסר ' + esc(v) + '">×</button></span>';
+  }).join('') : '<span class="muted">הרשימה ריקה</span>') + '</div>' +
+    '<div class="lst-add"><input id="lstNew" class="in" aria-label="פריט חדש" placeholder="' + (S.k === 'lessons' ? 'שם השיעור החדש' : 'פריט חדש') + '" maxlength="120">' +
+    '<button type="button" class="btn pri" data-act="lstAdd">' + ic('plus') + 'הוסף</button></div>' +
+    (S.k === 'shifts' || S.k === 'roles' ? '<p class="sub">' + (S.k === 'shifts' ? 'לשיפט חדש תיפתח גם עמודה לשיעורים שלו.' : 'לתפקיד חדש תיפתח גם עמודה למתצפתים בו.') + '</p>' : '') +
+    '</div></div>';
+  return h;
+};
+CH.lstK = function (el) { ST.lst = { k: el.value, key: '' }; render(); };
+CH.lstKey = function (el) { ST.lst.key = el.value; render(); };
+function lstCall(op, v, el) {
+  var S = ST.lst;
+  if (el) el.disabled = true;
+  return call('apiListEdit', S.k, S.key, op, v).then(function (r) {
+    D.lists = r.lists; render(); toast(op === 'add' ? 'נוסף: ' + v : 'הוסר: ' + v);
+  }).catch(function (e) { if (el) el.disabled = false; fail(e); });
+}
+ACT.lstAdd = function (el) {
+  var v = (($('#lstNew') || {}).value || '').trim();
+  if (!v) { toast('כתוב את הפריט החדש.', 'err'); return; }
+  lstCall('add', v, el);
+};
+ACT.lstDel = function (el) {
+  var v = el.dataset.v;
+  confirmBox({ title: 'הסרה מהרשימה', text: 'להסיר את "' + v + '"?\nתצפיות שכבר הוזנו לא ישתנו.', ok: 'הסר', danger: true })
+    .then(function (yes) { if (yes) lstCall('del', v, el); });
+};
+
+/* ---------- שימוש באתר ---------- */
+ADM.usage = function () {
+  var U = ST.usage;
+  if (!U) {
+    ST.usage = 'loading';
+    call('apiUsage').then(function (r) { ST.usage = r; if (ST.view === 'adm') render(); }).catch(function (e) { ST.usage = { err: cleanErr(e) }; if (ST.view === 'adm') render(); });
+    return '<div class="sheet"><div class="bd"><div class="spin">טוען…</div></div></div>';
+  }
+  if (U === 'loading') return '<div class="sheet"><div class="bd"><div class="spin">טוען…</div></div></div>';
+  if (U.err) return '<div class="sheet"><div class="empty">' + esc(U.err) + '</div></div>';
+  var cut = new Date(toD(D.today).getTime() - 29 * 86400000), cutK = cut.getFullYear() + '-' + ('0' + (cut.getMonth() + 1)).slice(-2) + '-' + ('0' + cut.getDate()).slice(-2);
+  var days = U.days.filter(function (d) { return d.d >= cutK; });
+  var tot = 0, m = 0, users = {}, today = 0;
+  days.forEach(function (d) {
+    tot += d.n; m += d.m;
+    if (d.d === D.today) today = Object.keys(d.u).length;
+    Object.keys(d.u).forEach(function (e) { var x = users[e] || (users[e] = { e: e, n: 0, days: 0, last: '' }); x.n += d.u[e]; x.days++; if (d.d > x.last) x.last = d.d; });
+  });
+  var ul = Object.keys(users).map(function (k) { return users[k]; });
+  var byEmail = {};
+  X.valid.forEach(function (o) { if (o.by && o.d >= cutK) byEmail[o.by] = (byEmail[o.by] || 0) + 1; });
+  ul.forEach(function (u) { u.obs = byEmail[u.e] || 0; });
+  var cells = [
+    '<div class="cell"><div class="k">כניסות ב-30 יום</div><div class="v">' + tot + '</div><div class="f">&nbsp;</div></div>',
+    '<div class="cell"><div class="k">משתמשים שונים</div><div class="v">' + ul.length + '</div><div class="f">&nbsp;</div></div>',
+    '<div class="cell"><div class="k">נכנסו היום</div><div class="v">' + today + '</div><div class="f">&nbsp;</div></div>',
+    '<div class="cell"><div class="k">מהטלפון</div><div class="v">' + (tot ? Math.round(m / tot * 100) + '%' : '—') + '</div><div class="f">&nbsp;</div></div>'
+  ];
+  var pts = [];
+  for (var i = 29; i >= 0; i--) {
+    var dt = new Date(toD(D.today).getTime() - i * 86400000), k = dt.getFullYear() + '-' + ('0' + (dt.getMonth() + 1)).slice(-2) + '-' + ('0' + dt.getDate()).slice(-2);
+    var rec = U.days.filter(function (d) { return d.d === k; })[0];
+    pts.push({ x: i % 5 === 0 ? k.slice(8) + '/' + k.slice(5, 7) : '', y: rec ? rec.n : 0, tip: (rec ? rec.n : 0) + ' כניסות|' + fmtD(k) + (rec ? '|' + Object.keys(rec.u).length + ' משתמשים' : '') });
+  }
+  return '<div class="ledger" style="--n:4">' + cells.join('') + '</div>' +
+    '<div class="sheet"><div class="hd"><h2>כניסות ביום</h2><span class="note">30 הימים האחרונים</span></div><div class="bd">' + colChart(pts, { label: 'כניסות ביום', h: 180, int: 1 }) + '</div></div>' +
+    '<div class="sheet"><div class="hd"><h2>לפי משתמש</h2><span class="note">נשמר רק מי ומתי, לא מה נצפה</span></div>' + (ul.length ? table('usage', [
+      { k: 'e', t: 'משתמש', f: function (u) { return '<span dir="ltr">' + esc(u.e) + '</span>'; } },
+      { k: 'n', t: 'כניסות', n: 1 }, { k: 'days', t: 'ימים פעילים', n: 1 },
+      { k: 'obs', t: 'תצפיות שהזין', n: 1 },
+      { k: 'last', t: 'כניסה אחרונה', f: function (u) { return '<span class="num">' + fmtD(u.last) + '</span>'; } }
+    ], ul, { sort: { k: 'n', d: 'd' } }) : '<div class="bd"><div class="muted">עוד אין נתוני שימוש.</div></div>') + '</div>';
 };
 
 /* ==========================================================================
@@ -4290,6 +4509,7 @@ function start() {
     if (!res || !res.ok) { noAccess(res); return; }
     var same = fromSnap && D && D.fromSnap && D.stamp === res.stamp && D.user.email === res.user.email;
     applyData(res);
+    call('apiPing', isWide() ? 'w' : 'm').catch(function () { });
     if (!fromSnap) showApp();
     else if (!same) {
       // הגיעו נתונים חדשים: מציירים מחדש, אבל לא באמצע טופס או חלון

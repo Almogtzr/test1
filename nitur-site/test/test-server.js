@@ -144,6 +144,50 @@ throws(() => S.call(OTHER, 'apiSetFeedback', [row1, fp1, 'כן']), /אין לך 
   throws(() => S.call(OBS, 'apiSaveTalk', [row1, 'אחרת|2026-01-01', 'x', false]), /השתנתה/, 'שיחת משוב: טביעת אצבע שגויה נדחית');
 }
 
+section('שימוש באתר');
+{
+  T.wb.props['W_USE_2020-01-01'] = JSON.stringify({ n: 5, u: {}, m: 0, w: 5 });
+  ok(S.call(OBS, 'apiPing', ['m']).ok && S.call(OBS, 'apiPing', ['m']).ok && S.call(ADMIN, 'apiPing', ['w']).ok, 'כניסות נרשמות');
+  ok(S.call('stranger@example.com', 'apiPing', ['w']).ok === false, 'מי שאין לו גישה לא נספר');
+  const us = S.call(ADMIN, 'apiUsage');
+  const d = us.days[us.days.length - 1];
+  ok(d.n === 3 && d.m === 2 && d.w === 1 && d.u[OBS] === 2 && d.u[ADMIN] === 1, 'ספירה ליום, למשתמש ולמכשיר');
+  ok(!us.days.some(x => x.d === '2020-01-01'), 'ימים ישנים (מעל 60) נמחקים');
+  throws(() => S.call(OBS, 'apiUsage'), /מנהל|הרשאה/, 'רק מנהל רואה את נתוני השימוש');
+}
+
+section('ניהול רשימות');
+{
+  const data = T.wb.getSheetByName('נתונים');
+  let L = S.call(ADMIN, 'apiListEdit', ['shifts', '', 'add', 'Shift2Test']).lists;
+  ok(L.shifts.indexOf('Shift2Test') >= 0 && data.getRange(1, 1, 1, data.getLastColumn()).getValues()[0].indexOf('Shift2Test') >= 0, 'שיפט חדש נוסף, עם עמודה לשיעורים שלו');
+  L = S.call(ADMIN, 'apiListEdit', ['lessons', 'Shift2Test', 'add', 'מפגש 1: בדיקה']).lists;
+  ok(L.lessons['Shift2Test'] && L.lessons['Shift2Test'][0] === 'מפגש 1: בדיקה', 'שיעור נוסף לשיפט החדש');
+  ok(S.call(ADMIN, 'apiInit').lists.shifts.indexOf('Shift2Test') >= 0, 'השינוי נראה מיד בטעינה (המטמון התרענן)');
+  throws(() => S.call(ADMIN, 'apiListEdit', ['shifts', '', 'add', 'Shift2Test']), /כבר ברשימה/, 'כפילות נדחית');
+  const roles0 = L.roles.length;
+  L = S.call(ADMIN, 'apiListEdit', ['observers', L.roles[0], 'add', 'מתצפת חדש']).lists;
+  ok(L.observers[L.roles[0]].indexOf('מתצפת חדש') >= 0, 'מתצפת נוסף לתפקיד');
+  L = S.call(ADMIN, 'apiListEdit', ['machzorim', '', 'del', "ה'"]).lists;
+  ok(L.machzorim.indexOf("ה'") === -1 && L.machzorim.indexOf("ו'") >= 0, 'הסרת מחזור, והשאר נשארים בסדר');
+  L = S.call(ADMIN, 'apiListEdit', ['shifts', '', 'del', 'Shift2Test']).lists;
+  ok(L.shifts.indexOf('Shift2Test') === -1 && L.roles.length === roles0, 'הסרת שיפט');
+  throws(() => S.call(ADMIN, 'apiListEdit', ['shifts', '', 'del', 'לא קיים']), /לא נמצא/, 'הסרה של משהו שלא קיים');
+  throws(() => S.call(OBS, 'apiListEdit', ['shifts', '', 'add', 'x']), /מנהל|הרשאה/, 'רק מנהל עורך רשימות');
+}
+
+section('מצגת חודשית מהאתר');
+{
+  const r = S.call(ADMIN, 'apiMonthDeck', ['']);
+  const deck = T.wb.decks[T.wb.decks.length - 1];
+  ok(r.ok && /presentation/.test(r.url) && r.slides >= 5, 'נוצרה מצגת עם ' + r.slides + ' שקפים');
+  ok(deck.slides[0].texts.indexOf('ניטור תצפיות') >= 0 && deck.slides[1].texts.some(t => /תצפיות/.test(t)), 'שער ומדדים');
+  ok(deck.slides[2].texts.indexOf('שליטה בחומרים') >= 0, 'שקף קריטריונים עם שמות הקריטריונים');
+  ok(deck.slides.some(s => s.texts.some(t => /ציונים נמוכים החודש/.test(t))), 'שקף ציונים נמוכים');
+  throws(() => S.call(ADMIN, 'apiMonthDeck', ['2019-01']), /אין תצפיות/, 'חודש בלי תצפיות');
+  throws(() => S.call(OBS, 'apiMonthDeck', ['']), /מנהל|הרשאה/, 'רק מנהל מפיק מצגת');
+}
+
 section('משתמשים ותפקידים');
 let us = S.call(ADMIN, 'apiUsers');
 ok(us.users.length === 1 && us.users[0].email === ADMIN && us.users[0].fixed, 'המנהל הקבוע היחיד (אלמוג) מוצג');

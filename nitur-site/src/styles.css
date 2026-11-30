@@ -701,3 +701,19 @@ body.stale .busy::after{content:"";position:absolute;inset-block:0;width:40%;bac
 
 .auto-st{font-size:12px;color:var(--ink-3);min-height:0}
 .auto-st:empty{display:none}
+
+/* ניהול רשימות */
+.lst{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.lst-i{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--rule);border-radius:99px;padding:3px 4px 3px 12px;background:var(--wash);font-size:14px}
+.lst-i button{border:0;background:none;width:26px;height:26px;border-radius:50%;color:var(--ink-3);font-size:17px;line-height:1}
+.lst-i button:hover{background:var(--red-wash);color:var(--red)}
+.lst-add{display:flex;gap:8px;max-width:520px}
+.lst-add .in{flex:1}
+
+/* מפת רשויות */
+.map-bd{display:flex;flex-direction:column;align-items:center}
+.ilmap{width:100%;max-width:330px;max-height:640px;display:block}
+.ilmap .il{fill:var(--g-green-wash);stroke:var(--g-green);stroke-width:1.2}
+.ilmap .pin{stroke:var(--sheet);stroke-width:1.5;fill-opacity:.85;cursor:pointer}
+.ilmap .pin:hover,.ilmap .pin:focus{stroke:var(--ink);stroke-width:2;outline:none}
+.dotc{display:inline-block;width:10px;height:10px;border-radius:50%;margin-inline-end:6px;vertical-align:middle}

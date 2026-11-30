@@ -206,7 +206,18 @@ function makeEnv(wb, state) {
         everyDays: n => { t.spec.every = n + 'd'; return b; }, atHour: h => { t.spec.hour = h; return b; }, onWeekDay: d => { t.spec.day = d; return b; },
         inTimezone: z => { t.spec.tz = z; return b; }, nearMinute: () => b, create: () => { wb.triggers.push(t); return { getUniqueId: () => t.id }; } }; return b; }
     },
-    SlidesApp: chain({}), Charts: chain({ ChartType: {} }), Logger: { log: () => {} }
+    SlidesApp: chain({
+      PredefinedLayout: { BLANK: 'BLANK' }, ShapeType: { RECTANGLE: 'RECTANGLE' }, ParagraphAlignment: { END: 'END' },
+      create: name => {
+        const any = new Proxy(function () {}, { get: (t, k) => (k === 'then' || typeof k === 'symbol') ? undefined : any, apply: () => any });
+        const P = { name, slides: [] }; if (!Object.prototype.hasOwnProperty.call(wb, 'decks')) wb.decks = []; wb.decks.push(P);
+        const id = 'DECK' + wb.decks.length;
+        return { getSlides: () => P.slides.map(() => ({ remove: () => {} })),
+          appendSlide: () => { const sl = { texts: [], shapes: 0 }; P.slides.push(sl);
+            return { insertTextBox: t => { sl.texts.push(String(t)); return any; }, insertShape: () => { sl.shapes++; return any; }, getBackground: () => any }; },
+          saveAndClose: () => {}, getId: () => id, getUrl: () => 'https://docs.google.com/presentation/d/' + id };
+      }
+    }), Charts: chain({ ChartType: {} }), Logger: { log: () => {} }
   };
 }
 
