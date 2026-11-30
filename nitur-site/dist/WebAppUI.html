@@ -2867,6 +2867,7 @@ ACT.userDel = function (el) {
 
 ADM.sys = function () {
   var cfg = D.cfg, h = '';
+  h += autoHtml();
   h += '<div class="sheet"><div class="hd"><h2>פעולות</h2></div><div class="bd"><div class="list" style="margin:0 -16px">' +
     sysRow('סנכרון קובץ השיוך', 'מושך מחדש את המש"קיות, המפקדות והמנה"דים מקובץ "כא גשרים". להריץ אחרי כל שינוי בקובץ.', 'sysSync', 'סנכרן עכשיו') +
     sysRow('רענון הנתונים', 'האתר שומר את הנתונים כמה דקות כדי לעבוד מהר. אם ערכת משהו ישירות בגיליון ואינך רואה אותו — רענן.', 'refresh', 'רענן') +
@@ -2898,6 +2899,59 @@ ACT.sysPres = function (el) {
     el.disabled = false; el.textContent = 'הפק מצגת';
     openDlg({ title: 'המצגת נוצרה', html: '<div class="db"><p>המצגת נשמרה לצד הגיליון בדרייב.</p></div><div class="df"><a class="btn pri" href="' + esc(r.url) + '" target="_blank" rel="noopener">' + ic('ext') + 'פתח את המצגת</a><button type="button" class="btn" data-act="dlgClose">סגור</button></div>' });
   }).catch(function (e) { el.disabled = false; el.textContent = 'הפק מצגת'; fail(e); });
+};
+
+
+/* ---------- אוטומציות ---------- */
+function autoHtml() {
+  var A = ST.auto;
+  if (!A) { loadAuto(); return '<div class="sheet"><div class="hd"><h2>אוטומציות</h2></div><div class="bd"><div class="spin">טוען…</div></div></div>'; }
+  if (A.err) return '<div class="sheet"><div class="hd"><h2>אוטומציות</h2></div><div class="bd"><div class="muted">' + esc(A.err) + '</div></div></div>';
+  var on = A.jobs.every(function (j) { return j.on; }), some = A.jobs.some(function (j) { return j.on; });
+  var h = '<div class="sheet"><div class="hd"><h2>אוטומציות</h2><span class="note">רצות בחשבון שלך, גם כשהאתר סגור</span><span class="sp"></span>' +
+    '<button type="button" class="btn sm' + (on ? '' : ' pri') + '" data-act="autoSet" data-on="' + (on ? '0' : '1') + '">' + (on ? 'כבה אוטומציות' : (some ? 'הפעל את כולן' : 'הפעל אוטומציות')) + '</button></div>' +
+    '<div class="bd flush"><div class="list">';
+  A.jobs.forEach(function (j) {
+    var run = j.name === 'wJobDaily' ? 'הרץ עכשיו' : (j.name === 'wJobWeekly' ? 'שלח עכשיו' : '');
+    h += '<div class="li"><span class="t">' + esc(j.label) + '</span><span class="e"><span class="chip ' + (j.on ? 'green' : 'plain') + '">' + (j.on ? 'פעיל' : 'כבוי') + '</span>' +
+      (run ? ' <button type="button" class="btn sm" data-act="autoRun" data-n="' + esc(j.name) + '">' + run + '</button>' : '') + '</span>' +
+      '<span class="m"><span>' + esc(j.when) + '</span><span>' + (j.last ? 'הרצה אחרונה: ' + esc(j.last.t) + (j.last.info ? ' · ' + esc(j.last.info) : '') : 'עוד לא רצה') + '</span></span></div>';
+  });
+  h += '</div></div><div class="bd"><p class="sub">' +
+    '<b>חימום נתונים</b> — טוען את הנתונים מראש, כדי שהאתר ייפתח מהר. ' +
+    '<b>תזכורות</b> — מייל למי שהזין תצפית, 3 ימים אחריה ואז כל 3 ימים (עד יום 12), אם הטיוטה לא הסתיימה או שהמשוב לא סומן כהועבר. ' +
+    '<b>סיכום שבועי</b> — מייל אליך ביום ראשון, וגיבוי של הגיליון לתיקייה "גיבויים — ניטור תצפיות" בדרייב שלך. ' +
+    'ההרצות המתוזמנות הקיימות של הגיליון לא מושפעות.</p></div></div>';
+  return h;
+}
+function loadAuto() {
+  if (ST._autoLoading) return;
+  ST._autoLoading = true;
+  call('apiAutoStatus').then(function (r) { ST.auto = r; }).catch(function (e) { ST.auto = { err: cleanErr(e) }; })
+    .then(function () { ST._autoLoading = false; if (ST.view === 'adm') render(); });
+}
+ACT.autoSet = function (el) {
+  var on = el.dataset.on === '1';
+  var go2 = function () {
+    el.disabled = true;
+    call('apiAutoSet', on).then(function (r) { ST.auto = r; render(); toast(on ? 'האוטומציות הופעלו' : 'האוטומציות כובו'); })
+      .catch(function (e) { el.disabled = false; fail(e); });
+  };
+  if (on) go2();
+  else confirmBox({ title: 'כיבוי אוטומציות', text: 'התזכורות, הסיכום השבועי, הגיבוי והחימום יפסיקו לרוץ. להמשיך?', ok: 'כבה' }).then(function (y) { if (y) go2(); });
+};
+ACT.autoRun = function (el) {
+  var n = el.dataset.n;
+  var text = n === 'wJobDaily' ? 'יישלחו עכשיו מיילים של תזכורת לכל מי שיש לו תצפית שמחכה לפעולה.' : 'יישלח אליך עכשיו הסיכום השבועי, ויישמר גיבוי של הגיליון בדרייב.';
+  confirmBox({ title: 'הרצה עכשיו', text: text, ok: 'הרץ' }).then(function (y) {
+    if (!y) return;
+    el.disabled = true;
+    call('apiAutoRun', n).then(function (r) {
+      var x = r.result || {};
+      toast(n === 'wJobDaily' ? 'נשלחו ' + (x.sent || 0) + ' תזכורות' : (x.backup ? 'הסיכום נשלח והגיבוי נשמר' : 'הסיכום נשלח. הגיבוי נכשל: ' + (x.backupError || '')), x.backupError ? 'err' : '');
+      ST.auto = null; render();
+    }).catch(function (e) { el.disabled = false; fail(e); });
+  });
 };
 
 /* ==========================================================================

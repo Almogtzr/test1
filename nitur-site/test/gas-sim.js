@@ -107,7 +107,8 @@ class Range {
 }
 
 class Workbook {
-  constructor() { this.sheets = {}; this.order = []; this.props = {}; this.cache = {}; this.mail = []; this.cacheExp = {}; this.driveCalls = 0; this.mailFails = ''; this.mailQuota = 100; this.tz = ''; this.__proxy = chain(this); return this.__proxy; }
+  constructor() { this.sheets = {}; this.order = []; this.props = {}; this.cache = {}; this.mail = []; this.cacheExp = {}; this.driveCalls = 0; this.drive = { folders: [], copies: [] }; this.driveFails = ''; this.trigSeq = 0;
+    this.triggers = [{ fn: 'dailyMaintenance', id: 'OWN1', spec: { hour: 5 } }, { fn: 'onEditInstalled', id: 'OWN2', spec: {} }]; this.mailFails = ''; this.mailQuota = 100; this.tz = ''; this.__proxy = chain(this); return this.__proxy; }
   add(sh) { this.sheets[sh.getName()] = sh; this.order.push(sh.getName()); return sh; }
   getSheetByName(n) { return this.sheets[n] || null; }
   insertSheet(n) { return this.add(new Sheet(n, [[]], 1000, 26)); }
@@ -179,9 +180,23 @@ function makeEnv(wb, state) {
       sendEmail: o => { if (wb.mailFails) throw new Error(wb.mailFails); wb.mail.push(JSON.parse(JSON.stringify(o))); },
       getRemainingDailyQuota: () => wb.mailQuota
     },
-    DriveApp: { getFileById: () => { wb.driveCalls++; return { getLastUpdated: () => new Date(MTIME) }; } },
+    DriveApp: {
+      getFileById: () => { wb.driveCalls++; return { getLastUpdated: () => new Date(MTIME),
+        makeCopy: (name, folder) => { if (wb.driveFails) throw new Error(wb.driveFails); const f = { name, folder: folder.name, url: 'https://docs.google.com/spreadsheets/d/COPY' + wb.drive.copies.length }; wb.drive.copies.push(f); return { getUrl: () => f.url, getName: () => name }; } }; },
+      getFoldersByName: name => { const l = wb.drive.folders.filter(f => f.name === name); let i = 0; return { hasNext: () => i < l.length, next: () => l[i++] }; },
+      createFolder: name => { const f = { name }; wb.drive.folders.push(f); return f; }
+    },
     HtmlService: chain({ createHtmlOutputFromFile: anyChain, createHtmlOutput: anyChain, XFrameOptionsMode: { ALLOWALL: 1 } }),
-    ScriptApp: chain({ getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/FAKE/exec' }) }),
+    ScriptApp: {
+      getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/FAKE/exec' }),
+      WeekDay: { SUNDAY: 'SUNDAY', MONDAY: 'MONDAY' },
+      getProjectTriggers: () => wb.triggers.map(t => ({ getHandlerFunction: () => t.fn, getUniqueId: () => t.id, _t: t })),
+      deleteTrigger: x => { wb.triggers = wb.triggers.filter(t => t !== x._t); },
+      newTrigger: fn => { const t = { fn: fn, id: 'T' + (++wb.trigSeq), spec: {} }; const b = {
+        timeBased: () => b, everyMinutes: n => { t.spec.every = n + 'm'; return b; }, everyHours: n => { t.spec.every = n + 'h'; return b; },
+        everyDays: n => { t.spec.every = n + 'd'; return b; }, atHour: h => { t.spec.hour = h; return b; }, onWeekDay: d => { t.spec.day = d; return b; },
+        inTimezone: z => { t.spec.tz = z; return b; }, nearMinute: () => b, create: () => { wb.triggers.push(t); return { getUniqueId: () => t.id }; } }; return b; }
+    },
     SlidesApp: chain({}), Charts: chain({ ChartType: {} }), Logger: { log: () => {} }
   };
 }

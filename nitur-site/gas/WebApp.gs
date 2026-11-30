@@ -533,7 +533,8 @@ function wApiMap_() {
     apiInit: apiInit, apiRefresh: apiRefresh, apiObservation: apiObservation, apiSave: apiSave,
     apiSetFeedback: apiSetFeedback, apiDelete: apiDelete, apiLog: apiLog, apiUsers: apiUsers,
     apiUserSave: apiUserSave, apiUserDelete: apiUserDelete, apiSyncRoster: apiSyncRoster,
-    apiPresentation: apiPresentation, apiSendFeedback: apiSendFeedback
+    apiPresentation: apiPresentation, apiSendFeedback: apiSendFeedback,
+    apiAutoStatus: apiAutoStatus, apiAutoSet: apiAutoSet, apiAutoRun: apiAutoRun
   };
 }
 
@@ -1812,4 +1813,209 @@ function apiSendFeedback(row, fp, to, markPassed) {
     fb = res.fb; fd = res.fd;
   }
   return { ok: true, to: email, fb: fb, fd: fd };
+}
+
+
+
+/* ============================================================================
+   אוטומציות
+   ----------------------------------------------------------------------------
+   שלוש הרצות מתוזמנות, שהמנהל מפעיל בלחיצה במסך הניהול (האתר רץ בתור
+   בעל הסקריפט, ולכן הן נוצרות בחשבון שלו):
+
+     wJobWarm    כל 10 דקות   מחמם את המטמון, כדי שהפתיחה תהיה מהירה
+     wJobDaily   כל יום 07:00  תזכורות: טיוטה פתוחה / משוב שלא סומן,
+                                3 ימים אחרי התצפית ואז כל 3 ימים (עד יום 12)
+     wJobWeekly  ראשון 07:00   סיכום שבועי במייל למנהל, וגיבוי של הגיליון
+
+   הן לא נוגעות בשום הרצה מתוזמנת אחרת (הטריגר היומי של 05:00 וטריגר
+   העריכה נשארים כמו שהם). כיבוי מוחק רק את שלוש אלה, לפי שם הפונקציה.
+   ============================================================================ */
+
+const W_JOBS = [
+  ['wJobWarm', 'חימום נתונים', 'כל 10 דקות'],
+  ['wJobDaily', 'תזכורות למתצפתים', 'כל יום ב-07:00'],
+  ['wJobWeekly', 'סיכום שבועי וגיבוי', 'כל יום ראשון ב-07:00']
+];
+const W_REMIND = { FIRST: 3, EVERY: 3, LAST: 12 };
+const W_BACKUP_FOLDER = 'גיבויים — ניטור תצפיות';
+
+function wJobMark_(name, info) {
+  try {
+    wProps_().setProperty('W_JOB_' + name, JSON.stringify({
+      t: Utilities.formatDate(new Date(), wTz_(), 'yyyy-MM-dd HH:mm'), info: info || '' }));
+  } catch (err) {}
+}
+
+function wJobLast_(name) {
+  try { return JSON.parse(wProps_().getProperty('W_JOB_' + name) || 'null'); } catch (err) { return null; }
+}
+
+function wSiteUrl_() {
+  try { return ScriptApp.getService().getUrl() || ''; } catch (err) { return ''; }
+}
+
+function wDays_(fromIso, toIso) {
+  const a = Date.UTC(+fromIso.slice(0, 4), +fromIso.slice(5, 7) - 1, +fromIso.slice(8, 10));
+  const b = Date.UTC(+toIso.slice(0, 4), +toIso.slice(5, 7) - 1, +toIso.slice(8, 10));
+  return Math.round((b - a) / 86400000);
+}
+
+/* ---- חימום ---- */
+function wJobWarm() {
+  wObs_(); wRoster_(); wLists_(); wUsersMap_();
+  wJobMark_('wJobWarm', '');
+}
+
+/* ---- תזכורות ---- */
+function wRemindDue_(age) {
+  return age >= W_REMIND.FIRST && age <= W_REMIND.LAST && (age - W_REMIND.FIRST) % W_REMIND.EVERY === 0;
+}
+
+function wRunReminders_() {
+  const tz = wTz_();
+  const today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  const by = {};
+  wReadObs_().forEach(function (o) {
+    if (!o.by || o.by.indexOf('@') < 0 || !o.d) return;
+    const age = wDays_(o.d, today);
+    if (!wRemindDue_(age)) return;
+    let why = '';
+    if (!o.dn) why = 'הטיוטה עוד לא הסתיימה';
+    else if (o.fb !== 'כן') why = 'המשוב עוד לא סומן כהועבר';
+    if (!why) return;
+    (by[o.by] = by[o.by] || []).push({ o: o, why: why, age: age });
+  });
+  const url = wSiteUrl_();
+  let sent = 0;
+  Object.keys(by).forEach(function (to) {
+    if (MailApp.getRemainingDailyQuota() < 1) return;
+    const items = by[to];
+    const li = items.map(function (x) {
+      return '<li><b>' + wEsc_(x.o.m) + '</b> · ' + wEsc_(Utilities.formatDate(wDate_(x.o.d, tz), tz, 'dd/MM/yyyy')) +
+        ' — ' + wEsc_(x.why) + ' (' + x.age + ' ימים)</li>';
+    }).join('');
+    MailApp.sendEmail({
+      to: to, name: WEB.TITLE,
+      subject: 'תזכורת: ' + (items.length === 1 ? 'תצפית אחת מחכה לך' : items.length + ' תצפיות מחכות לך'),
+      htmlBody: '<div dir="rtl" style="font-family:Arial,sans-serif;font-size:14px;color:#17252F;line-height:1.6">' +
+        'שלום,<br>אלה התצפיות שהזנת ועדיין דורשות פעולה:<ul>' + li + '</ul>' +
+        (url ? '<a href="' + wEsc_(url) + '" style="color:#1C5CAB">לאתר ניטור התצפיות</a><br><br>' : '') +
+        '<span style="color:#6B7985;font-size:12px">תזכורת אוטומטית, נשלחת 3 ימים אחרי התצפית ואז כל 3 ימים, עד שהפעולה מסומנת באתר.</span></div>'
+    });
+    sent++;
+  });
+  return { sent: sent, items: Object.keys(by).reduce(function (n, k) { return n + by[k].length; }, 0) };
+}
+
+function wJobDaily() {
+  const r = wRunReminders_();
+  wJobMark_('wJobDaily', r.sent + ' תזכורות');
+  return r;
+}
+
+/* ---- סיכום שבועי וגיבוי ---- */
+function wWeekly_() {
+  const tz = wTz_();
+  const today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  const all = wReadObs_();
+  const week = all.filter(function (o) { return o.d && wDays_(o.d, today) >= 0 && wDays_(o.d, today) < 7; });
+  const scored = week.filter(function (o) { return o.s !== null; });
+  const avg = scored.length ? Math.round(scored.reduce(function (a, o) { return a + o.s; }, 0) / scored.length * 10) / 10 : null;
+  const low = scored.filter(function (o) { return o.s < CFG.LOW_SCORE; });
+  const lateFb = all.filter(function (o) { return o.dn && o.fb !== 'כן' && o.d && wDays_(o.d, today) > CFG.FEEDBACK_DAYS; });
+  const drafts = all.filter(function (o) { return !o.dn && o.d && wDays_(o.d, today) >= W_REMIND.FIRST; });
+  const last = {};
+  all.forEach(function (o) { if (o.m && o.d && (!last[o.m] || o.d > last[o.m])) last[o.m] = o.d; });
+  const names = {};
+  wRoster_().forEach(function (r) { if (!r.sus) names[r.n] = true; });
+  const stale = Object.keys(names).filter(function (n) { return !last[n] || wDays_(last[n], today) > CFG.STALE_DAYS; });
+  const obsv = {};
+  week.forEach(function (o) { if (o.ob) obsv[o.ob] = (obsv[o.ob] || 0) + 1; });
+  const top = Object.keys(obsv).sort(function (a, b) { return obsv[b] - obsv[a]; }).slice(0, 5);
+  return { week: week.length, done: week.filter(function (o) { return o.dn; }).length, avg: avg, low: low,
+           lateFb: lateFb.length, drafts: drafts.length, stale: stale, top: top.map(function (n) { return [n, obsv[n]]; }) };
+}
+
+function wBackup_() {
+  const ss = SpreadsheetApp.getActive();
+  const it = DriveApp.getFoldersByName(W_BACKUP_FOLDER);
+  const folder = it.hasNext() ? it.next() : DriveApp.createFolder(W_BACKUP_FOLDER);
+  const name = ss.getName() + ' — גיבוי ' + Utilities.formatDate(new Date(), wTz_(), 'yyyy-MM-dd');
+  const copy = DriveApp.getFileById(ss.getId()).makeCopy(name, folder);
+  return { name: name, url: copy.getUrl() };
+}
+
+function wJobWeekly() {
+  let bk = null, bkErr = '';
+  try { bk = wBackup_(); } catch (err) { bkErr = (err && err.message) || String(err); }
+  const w = wWeekly_();
+  const url = wSiteUrl_();
+  const row = function (k, v, bad) {
+    return '<tr><td style="padding:5px 12px;color:#465763">' + wEsc_(k) + '</td><td style="padding:5px 12px;font-weight:bold' +
+      (bad ? ';color:#B42828' : '') + '">' + wEsc_(v) + '</td></tr>';
+  };
+  const html = '<div dir="rtl" style="font-family:Arial,sans-serif;font-size:14px;color:#17252F;line-height:1.6;max-width:640px">' +
+    '<div style="color:#4A6A45;font-size:13px">תוכנית גשרים · מדעי המחשב</div>' +
+    '<h2 style="margin:4px 0 12px">סיכום שבועי — ניטור תצפיות</h2>' +
+    '<table style="border-collapse:collapse;border:1px solid #D9E0DE">' +
+    row('תצפיות ב-7 הימים האחרונים', String(w.week)) +
+    row('מתוכן הסתיימו', String(w.done)) +
+    row('ממוצע ציונים השבוע', w.avg === null ? '—' : String(w.avg)) +
+    row('ציונים מתחת ל-' + CFG.LOW_SCORE, String(w.low.length), w.low.length > 0) +
+    row('משובים באיחור (מעל ' + CFG.FEEDBACK_DAYS + ' ימים)', String(w.lateFb), w.lateFb > 0) +
+    row('טיוטות פתוחות מעל 3 ימים', String(w.drafts), w.drafts > 0) +
+    row('מש"קיות שלא נצפו מעל ' + CFG.STALE_DAYS + ' ימים', String(w.stale.length), w.stale.length > 0) +
+    '</table>' +
+    (w.low.length ? '<h3 style="font-size:15px;margin:16px 0 4px">ציונים נמוכים השבוע</h3><ul>' +
+      w.low.map(function (o) { return '<li>' + wEsc_(o.m) + ' — ' + o.s + (o.ob ? ' (' + wEsc_(o.ob) + ')' : '') + '</li>'; }).join('') + '</ul>' : '') +
+    (w.top.length ? '<h3 style="font-size:15px;margin:16px 0 4px">המתצפתים הפעילים השבוע</h3><ul>' +
+      w.top.map(function (t) { return '<li>' + wEsc_(t[0]) + ' — ' + t[1] + '</li>'; }).join('') + '</ul>' : '') +
+    (w.stale.length ? '<h3 style="font-size:15px;margin:16px 0 4px">לא נצפו זמן רב</h3><div>' + w.stale.slice(0, 20).map(wEsc_).join(' · ') +
+      (w.stale.length > 20 ? ' ועוד ' + (w.stale.length - 20) : '') + '</div>' : '') +
+    '<p style="margin-top:16px">' + (bk ? 'גיבוי השבוע נשמר: <a href="' + wEsc_(bk.url) + '">' + wEsc_(bk.name) + '</a>' : 'הגיבוי נכשל: ' + wEsc_(bkErr)) + '</p>' +
+    (url ? '<a href="' + wEsc_(url) + '" style="color:#1C5CAB">לאתר ניטור התצפיות</a>' : '') + '</div>';
+  let sent = 0;
+  (WEB.ADMINS || []).forEach(function (to) {
+    if (MailApp.getRemainingDailyQuota() < 1) return;
+    MailApp.sendEmail({ to: to, name: WEB.TITLE, subject: 'סיכום שבועי — ניטור תצפיות', htmlBody: html });
+    sent++;
+  });
+  wJobMark_('wJobWeekly', (bk ? 'גיבוי נשמר' : 'הגיבוי נכשל') + ' · סיכום נשלח');
+  return { sent: sent, backup: bk, backupError: bkErr, summary: { week: w.week, low: w.low.length, lateFb: w.lateFb, stale: w.stale.length } };
+}
+
+/* ---- ניהול מהאתר (מנהל בלבד) ---- */
+function apiAutoStatus() {
+  wNeedAdmin_();
+  const have = {};
+  ScriptApp.getProjectTriggers().forEach(function (t) { have[t.getHandlerFunction()] = true; });
+  return {
+    jobs: W_JOBS.map(function (j) { return { name: j[0], label: j[1], when: j[2], on: !!have[j[0]], last: wJobLast_(j[0]) }; }),
+    admins: WEB.ADMINS
+  };
+}
+
+function apiAutoSet(on) {
+  wNeedAdmin_();
+  const mine = {};
+  W_JOBS.forEach(function (j) { mine[j[0]] = true; });
+  // מוחקים רק את ההרצות של האתר, לפי שם הפונקציה. שום הרצה אחרת לא נוגעים בה.
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (mine[t.getHandlerFunction()]) ScriptApp.deleteTrigger(t);
+  });
+  if (on) {
+    const tz = wTz_();
+    ScriptApp.newTrigger('wJobWarm').timeBased().everyMinutes(10).create();
+    ScriptApp.newTrigger('wJobDaily').timeBased().atHour(7).everyDays(1).inTimezone(tz).create();
+    ScriptApp.newTrigger('wJobWeekly').timeBased().onWeekDay(ScriptApp.WeekDay.SUNDAY).atHour(7).inTimezone(tz).create();
+  }
+  return apiAutoStatus();
+}
+
+function apiAutoRun(name) {
+  wNeedAdmin_();
+  if (name === 'wJobDaily') return { ok: true, result: wJobDaily() };
+  if (name === 'wJobWeekly') return { ok: true, result: wJobWeekly() };
+  throw new Error('הרצה לא מוכרת.');
 }
