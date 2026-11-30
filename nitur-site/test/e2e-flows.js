@@ -681,6 +681,19 @@ async function rateAll(p, vals) {
     allErrors.push(...s24.errors); await s24.ctx.close();
   }
 
+  sec('תיק אישי בכרטיס המש"קית');
+  {
+    const s26 = await open({ browser, T, S }); const p = s26.page;
+    await p.evaluate(() => { const n = Object.keys(X.byMash).sort((a, b) => X.byMash[b].length - X.byMash[a].length)[0]; go('card', { n }); }); await settle(p);
+    await p.waitForSelector('.pf-time li');
+    const n = await p.evaluate(() => X.byMash[ST.p.n].filter(o => o.dn).length);
+    ok(await p.locator('.pf-time li').count() === n, 'ציר הזמן מציג את כל התצפיות שהסתיימו');
+    ok(await p.locator('.pf-c').count() >= 5 && /←/.test(await txt(p, '.pf-trend')), 'מגמה לכל קריטריון');
+    await p.click('.pf-time li .lnk >> nth=0'); await settle(p);
+    ok(await p.evaluate(() => ST.view) === 'obs', 'לחיצה על תאריך פותחת את התצפית');
+    allErrors.push(...s26.errors); await s26.ctx.close();
+  }
+
   sec('הזרקת קוד');
   const T2 = build({ obs: 4, edge: false });
   T2.wb.getSheetByName('ניטור תצפיות').getRange(5, 3).setValue('<img src=x onerror="window.__xss=1">');

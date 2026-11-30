@@ -571,7 +571,8 @@ function wApiMap_() {
     apiRestore: apiRestore,
     apiUpdateCheck: apiUpdateCheck, apiUpdateApply: apiUpdateApply, apiUpdateRollback: apiUpdateRollback,
     apiManhadEmails: apiManhadEmails, apiManhadEmailsSave: apiManhadEmailsSave,
-    apiBestList: apiBestList, apiBestAdd: apiBestAdd, apiBestDelete: apiBestDelete
+    apiBestList: apiBestList, apiBestAdd: apiBestAdd, apiBestDelete: apiBestDelete,
+    apiPersonFile: apiPersonFile
   };
 }
 
@@ -2519,4 +2520,32 @@ function apiBestDelete(id) {
   if (!sh || !(n >= 2) || n > sh.getLastRow()) throw new Error('הרשומה לא נמצאה.');
   sh.deleteRow(n);
   return apiBestList();
+}
+
+
+
+/* ============================================================================
+   תיק אישי למש"קית: כל התצפיות עליה עם המשוב המילולי, היעדים והמעקב,
+   בקריאה אחת (במקום קריאה לכל תצפית).
+   ============================================================================ */
+function apiPersonFile(name) {
+  const u = wNeed_();
+  const n = wS_(name);
+  if (!n) throw new Error('חסר שם מש"קית.');
+  const sh = wSheet_(), C = wCols_(sh), tz = wTz_();
+  const mine = wMineSet_(u, wRoster_());
+  const rows = wObs_().filter(function (o) { return o.m === n && wCanSee_(u, o, mine); });
+  if (!rows.length) return { name: n, items: [] };
+  const first = Math.min.apply(null, rows.map(function (o) { return o.r; }));
+  const last = Math.max.apply(null, rows.map(function (o) { return o.r; }));
+  const vals = sh.getRange(first, 1, last - first + 1, C.width).getValues();
+  const items = rows.map(function (o) {
+    const r = vals[o.r - first];
+    const cur = wRowToObs_(r, C, o.r, tz);
+    if (!cur || cur.m !== n) return null;
+    const x = wDetail_(r, C, cur);
+    return { r: cur.r, d: cur.d, ob: cur.ob, s: cur.s, sm: cur.sm, c: cur.c, dn: cur.dn, fo: cur.fo, fd: cur.fd,
+             keep: x.keep, improve: x.improve, goals: x.goals, followNote: x.followNote };
+  }).filter(Boolean).sort(function (a, b) { return a.d < b.d ? -1 : (a.d > b.d ? 1 : a.r - b.r); });
+  return { name: n, items: items };
 }

@@ -106,6 +106,7 @@ VIEWS.card = function () {
     hbars(cfg.criteria.map(function (c, i) { return { l: c.label, v: st.ca[i], ref: X.nat.ca[i], tip: f2(st.ca[i]) + '|' + c.label + '|ממוצע כללי ' + f2(X.nat.ca[i]) }; }), 5) +
     '<div class="legend"><span><i></i>' + esc(name) + '</span><span><i class="rf"></i>ממוצע כללי</span></div></div></div>';
   h += '<div class="cols c21"><div>' + trend + crit + '</div><div>' + info + '</div></div>';
+  h += personFileHtml(name);
 
   var desc = list.slice().reverse();
   h += '<div class="sheet"><div class="hd"><h2>כל התצפיות</h2><span class="note">' + list.length + '</span></div>';
@@ -125,3 +126,49 @@ VIEWS.card = function () {
   }
   return h + '</div>';
 };
+
+
+/* ---------- התיק האישי ----------
+   סיפור ההתפתחות: לכל תצפית — מה שומר, מה לשפר, היעדים שסוכמו, והאם בתצפית
+   הבאה ניכר שיפור. בראש: מגמה לכל קריטריון (מהתצפית הראשונה לאחרונה). */
+function personFileHtml(name) {
+  var F = ST.pfile && ST.pfile.name === name ? ST.pfile : null;
+  if (!F) { loadPersonFile(name); }
+  var h = '<div class="sheet pfile"><div class="hd"><h2>התיק האישי</h2><span class="note">מסלול ההתפתחות, מהתצפית הראשונה לאחרונה</span><span class="sp"></span>' +
+    '<button type="button" class="btn sm no-print" data-act="print">' + ic('print') + 'הדפס תיק</button></div><div class="bd">';
+  if (!F || F.loading) return h + '<div class="spin">טוען את התיק…</div></div></div>';
+  if (F.err) return h + '<div class="muted">' + esc(F.err) + '</div></div></div>';
+  var it = F.items.filter(function (x) { return x.dn; });
+  if (!it.length) return h + '<div class="muted">עוד אין תצפיות שהסתיימו.</div></div></div>';
+
+  // מגמה לכל קריטריון
+  var cr = D.cfg.criteria;
+  h += '<h3 class="pf-h">מגמה לכל קריטריון</h3><div class="pf-trend">' + cr.map(function (c, i) {
+    var vals = it.map(function (x) { return x.c[i]; }).filter(function (v) { return typeof v === 'number'; });
+    if (!vals.length) return '';
+    var a = vals[0], b = vals[vals.length - 1], dlt = b - a;
+    var cls = dlt > 0 ? 'up' : (dlt < 0 ? 'down' : 'flat');
+    return '<div class="pf-c ' + cls + '"><span class="l">' + esc(c.label) + '</span><span class="v">' + vals.join(' ← ') + '</span>' +
+      '<span class="ar">' + (dlt > 0 ? '▲ השתפרה' : (dlt < 0 ? '▼ ירדה' : '— יציב')) + '</span></div>';
+  }).join('') + '</div>';
+
+  // ציר זמן
+  h += '<h3 class="pf-h">ציר הזמן</h3><ol class="pf-time">';
+  it.slice().reverse().forEach(function (x) {
+    h += '<li><div class="pf-top"><button type="button" class="lnk" data-act="go" data-v="obs" data-r="' + x.r + '"><b>' + fmtD(x.d) + '</b></button>' +
+      (x.ob ? '<span class="muted">' + esc(x.ob) + '</span>' : '') + scHtml(x.s, { miss: x.sm }) +
+      (x.fo ? '<span class="chip ' + followCls(x.fo) + '">מעקב: ' + esc(x.fo) + '</span>' : '') + '</div>' +
+      (x.followNote ? '<div class="pf-r"><span>מעקב מהקודמת</span>' + esc(x.followNote) + '</div>' : '') +
+      (x.keep && x.keep !== '-' ? '<div class="pf-r"><span>לשימור</span>' + esc(x.keep) + '</div>' : '') +
+      (x.improve && x.improve !== '-' ? '<div class="pf-r"><span>לשיפור</span>' + esc(x.improve) + '</div>' : '') +
+      (x.goals ? '<div class="pf-r goal"><span>יעדים</span>' + esc(x.goals) + '</div>' : '') +
+      '</li>';
+  });
+  return h + '</ol></div></div>';
+}
+function loadPersonFile(name) {
+  ST.pfile = { name: name, loading: true };
+  call('apiPersonFile', name).then(function (r) { ST.pfile = { name: name, items: r.items }; })
+    .catch(function (e) { ST.pfile = { name: name, err: cleanErr(e) }; })
+    .then(function () { if (ST.view === 'card' && ST.p.n === name) render(); });
+}

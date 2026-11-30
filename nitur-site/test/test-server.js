@@ -716,6 +716,25 @@ section('ספריית שיטות מוצלחות');
   ok(l.length === 1 && l[0].t === '=פתיחה עם חידה שמעוררת סקרנות', 'מנהל מחק שיטה אחת, השנייה נשארה');
 }
 
+section('תיק אישי למש"קית');
+{
+  const T25 = build({ obs: 40, edge: false });
+  const S25 = new Server(T25.wb, [MAIN, WEBGS]);
+  const a25 = S25.call(ADMIN, 'apiInit');
+  const name = Object.entries(a25.obs.reduce((m, o) => { m[o.m] = (m[o.m] || 0) + 1; return m; }, {})).sort((x, y) => y[1] - x[1])[0][0];
+  const mineObs = a25.obs.filter(o => o.m === name);
+  const one = mineObs.filter(o => o.dn)[0];
+  S25.call(ADMIN, 'apiSave', [{ row: one.r, fp: one.m + '|' + one.d, f: { mashakit: one.m, date: one.d, goals: 'יעד לבדיקה', followNote: 'מעקב לבדיקה' } }]);
+  const pf = S25.call(OBS, 'apiPersonFile', [name]);
+  ok(pf.items.length === mineObs.length && pf.items.every(x => x.d && Array.isArray(x.c)), 'התיק מחזיר את כל התצפיות עליה בקריאה אחת');
+  ok(pf.items.every((x, i) => i === 0 || x.d >= pf.items[i - 1].d), 'בסדר כרונולוגי');
+  const it = pf.items.filter(x => x.r === one.r)[0];
+  ok(it.goals === 'יעד לבדיקה' && it.followNote === 'מעקב לבדיקה' && typeof it.keep === 'string', 'עם היעדים, המעקב והמשוב המילולי');
+  ok(S25.call(OBS, 'apiPersonFile', ['אין מש"קית כזו']).items.length === 0, 'שם לא קיים — תיק ריק');
+  T25.wb.props.W_OPEN = '0';
+  ok(S25.call(OTHER, 'apiPersonFile', [name]).items.length === 0, 'במצב סגור — מתצפת לא רואה תיק של מי שלא צפה בה');
+}
+
 section('מהירות: מטמון ארוך, ובדיקה בדרייב פעם בדקה');
 {
   const T5 = build({ obs: 40, edge: false });
