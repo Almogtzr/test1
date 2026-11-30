@@ -37,6 +37,7 @@ function formInit() {
     f.boost = o.bo; f.boostFn = o.bf; f.role = o.ro; f.observer = o.ob; f.date = o.d || D.today; f.feedback = o.fb;
     f.scores = o.c.slice();
     var fillTexts = function (x) {
+      FORM.v = x.v || null;
       f.details = (x.details || []).map(function (t) { return t === '-' ? '' : t; });
       f.keep = x.keep || ''; f.improve = x.improve || '';
       f.personal = x.personal === '-' ? '' : (x.personal || ''); f.boostNote = x.boostNote || '';
@@ -72,12 +73,12 @@ function formTouch() {
   FORM.dirty = true;
   clearTimeout(_draftT);
   _draftT = setTimeout(function () {
-    if (FORM && FORM.dirty) lsSet(DRAFT_KEY, { f: FORM.f, row: FORM.row, fp: FORM.fp, t: Date.now() });
+    if (FORM && FORM.dirty) lsSet(DRAFT_KEY, { f: FORM.f, row: FORM.row, fp: FORM.fp, v: FORM.v, t: Date.now() });
   }, 500);
 }
 function formLeave() {
   if (FORM && FORM.dirty && !FORM.saved) {
-    lsSet(DRAFT_KEY, { f: FORM.f, row: FORM.row, fp: FORM.fp, t: Date.now() });
+    lsSet(DRAFT_KEY, { f: FORM.f, row: FORM.row, fp: FORM.fp, v: FORM.v, t: Date.now() });
     toast('מה שמילאת נשמר במכשיר הזה. אפשר להמשיך אחר כך.');
   }
   FORM = null;
@@ -235,7 +236,7 @@ ACT.draftUse = function () {
   var d = FORM.offer; if (!d) return;
   var blank = formBlank();
   Object.keys(blank).forEach(function (k) { if (d.f[k] !== undefined) blank[k] = d.f[k]; });
-  if (d.row && X.byRow[d.row] && fpOf(X.byRow[d.row]) === d.fp) { FORM.row = d.row; FORM.fp = d.fp; FORM.wasDone = X.byRow[d.row].dn; FORM.key = 'r' + d.row; ST.p = { r: d.row }; }
+  if (d.row && X.byRow[d.row] && fpOf(X.byRow[d.row]) === d.fp) { FORM.row = d.row; FORM.fp = d.fp; FORM.v = d.v || null; FORM.wasDone = X.byRow[d.row].dn; FORM.key = 'r' + d.row; ST.p = { r: d.row }; }
   FORM.f = blank; FORM.offer = null; FORM.dirty = true;
   blank.details.forEach(function (t, i) { if (t) FORM.open[i] = true; });
   render();
@@ -324,7 +325,7 @@ ACT.fSave = function (el) {
 function formSend(finish, force) {
   FORM.saving = true;
   $$('.savebar .btn').forEach(function (b) { b.disabled = true; });
-  var payload = { row: FORM.row, fp: FORM.fp, finish: finish, force: force, f: FORM.f };
+  var payload = { row: FORM.row, fp: FORM.fp, v: FORM.v, finish: finish, force: force, f: FORM.f };
   call('apiSave', payload).then(function (res) {
     if (res && res.dup) {
       FORM.saving = false; render();

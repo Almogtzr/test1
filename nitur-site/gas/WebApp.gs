@@ -929,6 +929,21 @@ function wDetail_(r, C, o) {
   };
 }
 
+/**
+ * "גרסה" של שורה: תקציר של כל התאים שאינם נוסחה. אם מישהו אחר שמר
+ * שינוי בשורה מאז שהטופס נפתח, הגרסה משתנה והשמירה נעצרת.
+ */
+function wRowVer_(sh, C, row, r) {
+  const fx = sh.getRange(row, 1, 1, C.width).getFormulas()[0];
+  const s = JSON.stringify(r.map(function (v, i) {
+    if (fx[i]) return '';
+    return (v instanceof Date) ? v.getTime() : v;
+  }));
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36) + '.' + s.length.toString(36);
+}
+
 /** מוודא שהשורה היא עדיין אותה תצפית שהדפדפן מחזיק. */
 function wCheckFp_(o, fp) {
   if (fp === undefined || fp === null) return;
@@ -956,6 +971,7 @@ function apiObservation(row, fp) {
 
   o.e = wCanEdit_(u, o);
   o.x = wDetail_(r, C, o);
+  o.x.v = wRowVer_(sh, C, n, r);
   return o;
 }
 
@@ -1078,6 +1094,11 @@ function apiSave(p) {
       if (!old) throw new Error('התצפית לא נמצאה. ייתכן שנמחקה.');
       wCheckFp_(old, p.fp);
       if (!wCanEdit_(u, old)) throw new Error('אין לך הרשאה לערוך את התצפית הזו.');
+      if (p.v && wRowVer_(sh, C, row, before) !== String(p.v)) {
+        throw new Error('מישהו אחר שמר שינויים בתצפית הזו בזמן שערכת אותה. ' +
+                        'כדי לא לדרוס אותם, השמירה נעצרה. מה שמילאת נשאר בטופס — ' +
+                        'העתק את השינויים שלך, רענן את האתר ונסה שוב.');
+      }
     }
 
     const formulas = sh.getRange(row, 1, 1, C.width).getFormulas()[0];
@@ -1195,6 +1216,7 @@ function apiSave(p) {
     const o = wRowToObs_(after, C, row, tz);
     o.e = true;
     o.x = wDetail_(after, C, o);
+    o.x.v = wRowVer_(sh, C, row, after);
     return { ok: true, isNew: isNew, obs: o, stamp: wFresh_() };
 
   } finally {

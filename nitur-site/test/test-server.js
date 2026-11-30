@@ -275,6 +275,20 @@ section('אתר פתוח: מנהל אחד, כל השאר "משתמש"');
   const e4 = S4.call('stranger@gmail.com', 'apiSave', [{ row: other.r, fp: other.m + '|' + other.d, f: { mashakit: other.m, date: other.d, keep: 'נקודה טובה' } }]);
   ok(e4.ok, '"משתמש" יכול לערוך כל תצפית');
   throws(() => S4.call('', 'apiDelete', [other.r, other.m + '|' + other.d]), /מנהלי המערכת/, '"משתמש" לא מוחק');
+  // שני אנשים עורכים את אותה תצפית
+  const fp4 = other.m + '|' + other.d;
+  const vA = S4.call('', 'apiObservation', [other.r, fp4]).x.v;
+  const vB = S4.call('stranger@gmail.com', 'apiObservation', [other.r, fp4]).x.v;
+  ok(vA && vA === vB, 'שני העורכים מקבלים אותה גרסה');
+  const sA = S4.call('', 'apiSave', [{ row: other.r, fp: fp4, v: vA, f: { mashakit: other.m, date: other.d, keep: 'שינוי של א' } }]);
+  ok(sA.ok && sA.obs.x.v && sA.obs.x.v !== vA, 'שמירה ראשונה עוברת ומחזירה גרסה חדשה');
+  throws(() => S4.call('stranger@gmail.com', 'apiSave', [{ row: other.r, fp: fp4, v: vB, f: { mashakit: other.m, date: other.d, keep: 'שינוי של ב' } }]),
+    /מישהו אחר שמר/, 'שמירה שנייה על גרסה ישנה נעצרת');
+  ok(S4.call(ADMIN, 'apiObservation', [other.r, fp4]).x.keep === 'שינוי של א', 'השינוי של הראשון לא נדרס');
+  ok(S4.call('', 'apiSave', [{ row: other.r, fp: fp4, v: sA.obs.x.v, f: { mashakit: other.m, date: other.d, keep: 'שינוי נוסף של א' } }]).ok, 'עם הגרסה העדכנית — נשמר');
+  const vF = S4.call('', 'apiObservation', [other.r, fp4]).x.v;
+  S4.call(ADMIN, 'apiInit');
+  ok(S4.call('', 'apiObservation', [other.r, fp4]).x.v === vF, 'קריאה חוזרת בלי שינוי — אותה גרסה (אין התנגשות שווא)');
   throws(() => S4.call('', 'apiUsers'), /מנהלי המערכת/, '"משתמש" לא מנהל משתמשים');
   throws(() => S4.call('', 'apiSyncRoster'), /מנהלי המערכת/, '"משתמש" לא מסנכרן');
   S4.call(ADMIN, 'apiUserSave', [{ email: 'boss@cyber.org.il', role: 'צופה' }]);

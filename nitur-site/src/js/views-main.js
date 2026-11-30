@@ -270,7 +270,7 @@ ACT.fbSet = function (el) {
   var o = X.byRow[el.dataset.r]; if (!o) return;
   el.disabled = true;
   call('apiSetFeedback', o.r, fpOf(o), el.dataset.val).then(function (res) {
-    o.fb = res.fb; recompute(); render(); toast('עודכן: ' + res.fb);
+    o.fb = res.fb; delete DETAIL[o.r]; recompute(); render(); toast('עודכן: ' + res.fb);
   }).catch(function (e) { el.disabled = false; fail(e); });
 };
 ACT.delObs = function (el) {

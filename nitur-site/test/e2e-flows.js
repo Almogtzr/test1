@@ -334,6 +334,28 @@ async function rateAll(p, vals) {
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'אורח בלי גלילה אופקית: ' + v);
   }
   allErrors.push(...s.errors); await s.ctx.close();
+
+  sec('שני אנשים עורכים את אותה תצפית');
+  {
+    const s1 = await open({ browser, T, S, email: '' }), s2 = await open({ browser, T, S, email: 'x2@gmail.com' });
+    const r = await s1.page.evaluate(() => D.obs.filter(o => o.dn && o.fb !== 'כן')[0].r);
+    for (const q of [s1.page, s2.page]) { await q.evaluate(r => go('form', { r }), r); await settle(q); await q.waitForFunction(() => FORM && !FORM.loading && FORM.v); }
+    await s1.page.fill('#fKeep', 'נשמר ראשון'); await s1.page.click('[data-act="fSave"][data-fin="1"]'); await settle(s1.page);
+    ok(await s1.page.evaluate(() => ST.view) === 'obs', 'הראשון שמר');
+    await s2.page.fill('#fKeep', 'נשמר שני'); await s2.page.click('[data-act="fSave"][data-fin="1"]'); await settle(s2.page);
+    ok(/מישהו אחר שמר/.test(await toastText(s2.page)) && await s2.page.evaluate(() => ST.view) === 'form', 'השני מקבל הודעה ונשאר בטופס');
+    ok((await s2.page.inputValue('#fKeep')) === 'נשמר שני', 'מה שהשני כתב נשאר בטופס');
+    const o2 = await s2.page.evaluate(r => D.obs.filter(o => o.r === r)[0], r);
+    ok(S.call('', 'apiObservation', [r, o2.m + '|' + o2.d]).x.keep === 'נשמר ראשון', 'השמירה של הראשון לא נדרסה');
+    const fbBtns = await s1.page.locator('[data-act="fbSet"]').count();
+    await s1.page.click('[data-act="fbSet"]'); await settle(s1.page);
+    ok(fbBtns > 0 && /עודכן/.test(await toastText(s1.page)), 'סימון משוב מדף התצפית');
+    await s1.page.evaluate(r => go('form', { r }), r); await settle(s1.page); await s1.page.waitForFunction(() => FORM && !FORM.loading && FORM.v);
+    await s1.page.fill('#fKeep', 'אחרי סימון משוב'); await s1.page.click('[data-act="fSave"][data-fin="1"]'); await settle(s1.page);
+    ok(await s1.page.evaluate(() => ST.view) === 'obs', 'אחרי שינוי משוב — עריכה נשמרת בלי התנגשות שווא');
+    allErrors.push(...s1.errors, ...s2.errors); await s1.ctx.close(); await s2.ctx.close();
+  }
+
   s = await open({ browser, T, S }); p = s.page;
   ok(await p.evaluate(() => D.user.isAdmin) && await p.isVisible('.rail [data-v="adm"]'), 'אלמוג עדיין מנהל, עם ניהול');
   allErrors.push(...s.errors); await s.ctx.close();
