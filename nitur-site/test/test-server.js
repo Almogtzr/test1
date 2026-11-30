@@ -264,6 +264,7 @@ section('אתר פתוח: מנהל אחד, כל השאר "משתמש"');
     ok(!g.roster[0].pid && !g.cfg.sheetUrl, 'בלי מספרים אישיים ובלי קישור לגיליון: ' + (who || 'בלי זיהוי'));
   }
   const g = S4.call('', 'apiInit');
+  ok(g.obs.filter(o => o.doc).length === ad.obs.filter(o => o.doc).length && g.obs.some(o => o.doc), 'אורח מקבל את הקישורים לדוחות המשוב, כמו המנהל');
   const ro4 = T4.roster[4];
   const s4 = S4.call('', 'apiSave', [{ f: { mashakit: ro4.name, date: g.today } }]);
   ok(s4.ok && s4.isNew && s4.obs.e, 'בלי זיהוי — מזין תצפית ויכול להמשיך לערוך אותה');
