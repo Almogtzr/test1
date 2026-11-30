@@ -73,7 +73,8 @@ ok(sv.obs.mz === ro.mahoz, 'מחוז נגזר מהפלוגה');
 ok(sv.obs.st === true && sv.obs.dn === false, 'טיוטה: התחילה, לא הסתיימה');
 ok(sv.obs.by === OBS, 'נרשם מי הזין');
 const hdr = main.getRange(4, 1, 1, main.getLastColumn()).getValues()[0];
-ok(hdr[99] === 'הוזן באתר' && main.getMaxColumns() === 100, 'עמודת "הוזן באתר" נוספה בסוף');
+ok(hdr[99] === 'הוזן באתר' && hdr[100] === 'אתר: מעקב שיפור' && hdr[103] === 'אתר: יעדים למש"קית' && main.getMaxColumns() === 104, 'עמודות האתר נוספו בסוף, בסדר קבוע');
+ok(main.getRange(4, 1, 1, 99).getValues()[0].every((h, i) => h === hdr[i]), 'הכותרות הקיימות לא זזו');
 ok(main.formulas[sv.obs.r + ',32'] === '=SCORE', 'נוסחת הציון לא נדרסה');
 ok(String(main.getRange(sv.obs.r, 4).getValue()) === ro.pid, 'מספר אישי נכתב לגיליון');
 const row1 = sv.obs.r, fp1 = sv.obs.m + '|' + sv.obs.d;
@@ -413,6 +414,33 @@ section('כניסה בקוד חד-פעמי (כל מי ש-Google לא מזהה)')
   ok(wb.mail[wb.mail.length - 1].to === 'dana2@cyber.org.il', 'משתמש ארגוני יכול להיכנס בקוד גם במצב סגור');
   delete wb.props.W_OPEN;
   ok(S3.call('', 'apiAs', [tok2, 'apiInit', []]).user.role === 'צופה', 'גם באתר הפתוח, תפקיד שנקבע בניהול גובר');
+}
+
+section('מעקב מהתצפית הקודמת, שיחת משוב ויעדים');
+{
+  const T6 = build({ obs: 30, edge: false });
+  const S6 = new Server(T6.wb, [MAIN, WEBGS]);
+  const m6 = T6.wb.getSheetByName('ניטור תצפיות');
+  const a6 = S6.call(ADMIN, 'apiInit');
+  ok(a6.cfg.follow.join('|') === 'השתפרה|השתפרה חלקית|לא השתפרה|לא רלוונטי', 'אפשרויות המעקב מגיעות מהשרת');
+  const ro6 = T6.roster[7];
+  const sv6 = S6.call(OBS, 'apiSave', [{ f: { mashakit: ro6.name, date: a6.today, follow: 'השתפרה חלקית', followNote: 'שיפור בפתיחה, עדיין חסר סיכום', goals: '=1. סיכום בכל שיעור', fbDate: a6.today } }]);
+  ok(sv6.ok && sv6.obs.fo === 'השתפרה חלקית' && sv6.obs.fd === a6.today, 'מעקב ותאריך שיחה נשמרו');
+  ok(sv6.obs.x.followNote === 'שיפור בפתיחה, עדיין חסר סיכום' && sv6.obs.x.goals === '=1. סיכום בכל שיעור', 'הערת מעקב ויעדים חוזרים בפרטים');
+  const hdr6 = m6.getRange(4, 1, 1, m6.getLastColumn()).getValues()[0];
+  const gcol = hdr6.indexOf('אתר: יעדים למש"קית') + 1;
+  ok(gcol > 0 && !m6.formulas[sv6.obs.r + ',' + gcol] && m6.getRange(sv6.obs.r, gcol).getValue() === '=1. סיכום בכל שיעור', 'יעד שמתחיל ב-= נשמר כטקסט ולא כנוסחה');
+  throws(() => S6.call(OBS, 'apiSave', [{ row: sv6.obs.r, fp: sv6.obs.m + '|' + sv6.obs.d, f: { mashakit: ro6.name, date: a6.today, follow: 'מצוין' } }]), /מעקב לא תקין/, 'ערך מעקב לא מהרשימה נדחה');
+  throws(() => S6.call(OBS, 'apiSave', [{ row: sv6.obs.r, fp: sv6.obs.m + '|' + sv6.obs.d, f: { mashakit: ro6.name, date: a6.today, fbDate: '31/12' } }]), /שיחת המשוב לא תקין/, 'תאריך שיחה לא תקין נדחה');
+  const keepOnly = S6.call(OBS, 'apiSave', [{ row: sv6.obs.r, fp: sv6.obs.m + '|' + sv6.obs.d, f: { mashakit: ro6.name, date: a6.today, keep: 'רק שימור' } }]);
+  ok(keepOnly.obs.fo === 'השתפרה חלקית' && keepOnly.obs.x.goals === '=1. סיכום בכל שיעור', 'שמירה בלי שדות המעקב לא מוחקת אותם');
+  const done6 = a6.obs.filter(o => o.dn && o.fb !== 'כן')[0];
+  const f6 = S6.call(ADMIN, 'apiSetFeedback', [done6.r, done6.m + '|' + done6.d, 'כן']);
+  ok(f6.ok && f6.fd === a6.today && S6.call(ADMIN, 'apiObservation', [done6.r, done6.m + '|' + done6.d]).fd === a6.today, '"המשוב הועבר" רושם את תאריך השיחה של היום');
+  const old = '2026-10-01';
+  S6.call(ADMIN, 'apiSave', [{ row: done6.r, fp: done6.m + '|' + done6.d, f: { mashakit: done6.m, date: done6.d, fbDate: old } }]);
+  S6.call(ADMIN, 'apiSetFeedback', [done6.r, done6.m + '|' + done6.d, 'כן']);
+  ok(S6.call(ADMIN, 'apiObservation', [done6.r, done6.m + '|' + done6.d]).fd === old, 'תאריך שיחה קיים לא נדרס');
 }
 
 section('מהירות: מטמון ארוך, ובדיקה בדרייב פעם בדקה');

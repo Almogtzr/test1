@@ -8,7 +8,8 @@ function formBlank() {
   var n = D.cfg.criteria.length, sc = [], de = [];
   for (var i = 0; i < n; i++) { sc.push(null); de.push(''); }
   return { mashakit: '', rashut: '', school: '', klass: '', shift: '', lesson: '', boost: '', boostFn: '', boostNote: '',
-    role: '', observer: '', date: D.today, scores: sc, details: de, keep: '', improve: '', personal: '', feedback: '' };
+    role: '', observer: '', date: D.today, scores: sc, details: de, keep: '', improve: '', personal: '', feedback: '',
+    follow: '', followNote: '', goals: '', fbDate: '' };
 }
 function guessRole() {
   var saved = lsGet('my_role'), roles = D.lists.roles || [];
@@ -35,12 +36,14 @@ function formInit() {
     var f = FORM.f;
     f.mashakit = o.m; f.rashut = o.ra; f.school = o.sc; f.klass = o.k; f.shift = o.sh; f.lesson = o.le;
     f.boost = o.bo; f.boostFn = o.bf; f.role = o.ro; f.observer = o.ob; f.date = o.d || D.today; f.feedback = o.fb;
+    f.follow = o.fo || ''; f.fbDate = o.fd || '';
     f.scores = o.c.slice();
     var fillTexts = function (x) {
       FORM.v = x.v || null;
       f.details = (x.details || []).map(function (t) { return t === '-' ? '' : t; });
       f.keep = x.keep || ''; f.improve = x.improve || '';
       f.personal = x.personal === '-' ? '' : (x.personal || ''); f.boostNote = x.boostNote || '';
+      f.followNote = x.followNote || ''; f.goals = x.goals || '';
       f.details.forEach(function (t, i) { if (t) FORM.open[i] = true; });
     };
     if (DETAIL[o.r] && !DETAIL[o.r].err) fillTexts(DETAIL[o.r]);
@@ -134,6 +137,8 @@ VIEWS.form = function () {
   }
   h += '</div></div>';
 
+  h += followPanel(f);
+
   /* 2 — השיעור */
   var hasBoost = f.boost && f.boost !== cfg.noBoost;
   h += '<div class="sheet"><span class="step" aria-hidden="true">2</span><div class="hd"><h2>השיעור</h2></div><div class="bd"><div class="g2">';
@@ -163,7 +168,8 @@ VIEWS.form = function () {
     var v = f.scores[i], open = FORM.open[i] || f.details[i];
     var t = c.title || c.label, par = t.indexOf('('), main = par > 0 ? t.slice(0, par).trim() : t, sub = par > 0 ? t.slice(par).replace(/^\(|\)$/g, '').trim() : '';
     h += '<div class="rub' + (M.scores && v === null ? ' miss' : '') + '" data-rub="' + i + '"><div class="q">' + esc(main) + '</div>' +
-      '<div class="w">' + (sub ? esc(sub) + ' · ' : '') + 'משקל ' + Math.round(c.weight * 100) + '%</div>' +
+      '<div class="w">' + (sub ? esc(sub) + ' · ' : '') + 'משקל ' + Math.round(c.weight * 100) + '%' +
+      (prevScore(i) !== null ? ' · <span class="prev-sc" title="הציון בתצפית הקודמת">בפעם הקודמת: <b>' + prevScore(i) + '</b></span>' : '') + '</div>' +
       '<div class="rate" role="group" aria-label="' + esc(c.label) + '">';
     for (var k = 1; k <= 5; k++) h += '<button type="button" class="' + (v === k ? 'on r' + k : '') + '" data-act="fRate" data-i="' + i + '" data-val="' + k + '" aria-pressed="' + (v === k) + '">' + k + '</button>';
     h += '<button type="button" class="na' + (v === '-' ? ' on' : '') + '" data-act="fRate" data-i="' + i + '" data-val="-" aria-pressed="' + (v === '-') + '">לא נצפה</button></div>';
@@ -180,6 +186,8 @@ VIEWS.form = function () {
   h += '<div class="fld"><label for="fPers">התייחסות אישית <span class="opt">רשות</span></label><textarea id="fPers" class="in" data-f="personal">' + esc(f.personal) + '</textarea></div>';
   h += '<div class="fld"><span class="lb">המשוב הועבר למש"קית?</span><div class="seg" role="group">' +
     cfg.feedback.map(function (x) { return '<button type="button" class="' + (f.feedback === x ? 'on' : '') + '" data-act="fSeg" data-k="feedback" data-val="' + esc(x) + '" aria-pressed="' + (f.feedback === x) + '">' + esc(x) + '</button>'; }).join('') + '</div></div>';
+  h += '<div class="g2"><div class="fld"><label for="fFbDate">תאריך שיחת המשוב <span class="opt">רשות</span></label><input id="fFbDate" class="in" type="date" data-f="fbDate" value="' + esc(f.fbDate) + '" max="' + esc(D.today) + '"></div></div>';
+  h += '<div class="fld"><label for="fGoals">יעדים שסוכמו עם המש"קית <span class="opt">יוצגו בתצפית הבאה עליה</span></label><textarea id="fGoals" class="in" data-f="goals" placeholder="1–2 יעדים ממוקדים לתקופה הקרובה">' + esc(f.goals) + '</textarea></div>';
   h += '</div></div>';
 
   h += '<div class="savebar"><div class="s" id="fScore">' + scoreBar() + '</div>' +
@@ -349,4 +357,46 @@ function formSend(finish, force) {
     $$('.savebar .btn').forEach(function (b) { b.disabled = false; });
     fail(e);
   });
+}
+
+
+/* ---------- מעקב מהתצפית הקודמת ----------
+   כשבוחרים מש"קית, מוצגות הנקודות לשיפור והיעדים מהתצפית האחרונה שהסתיימה
+   עליה, עם שאלה אם ניכר שיפור. כך תצפיות בודדות הופכות לתהליך ליווי. */
+function prevObs(f) {
+  if (!f || !f.mashakit) return null;
+  var upTo = f.date || D.today;
+  var list = X.valid.filter(function (o) {
+    return o.m === f.mashakit && o.dn && o.d && o.r !== FORM.row && o.d <= upTo;
+  });
+  list.sort(function (a, b) { return a.d < b.d ? 1 : (a.d > b.d ? -1 : b.r - a.r); });
+  return list[0] || null;
+}
+function prevScore(i) {
+  var p = FORM && prevObs(FORM.f);
+  return p && typeof p.c[i] === 'number' ? p.c[i] : null;
+}
+function followPanel(f) {
+  var p = prevObs(f);
+  if (!p) return '';
+  var x = DETAIL[p.r];
+  if (!x) { FORM.prevR = p.r; loadDetail(p.r); }
+  var h = '<div class="sheet follow"><div class="hd"><h2>מעקב מהתצפית הקודמת</h2>' +
+    '<span class="note">' + fmtD(p.d) + ' · ' + esc(ago(p.d)) + (p.ob ? ' · ' + esc(p.ob) : '') + '</span><span class="sp"></span>' +
+    scHtml(p.s, { miss: p.sm }) + '</div><div class="bd">';
+  if (!x) h += '<div class="spin">טוען את המשוב מהתצפית הקודמת…</div>';
+  else if (x.err) h += '<div class="muted">' + esc(x.err) + '</div>';
+  else {
+    var imp = x.improve && x.improve !== '-' ? x.improve : '', goals = x.goals || '';
+    if (imp) h += '<div class="txt-b"><h3>נקודות לשיפור שהוגדרו</h3><div class="txt">' + esc(imp) + '</div></div>';
+    if (goals) h += '<div class="txt-b"><h3>יעדים שסוכמו</h3><div class="txt">' + esc(goals) + '</div></div>';
+    if (!imp && !goals) h += '<div class="muted">בתצפית הקודמת לא נכתבו נקודות לשיפור או יעדים.</div>';
+  }
+  h += '<div class="fld" style="margin-top:12px"><span class="lb">האם ניכר שיפור בנקודות האלה?</span><div class="seg" role="group">' +
+    D.cfg.follow.map(function (v) { return '<button type="button" class="' + (f.follow === v ? 'on' : '') + '" data-act="fSeg" data-k="follow" data-val="' + esc(v) + '" aria-pressed="' + (f.follow === v) + '">' + esc(v) + '</button>'; }).join('') +
+    '</div></div>' +
+    '<div class="fld"><label for="fFollowNote">במה ראית שיפור, ומה עדיין דורש עבודה? <span class="opt">רשות</span></label>' +
+    '<textarea id="fFollowNote" class="in" data-f="followNote">' + esc(f.followNote) + '</textarea></div>' +
+    '<button type="button" class="btn ghost sm" data-act="go" data-v="obs" data-r="' + p.r + '">לתצפית הקודמת המלאה</button>';
+  return h + '</div></div>';
 }

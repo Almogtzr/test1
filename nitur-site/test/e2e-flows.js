@@ -457,6 +457,30 @@ async function rateAll(p, vals) {
   allErrors.push(...s.errors); await s.ctx.close();
   T.wb.props.W_OPEN = '0';
 
+  sec('מעקב מהתצפית הקודמת');
+  {
+    const T7 = build(), S7 = new Server(T7.wb, [OUT + 'gas/SheetCode.gs', OUT + 'gas/WebApp.gs']);
+    const s7 = await open({ browser, T: T7, S: S7 }); const p = s7.page;
+    const prev = await p.evaluate(() => { const o = X.valid.filter(o => o.dn && o.d)[0]; return { m: o.m, r: o.r, c0: o.c[0] }; });
+    const prevImp = S7.call('almogt@cyber.org.il', 'apiObservation', [prev.r]).x.improve;
+    await p.click('.rail [data-act="newObs"]'); await settle(p);
+    ok(!(await p.isVisible('.sheet.follow')), 'בלי מש"קית — אין פאנל מעקב');
+    await pickOpt(p, 'pkMash', prev.m, prev.m);
+    await p.waitForSelector('.sheet.follow .txt', { timeout: 8000 });
+    ok((await txt(p, '.sheet.follow')).indexOf(prevImp) !== -1, 'מוצגות הנקודות לשיפור מהתצפית הקודמת');
+    ok(typeof prev.c0 !== 'number' || (await txt(p, '.rub[data-rub="0"] .prev-sc b')).trim() === String(prev.c0), 'ליד כל קריטריון — הציון הקודם');
+    await p.click('.follow [data-act="fSeg"][data-val="השתפרה חלקית"]');
+    await p.fill('#fFollowNote', 'שיפור בניהול הזמן');
+    await p.fill('#fGoals', 'סיכום בסוף כל שיעור');
+    await pickOpt(p, 'pkObserver', 'ישראל ישראלי', 'ישראל ישראלי');
+    await p.click('[data-act="fSave"][data-fin="0"]'); await settle(p);
+    const nr = await p.evaluate(() => ST.p.r);
+    const saved = S7.call('almogt@cyber.org.il', 'apiObservation', [nr]);
+    ok(saved.fo === 'השתפרה חלקית' && saved.x.followNote === 'שיפור בניהול הזמן' && saved.x.goals === 'סיכום בסוף כל שיעור', 'המעקב והיעדים נשמרו בגיליון');
+    ok(/השתפרה חלקית/.test(await txt(p, '.sheet.follow')) && /סיכום בסוף כל שיעור/.test(await txt(p, '#main')), 'בדף התצפית מוצגים המעקב והיעדים');
+    allErrors.push(...s7.errors); await s7.ctx.close();
+  }
+
   sec('הזרקת קוד');
   const T2 = build({ obs: 4, edge: false });
   T2.wb.getSheetByName('ניטור תצפיות').getRange(5, 3).setValue('<img src=x onerror="window.__xss=1">');

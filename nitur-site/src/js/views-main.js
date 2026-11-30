@@ -240,11 +240,11 @@ function loadDetail(r) {
   call('apiObservation', Number(r), fpOf(o)).then(function (full) {
     delete DETAIL['_' + r];
     DETAIL[r] = full.x;
-    if (ST.view === 'obs' && String(ST.p.r) === String(r)) render();
+    if ((ST.view === 'obs' && String(ST.p.r) === String(r)) || (ST.view === 'form' && FORM && String(FORM.prevR) === String(r))) render();
   }).catch(function (e) {
     delete DETAIL['_' + r];
     DETAIL[r] = { err: cleanErr(e), details: [] };
-    if (ST.view === 'obs' && String(ST.p.r) === String(r)) render();
+    if ((ST.view === 'obs' && String(ST.p.r) === String(r)) || (ST.view === 'form' && FORM && String(FORM.prevR) === String(r))) render();
   });
 }
 VIEWS.obs = function () {
@@ -297,22 +297,30 @@ VIEWS.obs = function () {
   if (!x) texts += '<div class="spin">טוען…</div>';
   else if (x.err) texts += '<div class="empty">' + esc(x.err) + '</div>';
   else {
-    var parts = [['נקודות לשימור', x.keep], ['נקודות לשיפור', x.improve], ['התייחסות אישית', x.personal], ['הערות על המתגברת', x.boostNote]]
+    var parts = [['נקודות לשימור', x.keep], ['נקודות לשיפור', x.improve], ['יעדים שסוכמו עם המש"קית', x.goals], ['התייחסות אישית', x.personal], ['הערות על המתגברת', x.boostNote]]
       .filter(function (p) { return p[1] && p[1] !== '-'; });
     texts += parts.length ? parts.map(function (p) { return '<div class="txt-b"><h3>' + esc(p[0]) + '</h3><div class="txt">' + esc(p[1]) + '</div></div>'; }).join('')
       : '<div class="muted">לא נכתב משוב מילולי.</div>';
   }
   texts += '</div></div>';
 
-  h += '<div class="cols c21"><div>' + scoreBox + texts + '</div><div>' + meta + '</div></div>';
+  var follow = '';
+  if (o.fo || (x && x.followNote)) {
+    follow = '<div class="sheet follow"><div class="hd"><h2>מעקב מהתצפית הקודמת</h2><span class="sp"></span>' +
+      (o.fo ? '<span class="chip ' + followCls(o.fo) + '">' + esc(o.fo) + '</span>' : '') + '</div>' +
+      (x && x.followNote ? '<div class="bd"><div class="txt">' + esc(x.followNote) + '</div></div>' : '<div class="bd"></div>') + '</div>';
+  }
+  if (o.fd) kv.push(['שיחת משוב', fmtD(o.fd)]);
+  h += '<div class="cols c21"><div>' + follow + scoreBox + texts + '</div><div>' + meta + '</div></div>';
   return h;
 };
+function followCls(v) { return { 'השתפרה': 'green', 'השתפרה חלקית': 'yellow', 'לא השתפרה': 'red' }[v] || 'plain'; }
 ACT.print = function () { try { window.print(); } catch (e) { toast('ההדפסה לא נתמכת בדפדפן הזה.', 'err'); } };
 ACT.fbSet = function (el) {
   var o = X.byRow[el.dataset.r]; if (!o) return;
   el.disabled = true;
   call('apiSetFeedback', o.r, fpOf(o), el.dataset.val).then(function (res) {
-    o.fb = res.fb; delete DETAIL[o.r]; recompute(); render(); toast('עודכן: ' + res.fb);
+    o.fb = res.fb; if (res.fd) o.fd = res.fd; delete DETAIL[o.r]; recompute(); render(); toast('עודכן: ' + res.fb);
   }).catch(function (e) { el.disabled = false; fail(e); });
 };
 ACT.delObs = function (el) {

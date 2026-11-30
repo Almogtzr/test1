@@ -117,7 +117,8 @@ VIEWS.card = function () {
       return { k: 'c' + i, t: c.label, n: 1, v: function (o) { return typeof o.c[i] === 'number' ? o.c[i] : null; }, f: function (o) { return o.c[i] === '-' ? '<span class="muted">לא נצפה</span>' : crCell(typeof o.c[i] === 'number' ? o.c[i] : null); } };
     })).concat([
       { k: 's', t: 'ציון', n: 1, f: function (o) { return scHtml(o.s, { miss: o.sm }); } },
-      { k: 'fb', t: 'משוב', f: function (o) { return esc(o.fb || '—'); } }
+      { k: 'fb', t: 'משוב', f: function (o) { return esc(o.fb || '—'); } },
+      { k: 'fo', t: 'מעקב שיפור', f: function (o) { return o.fo ? '<span class="chip ' + followCls(o.fo) + '">' + esc(o.fo) + '</span>' : '—'; } }
     ]), desc, { row: function (o) { return 'data-act="go" data-v="obs" data-r="' + o.r + '" tabindex="0"'; } });
   } else {
     h += '<div class="list">' + desc.map(function (o) { return obsLi(o, true); }).join('') + '</div>';

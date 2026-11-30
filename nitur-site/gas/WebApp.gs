@@ -107,6 +107,14 @@ const WEB = {
   // העמודה שמתווספת בסוף גיליון ההזנה
   BY_COL: 'הוזן באתר',
 
+  // עמודות נוספות שהאתר מנהל, בסוף גיליון ההזנה. נוצרות בשמירה הראשונה.
+  // הקידומת "אתר:" מונעת התנגשות עם כותרות קיימות בחיפוש לפי שם.
+  SITE_COLS: ['הוזן באתר', 'אתר: מעקב שיפור', 'אתר: הערת מעקב',
+              'אתר: תאריך שיחת משוב', 'אתר: יעדים למש"קית'],
+
+  // מעקב מהתצפית הקודמת: האם ניכר שיפור בנקודות לשיפור שהוגדרו בה
+  FOLLOW: ['השתפרה', 'השתפרה חלקית', 'לא השתפרה', 'לא רלוונטי'],
+
   // כמה דקות הנתונים נשמרים במטמון (המקסימום של Apps Script: 6 שעות).
   // המטמון מתאפס מיד בכל כתיבה מהאתר, ותוך דקה בכל שינוי בגיליון עצמו.
   CACHE_MIN: 360,
@@ -170,7 +178,11 @@ const W_FIELDS = [
   ['done',      'סיום תצפית'],
   ['docUrl',    'Merged Doc URL'],
   ['docStatus', 'Document Merge Status'],
-  ['by',        'הוזן באתר']
+  ['by',        'הוזן באתר'],
+  ['follow',    'אתר: מעקב שיפור'],
+  ['followNote','אתר: הערת מעקב'],
+  ['fbDate',    'אתר: תאריך שיחת משוב'],
+  ['goals',     'אתר: יעדים למש"קית']
 ];
 
 /* שמות השדות כפי שהם מוצגים למשתמש בהודעות */
@@ -774,7 +786,9 @@ function wRowToObs_(r, C, rowNum, tz) {
     st: g('started') === true,
     dn: g('done') === true,
     doc: wS_(g('docUrl')),
-    by: wS_(g('by')).toLowerCase()
+    by: wS_(g('by')).toLowerCase(),
+    fo: wS_(g('follow')),
+    fd: wIso_(g('fbDate'), tz)
   };
 }
 
@@ -1034,6 +1048,7 @@ function apiInit() {
       activityRoles: [CFG.ROLE_MANHAD, CFG.ROLE_MEFAKEDET],
       open: wOpen_(),
       feedback: WEB.FEEDBACK,
+      follow: WEB.FOLLOW,
       boostFn: WEB.BOOST_FN,
       noBoost: WEB.NO_BOOST,
       noBoostFn: WEB.NO_BOOST_FN,
@@ -1090,7 +1105,9 @@ function wDetail_(r, C, o) {
     improve: t('improve'),
     personal: t('personal'),
     boostNote: t('boostNote'),
-    docStatus: t('docStatus')
+    docStatus: t('docStatus'),
+    followNote: t('followNote'),
+    goals: t('goals')
   };
 }
 
@@ -1107,6 +1124,20 @@ function wRowVer_(sh, C, row, r) {
   let h = 5381;
   for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
   return (h >>> 0).toString(36) + '.' + s.length.toString(36);
+}
+
+/** מוסיף בסוף הגיליון את עמודות האתר שחסרות. מחזיר true אם נוספה עמודה. */
+function wEnsureSiteCols_(sh, C) {
+  const m = {};
+  C.hdr.forEach(function (h) { if (h) m[h] = true; });
+  const missing = WEB.SITE_COLS.filter(function (h) { return !m[h]; });
+  if (!missing.length) return false;
+  let col = sh.getLastColumn() + 1;
+  const need = col + missing.length - 1;
+  if (sh.getMaxColumns() < need) sh.insertColumnsAfter(sh.getMaxColumns(), need - sh.getMaxColumns());
+  missing.forEach(function (h) { sh.getRange(CFG.HEADER_ROW, col).setValue(h); col++; });
+  SpreadsheetApp.flush();
+  return true;
 }
 
 /** מוודא שהשורה היא עדיין אותה תצפית שהדפדפן מחזיק. */
@@ -1222,14 +1253,8 @@ function apiSave(p) {
     const tz = wTz_();
     const isNew = !(Number(p.row) >= CFG.FIRST_ROW);
 
-    // עמודת "הוזן באתר" — נוצרת פעם אחת, בסוף הגיליון
-    if (C.F.by < 0) {
-      const col = sh.getLastColumn() + 1;
-      if (sh.getMaxColumns() < col) sh.insertColumnAfter(sh.getMaxColumns());
-      sh.getRange(CFG.HEADER_ROW, col).setValue(WEB.BY_COL);
-      SpreadsheetApp.flush();
-      C = wCols_(sh);
-    }
+    // העמודות של האתר — נוצרות פעם אחת, בסוף הגיליון
+    if (wEnsureSiteCols_(sh, C)) C = wCols_(sh);
     const F = C.F;
 
     let row, before = null, old = null;
@@ -1327,6 +1352,16 @@ function apiSave(p) {
     put(F.boostFn, boostFn, 'תפקוד המתגברת');
     put(F.boostNote, wS_(f.boostNote), 'הערות מתגברת');
     put(F.feedback, wS_(f.feedback), 'הועבר משוב');
+    const follow = wS_(f.follow);
+    if (follow && WEB.FOLLOW.indexOf(follow) === -1) throw new Error('ערך מעקב לא תקין.');
+    if (f.follow !== undefined) put(F.follow, follow, 'מעקב שיפור');
+    if (f.followNote !== undefined) put(F.followNote, wS_(f.followNote), 'הערת מעקב');
+    if (f.goals !== undefined) put(F.goals, wS_(f.goals), 'יעדים למש"קית');
+    if (f.fbDate !== undefined) {
+      const fd = wS_(f.fbDate) ? wDate_(f.fbDate, tz) : '';
+      if (fd === null) throw new Error('תאריך שיחת המשוב לא תקין.');
+      put(F.fbDate, fd, 'תאריך שיחת משוב');
+    }
     put(F.done, done, 'סיום תצפית');
     if (isNew) put(F.by, wWho_(u), WEB.BY_COL);
 
@@ -1411,12 +1446,27 @@ function apiSetFeedback(row, fp, value) {
   if (!allowed) throw new Error('אין לך הרשאה לעדכן את התצפית הזו.');
   if (C.F.feedback < 0) throw new Error('לא נמצאה עמודת המשוב בגיליון.');
 
-  sh.getRange(n, C.F.feedback + 1).setValue(v);
-  SpreadsheetApp.flush();
-  wLog_(u, n, [{ a1: colLetter_(C.F.feedback) + n, field: 'הועבר משוב',
-                 oldV: o.fb, newV: v }]);
-  wBump_();
-  return { ok: true, row: n, fb: v, stamp: wFresh_() };
+  const lock = LockService.getDocumentLock();
+  if (!lock.tryLock(25000)) throw new Error('המערכת עסוקה כרגע. נסה שוב בעוד רגע.');
+  let fd = o.fd;
+  try {
+    let C2 = C;
+    if (wEnsureSiteCols_(sh, C)) C2 = wCols_(sh);
+    sh.getRange(n, C2.F.feedback + 1).setValue(v);
+    const log = [{ a1: colLetter_(C2.F.feedback) + n, field: 'הועבר משוב', oldV: o.fb, newV: v }];
+    // "כן" בלי תאריך שיחה — התאריך של היום
+    if (v === 'כן' && !o.fd && C2.F.fbDate >= 0) {
+      fd = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+      sh.getRange(n, C2.F.fbDate + 1).setValue(wDate_(fd, tz));
+      log.push({ a1: colLetter_(C2.F.fbDate) + n, field: 'תאריך שיחת משוב', oldV: '', newV: fd });
+    }
+    SpreadsheetApp.flush();
+    wLog_(u, n, log);
+    wBump_();
+  } finally {
+    lock.releaseLock();
+  }
+  return { ok: true, row: n, fb: v, fd: fd, stamp: wFresh_() };
 }
 
 
