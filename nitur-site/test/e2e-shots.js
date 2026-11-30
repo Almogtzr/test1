@@ -12,7 +12,9 @@ const { open, settle } = require('./e2e-lib.js');
   await nav('mash'); await shot('mash', false);
   await p.evaluate(() => { const n = Object.keys(X.byMash).sort((a, b) => X.byMash[b].length - X.byMash[a].length)[0]; go('card', { n }); }); await shot('card');
   await nav('rep'); await shot('rep-nat');
-  for (const t of ['dim', 'resp', 'obsv', 'month', 'mad']) { await p.evaluate(t => { ST.tab.rep = t; render(); }, t); await shot('rep-' + t, false); }
+  for (const t of ['crit', 'dim', 'resp', 'obsv', 'month', 'follow', 'mad']) { await p.evaluate(t => { ST.tab.rep = t; render(); }, t); await shot('rep-' + t, t === 'crit' || t === 'follow'); }
+  await p.evaluate(() => { ST.tab.rep = 'month'; ST.rep.month = monthly(X.valid).slice(-1)[0].key; render(); }); await shot('rep-month-one');
+  await p.evaluate(() => { ST.rep.month = ''; });
   await nav('care'); await shot('care-alerts', false);
   for (const t of ['reco', 'risk', 'quality', 'log']) { await p.evaluate(t => { ST.tab.care = t; render(); }, t); await settle(p); await shot('care-' + t, false); }
   await nav('adm'); await settle(p); await shot('adm-users', false);

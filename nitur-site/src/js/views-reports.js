@@ -21,9 +21,9 @@ function seg(ch, cur, items) {
 
 VIEWS.rep = function () {
   var hasMad = X.valid.some(isMadmach);
-  var T = [['nat', 'תמונת מצב'], ['dim', 'פילוחים']];
+  var T = [['nat', 'תמונת מצב'], ['crit', 'קריטריונים'], ['dim', 'פילוחים']];
   if (X.universe.length) T.push(['resp', 'אחריות']);
-  T.push(['obsv', 'מתצפתים'], ['month', 'חודש אחר חודש']);
+  T.push(['obsv', 'מתצפתים'], ['month', 'חודש אחר חודש'], ['follow', 'מעקב שיפור']);
   if (hasMad) T.push(['mad', 'מדמ"ח']);
   T.push(['best', 'שיטות מוצלחות']);
   if (!T.some(function (t) { return t[0] === ST.tab.rep; })) ST.tab.rep = 'nat';
@@ -158,6 +158,10 @@ ACT.obsvRow = function (el) {
 
 REP.month = function () {
   var asc = monthly(X.valid), rows = asc.slice().reverse(), cfg = D.cfg;
+  var pick = ST.rep.month || '';
+  var bar = '<div class="bar no-print">' + sel('repMonth', pick, 'כל החודשים', rows.map(function (m) { return [m.key, monthLabel(m.key)]; })) +
+    '<span class="cnt">' + (pick ? 'בחרת חודש — מוצגת תמונה מלאה שלו מול החודש הקודם' : 'בחר חודש כדי לראות אותו לעומק') + '</span></div>';
+  if (pick) return bar + monthDetail(pick, asc);
   var minis = '';
   if (asc.length >= 2) {
     minis = '<div class="sheet"><div class="hd"><h2>מגמת כל קריטריון</h2><span class="note">ממוצע חודשי, סולם 1 עד 5. האם אנחנו משתפרים, ובאיזה ממד.</span></div><div class="bd"><div class="minis">' +
@@ -170,7 +174,7 @@ REP.month = function () {
           lineChart(pts, { min: 1, max: 5, w: 330, h: 150, label: 'מגמת ' + c.label }) + '</div>';
       }).join('') + '</div></div></div>';
   }
-  return minis + '<div class="sheet">' + table('month', [
+  return bar + minis + '<div class="sheet">' + table('month', [
     { k: 'key', t: 'חודש', f: function (r) { return '<b>' + esc(monthLabel(r.key)) + '</b>'; } },
     { k: 'n', t: 'תצפיות', n: 1 }, { k: 'mash', t: 'מש"קיות שנצפו', n: 1 },
     { k: 'cov', t: '% כיסוי', n: 1, f: function (r) { return pct(r.cov); } },
@@ -293,4 +297,188 @@ ACT.bestDel = function (el) {
     if (!y) return;
     call('apiBestDelete', +el.dataset.id).then(function (l) { ST.best = { list: l }; render(); toast('נמחק מהספרייה'); }).catch(fail);
   });
+};
+
+
+/* ======================================================================
+   קריטריונים: ממוצע כל קריטריון לפי פילוח, התפלגות הציונים, חוזקות וחולשות
+   ====================================================================== */
+var CRDIMS = [['all', 'כלל התוכנית'], ['ra', 'רשות'], ['mn', 'מנה"ד'], ['mf', 'מפקדת'], ['sh', 'שיפט'], ['mz', 'מחוז'], ['mc', 'מחזור'], ['ob', 'מתצפת']];
+var PERIODS = [['all', 'כל התקופה'], ['m', 'החודש'], ['90', '3 חודשים אחרונים']];
+function inPeriod(o, p) {
+  if (!p || p === 'all') return true;
+  if (!o.d) return false;
+  if (p === 'm') return o.d.slice(0, 7) === D.today.slice(0, 7);
+  if (p === '90') return daysAgo(o.d) <= 90;
+  return true;
+}
+REP.crit = function () {
+  var cr = D.cfg.criteria, dim = ST.rep.cdim || 'ra', per = ST.rep.cper || 'all';
+  var list = X.valid.filter(function (o) { return inPeriod(o, per); });
+  var h = '<div class="bar no-print">' +
+    '<select class="in" data-ch="repCdim" aria-label="פילוח לפי">' + CRDIMS.map(function (d) { return '<option value="' + d[0] + '"' + (d[0] === dim ? ' selected' : '') + '>לפי ' + esc(d[1]) + '</option>'; }).join('') + '</select>' +
+    seg('repCper', per, PERIODS) + '<span class="cnt">' + list.length + ' תצפיות</span></div>';
+  if (!list.length) return h + '<div class="sheet"><div class="empty">אין תצפיות בתקופה הזו.</div></div>';
+  var all = agg(list);
+
+  // חוזקות וחולשות
+  var order = cr.map(function (c, i) { return { c: c, i: i, v: all.ca[i] }; }).filter(function (x) { return x.v !== null; })
+    .sort(function (a, b) { return b.v - a.v; });
+  if (order.length >= 2) {
+    var top = order[0], bot = order[order.length - 1];
+    h += '<div class="cols c2"><div class="callout good"><div class="x"><b>החוזקה: ' + esc(top.c.label) + '</b><br>ממוצע ' + f2(top.v) + ' מתוך 5</div></div>' +
+      '<div class="callout warn"><div class="x"><b>הכי צריך חיזוק: ' + esc(bot.c.label) + '</b><br>ממוצע ' + f2(bot.v) + ' מתוך 5' +
+      (bot.c.weight >= 0.2 ? ' · משקל ' + Math.round(bot.c.weight * 100) + '% בציון — שווה להשקיע בו' : '') + '</div></div></div>';
+  }
+
+  // מפת חום: שורה לכל ערך בפילוח, עמודה לכל קריטריון
+  var rows;
+  if (dim === 'all') rows = [{ key: 'כלל התוכנית', n: all.n, ca: all.ca, avg: all.avg === null ? null : r1(all.avg) }];
+  else rows = pivot(list, function (o) { return o[dim]; }).filter(function (r) { return r.n >= 1; });
+  rows.forEach(function (r) {
+    var w = null, wi = -1;
+    r.ca.forEach(function (v, i) { if (v !== null && (w === null || v < w)) { w = v; wi = i; } });
+    r.weak = wi >= 0 ? cr[wi].label : '';
+  });
+  var label = CRDIMS.filter(function (d) { return d[0] === dim; })[0][1];
+  h += '<div class="sheet"><div class="hd"><h2>ממוצע כל קריטריון לפי ' + esc(label) + '</h2><span class="note">סולם 1 עד 5. ירוק = חזק, צהוב-אדום = דורש חיזוק</span></div>' +
+    table('crit_' + dim, [{ k: 'key', t: label, f: function (r) { return '<b>' + esc(r.key) + '</b>'; } },
+      { k: 'n', t: 'תצפיות', n: 1 }, { k: 'avg', t: 'ציון', n: 1, f: function (r) { return scHtml(r.avg); } }]
+      .concat(critCols())
+      .concat([{ k: 'weak', t: 'החלש ביותר', f: function (r) { return esc(r.weak || '—'); } }]),
+      rows, { sort: { k: 'n', d: 'd' } }) + '</div>';
+
+  // התפלגות הציונים 1–5 בכל קריטריון
+  h += '<div class="sheet"><div class="hd"><h2>התפלגות הציונים בכל קריטריון</h2><span class="note">איזה חלק מהתצפיות קיבל 1, 2, 3, 4 או 5</span></div><div class="bd">' +
+    '<div class="stack-legend">' + [1, 2, 3, 4, 5].map(function (k) { return '<span><i class="s' + k + '"></i>' + k + '</span>'; }).join('') + '</div>' +
+    cr.map(function (c, i) {
+      var cnt = [0, 0, 0, 0, 0, 0], n = 0;
+      list.forEach(function (o) { var v = o.c[i]; if (typeof v === 'number' && v >= 1 && v <= 5) { cnt[v]++; n++; } });
+      if (!n) return '';
+      return '<div class="stack-row"><span class="l">' + esc(c.label) + '</span><div class="stack" role="img" aria-label="' + esc(c.label) + ': ' +
+        [1, 2, 3, 4, 5].map(function (k) { return k + ' — ' + Math.round(cnt[k] / n * 100) + '%'; }).join(', ') + '">' +
+        [1, 2, 3, 4, 5].map(function (k) { var w = cnt[k] / n * 100; return w ? '<i class="s' + k + '" style="width:' + w.toFixed(1) + '%" title="' + k + ': ' + Math.round(w) + '%">' + (w >= 9 ? Math.round(w) + '%' : '') + '</i>' : ''; }).join('') +
+        '</div><span class="v">' + f2(all.ca[i]) + '</span></div>';
+    }).join('') + '</div></div>';
+  return h;
+};
+CH.repCdim = function (el) { ST.rep.cdim = el.value; render(); };
+ACT.repCper = function (el) { ST.rep.cper = el.dataset.val; render(); };
+
+/* ======================================================================
+   חודש מסוים: תמונה מלאה מול החודש הקודם
+   ====================================================================== */
+CH.repMonth = function (el) { ST.rep.month = el.value; render(); };
+function monthDetail(key, asc) {
+  var cr = D.cfg.criteria;
+  var at = asc.map(function (m) { return m.key; }).indexOf(key);
+  var cur = asc[at], prev = at > 0 ? asc[at - 1] : null;
+  var list = X.valid.filter(function (o) { return o.d && o.d.slice(0, 7) === key; });
+  var plist = prev ? X.valid.filter(function (o) { return o.d && o.d.slice(0, 7) === prev.key; }) : [];
+  var a = agg(list), b = agg(plist);
+  var dl = function (x, y, d) { if (x === null || y === null || !prev) return ''; var v = Math.round((x - y) * (d || 10)) / (d || 10); return '<div class="f' + (v < 0 ? ' bad' : (v > 0 ? ' good' : '')) + '">' + sg(v) + ' מול ' + esc(monthLabel(prev.key)) + '</div>'; };
+  var fbp = function (g) { var dn = g.filter(function (o) { return o.dn; }); return dn.length ? dn.filter(function (o) { return o.fb === 'כן'; }).length / dn.length : null; };
+  var h = '<div class="ledger" style="--n:5">' +
+    '<div class="cell"><div class="k">תצפיות</div><div class="v">' + a.n + '</div>' + (dl(a.n, b.n, 1) || '<div class="f">&nbsp;</div>') + '</div>' +
+    '<div class="cell"><div class="k">ממוצע ציונים</div><div class="v">' + f1(a.avg) + '</div>' + (dl(a.avg, b.avg) || '<div class="f">&nbsp;</div>') + '</div>' +
+    '<div class="cell"><div class="k">מש"קיות שנצפו</div><div class="v">' + a.mash + '</div>' + (dl(a.mash, b.mash, 1) || '<div class="f">&nbsp;</div>') + '</div>' +
+    '<div class="cell"><div class="k">ציונים מתחת ל-' + D.cfg.low + '</div><div class="v">' + a.low + '</div><div class="f">' + (a.cnt ? Math.round(a.low / a.cnt * 100) + '% מהתצפיות' : '&nbsp;') + '</div></div>' +
+    '<div class="cell"><div class="k">משוב הועבר</div><div class="v">' + (fbp(list) === null ? '—' : Math.round(fbp(list) * 100) + '<small>%</small>') + '</div><div class="f">מהתצפיות שהסתיימו</div></div></div>';
+
+  h += '<div class="sheet"><div class="hd"><h2>קריטריונים ב' + esc(monthLabel(key)) + '</h2>' + (prev ? '<span class="note">מול ' + esc(monthLabel(prev.key)) + '</span>' : '') + '</div>' +
+    table('mcrit', [
+      { k: 'l', t: 'קריטריון', f: function (r) { return '<b>' + esc(r.l) + '</b>'; } },
+      { k: 'v', t: 'החודש', n: 1, f: function (r) { return crCell(r.v); } },
+      { k: 'p', t: 'החודש הקודם', n: 1, f: function (r) { return crCell(r.p); } },
+      { k: 'd', t: 'שינוי', n: 1, f: function (r) { return r.d === null ? '—' : sg(r.d); } }
+    ], cr.map(function (c, i) {
+      var v = a.ca[i], p = b.ca[i];
+      return { l: c.label, v: v, p: prev ? p : null, d: (v !== null && p !== null && prev) ? Math.round((v - p) * 100) / 100 : null };
+    })) + '</div>';
+
+  var pv = function (title, fn) {
+    var rows = pivot(list, fn);
+    return '<div class="sheet"><div class="hd"><h2>' + title + '</h2></div>' + table('m_' + title, [
+      { k: 'key', t: title.replace('לפי ', ''), f: function (r) { return '<b>' + esc(r.key) + '</b>'; } },
+      { k: 'n', t: 'תצפיות', n: 1 }, { k: 'avg', t: 'ממוצע', n: 1, f: function (r) { return scHtml(r.avg); } },
+      { k: 'low', t: 'נמוכים', n: 1, f: function (r) { return r.low || '—'; } }
+    ], rows, { sort: { k: 'n', d: 'd' } }) + '</div>';
+  };
+  h += '<div class="cols c2"><div>' + pv('לפי רשות', function (o) { return o.ra; }) + '</div><div>' + pv('לפי מנה"ד', function (o) { return o.mn; }) + '</div></div>';
+
+  h += '<div class="sheet"><div class="hd"><h2>כל התצפיות ב' + esc(monthLabel(key)) + '</h2><span class="note">' + list.length + '</span></div>' +
+    table('mobs', [
+      { k: 'd', t: 'תאריך', f: function (o) { return '<span class="num">' + fmtD(o.d) + '</span>'; } },
+      { k: 'm', t: 'מש"קית', f: function (o) { return '<b>' + esc(o.m) + '</b>'; } },
+      { k: 'ra', t: 'רשות' }, { k: 'ob', t: 'מתצפת' },
+      { k: 's', t: 'ציון', n: 1, f: function (o) { return scHtml(o.s, { miss: o.sm }); } },
+      { k: 'fb', t: 'משוב', f: function (o) { return esc(o.fb || '—'); } }
+    ], list, { sort: { k: 'd', d: 'd' }, row: function (o) { return 'data-act="go" data-v="obs" data-r="' + o.r + '" tabindex="0"'; } }) + '</div>';
+  return h;
+}
+
+/* ======================================================================
+   מעקב שיפור: האם המש"קיות משתפרות מתצפית לתצפית
+   ====================================================================== */
+REP.follow = function () {
+  var F = D.cfg.follow || [], cr = D.cfg.criteria;
+  var withF = X.valid.filter(function (o) { return o.fo; });
+  var h = '';
+  // שינוי בציון בין תצפיות רצופות של אותה מש"קית — לא תלוי במילוי שדה המעקב
+  var pairs = 0, up = 0, dsum = 0, cd = cr.map(function () { return { n: 0, sum: 0, up: 0 }; });
+  Object.keys(X.byMash).forEach(function (n) {
+    var l = X.byMash[n].filter(function (o) { return o.dn && o.d; }).slice().sort(function (a, b) { return a.d < b.d ? -1 : (a.d > b.d ? 1 : a.r - b.r); });
+    for (var i = 1; i < l.length; i++) {
+      var p = l[i - 1], c = l[i];
+      if (p.s !== null && c.s !== null) { pairs++; dsum += c.s - p.s; if (c.s > p.s) up++; }
+      cr.forEach(function (x, k) {
+        if (typeof p.c[k] === 'number' && typeof c.c[k] === 'number') { cd[k].n++; cd[k].sum += c.c[k] - p.c[k]; if (c.c[k] > p.c[k]) cd[k].up++; }
+      });
+    }
+  });
+  h += '<div class="ledger" style="--n:4">' +
+    '<div class="cell"><div class="k">זוגות תצפיות רצופות</div><div class="v">' + pairs + '</div><div class="f">אותה מש"קית, תצפית אחרי תצפית</div></div>' +
+    '<div class="cell"><div class="k">הציון עלה</div><div class="v">' + (pairs ? Math.round(up / pairs * 100) + '<small>%</small>' : '—') + '</div><div class="f">מהזוגות</div></div>' +
+    '<div class="cell"><div class="k">שינוי ממוצע</div><div class="v">' + (pairs ? sg(Math.round(dsum / pairs * 10) / 10) : '—') + '</div><div class="f">נקודות ציון בין תצפיות</div></div>' +
+    '<div class="cell"><div class="k">תשובות "האם השתפרה"</div><div class="v">' + withF.length + '</div><div class="f">מהטופס</div></div></div>';
+
+  h += '<div class="sheet"><div class="hd"><h2>באיזה קריטריון רואים הכי הרבה שיפור</h2><span class="note">שינוי ממוצע בין תצפיות רצופות, סולם 1 עד 5</span></div>' +
+    table('fcrit', [
+      { k: 'l', t: 'קריטריון', f: function (r) { return '<b>' + esc(r.l) + '</b>'; } },
+      { k: 'n', t: 'זוגות', n: 1 },
+      { k: 'd', t: 'שינוי ממוצע', n: 1, f: function (r) { return r.d === null ? '—' : sg(r.d); } },
+      { k: 'u', t: '% שהשתפרו', n: 1, f: function (r) { return r.u === null ? '—' : pct(r.u); } }
+    ], cr.map(function (c, k) { var x = cd[k]; return { l: c.label, n: x.n, d: x.n ? Math.round(x.sum / x.n * 100) / 100 : null, u: x.n ? x.up / x.n : null }; }),
+    { sort: { k: 'd', d: 'd' } }) + '</div>';
+
+  if (!withF.length) {
+    return h + '<div class="sheet"><div class="empty"><b>עוד אין תשובות "האם השתפרה"</b>בכל תצפית על מש"קית שכבר נצפתה, הטופס שואל אם ניכר שיפור בנקודות מהתצפית הקודמת. התשובות יופיעו כאן.</div></div>';
+  }
+  var dist = function (g) { var o = {}; F.forEach(function (v) { o[v] = 0; }); g.forEach(function (x) { if (x.fo in o) o[x.fo]++; }); return o; };
+  var cls = { 'השתפרה': 's5', 'השתפרה חלקית': 's3', 'לא השתפרה': 's1', 'לא רלוונטי': 's0' };
+  var bar = function (g) {
+    var d = dist(g), n = g.length;
+    return '<div class="stack" role="img" aria-label="' + F.map(function (v) { return v + ' ' + Math.round(d[v] / n * 100) + '%'; }).join(', ') + '">' +
+      F.map(function (v) { var w = d[v] / n * 100; return w ? '<i class="' + cls[v] + '" style="width:' + w.toFixed(1) + '%" title="' + esc(v) + ': ' + Math.round(w) + '%">' + (w >= 12 ? Math.round(w) + '%' : '') + '</i>' : ''; }).join('') + '</div>';
+  };
+  h += '<div class="sheet"><div class="hd"><h2>"האם השתפרה" — התשובות מהטופס</h2></div><div class="bd">' +
+    '<div class="stack-legend">' + F.map(function (v) { return '<span><i class="' + cls[v] + '"></i>' + esc(v) + '</span>'; }).join('') + '</div>' +
+    '<div class="stack-row"><span class="l"><b>כלל התוכנית</b></span>' + bar(withF) + '<span class="v">' + withF.length + '</span></div>';
+  var byMn = {};
+  withF.forEach(function (o) { var k = o.mn || 'ללא מנה"ד'; (byMn[k] = byMn[k] || []).push(o); });
+  Object.keys(byMn).sort(function (a, b) { return byMn[b].length - byMn[a].length; }).forEach(function (k) {
+    h += '<div class="stack-row"><span class="l">' + esc(k) + '</span>' + bar(byMn[k]) + '<span class="v">' + byMn[k].length + '</span></div>';
+  });
+  h += '</div></div>';
+  var no = withF.filter(function (o) { return o.fo === 'לא השתפרה'; }).sort(function (a, b) { return a.d < b.d ? 1 : -1; });
+  if (no.length) {
+    h += '<div class="sheet"><div class="hd"><h2>לא השתפרו — כדאי לבדוק</h2><span class="note">' + no.length + '</span></div>' +
+      table('fno', [
+        { k: 'd', t: 'תאריך', f: function (o) { return '<span class="num">' + fmtD(o.d) + '</span>'; } },
+        { k: 'm', t: 'מש"קית', f: function (o) { return '<b>' + esc(o.m) + '</b>'; } },
+        { k: 'mn', t: 'מנה"ד' }, { k: 'ob', t: 'מתצפת' },
+        { k: 's', t: 'ציון', n: 1, f: function (o) { return scHtml(o.s, { miss: o.sm }); } }
+      ], no, { row: function (o) { return 'data-act="go" data-v="card" data-n="' + esc(o.m) + '" tabindex="0"'; } }) + '</div>';
+  }
+  return h;
 };

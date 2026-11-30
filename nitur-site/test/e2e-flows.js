@@ -726,6 +726,33 @@ async function rateAll(p, vals) {
     allErrors.push(...s29.errors); await s29.ctx.close();
   }
 
+  sec('דוחות: קריטריונים, חודש מסוים, מעקב שיפור');
+  {
+    const s30 = await open({ browser, T, S }); const p = s30.page;
+    await p.evaluate(() => { ST.tab.rep = 'crit'; go('rep'); }); await settle(p);
+    ok(/החוזקה/.test(await txt(p, '#main')) && /הכי צריך חיזוק/.test(await txt(p, '#main')), 'קריטריונים: חוזקה וחולשה');
+    const raN = await p.evaluate(() => new Set(X.valid.map(o => o.ra).filter(Boolean)).size);
+    ok(await p.locator('.sheet >> nth=0').locator('tbody tr').count() >= 1 && await p.locator('table.t tbody tr').count() === raN, 'מפת חום: שורה לכל רשות');
+    await p.selectOption('[data-ch="repCdim"]', 'mn'); await settle(p);
+    const mnN = await p.evaluate(() => new Set(X.valid.map(o => o.mn).filter(Boolean)).size);
+    ok(await p.locator('table.t tbody tr').count() === mnN && /לפי מנה"ד/.test(await txt(p, '#main')), 'מעבר לפילוח לפי מנה"ד');
+    ok(await p.locator('.stack-row').count() === 6, 'התפלגות 1–5 לכל אחד מששת הקריטריונים');
+    await p.click('[data-act="repCper"][data-val="m"]'); await settle(p);
+    const nm = await p.evaluate(() => X.valid.filter(o => o.d && o.d.slice(0, 7) === D.today.slice(0, 7)).length);
+    ok((await txt(p, '.bar .cnt')).trim() === nm + ' תצפיות', 'סינון לתקופה "החודש"');
+    await p.evaluate(() => { ST.tab.rep = 'month'; render(); }); await settle(p);
+    const key = await p.evaluate(() => monthly(X.valid).slice(-1)[0].key);
+    await p.selectOption('[data-ch="repMonth"]', key); await settle(p);
+    const nk = await p.evaluate(k => X.valid.filter(o => o.d && o.d.slice(0, 7) === k).length, key);
+    ok((await txt(p, '.ledger .cell:first-child .v')).trim() === String(nk) && /מול/.test(await txt(p, '.ledger')), 'חודש מסוים: מספר התצפיות שלו, והשוואה לחודש הקודם');
+    ok(await p.locator('tr[data-v="obs"]').count() === nk, 'חודש מסוים: רשימת כל התצפיות שלו');
+    await p.selectOption('[data-ch="repMonth"]', ''); await settle(p);
+    ok(await p.locator('.minis').count() === 1, 'חזרה ל"כל החודשים"');
+    await p.evaluate(() => { ST.tab.rep = 'follow'; render(); }); await settle(p);
+    ok(/זוגות תצפיות רצופות/.test(await txt(p, '#main')) && await p.locator('table.t tbody tr').count() === 6, 'מעקב שיפור: שינוי לכל קריטריון בין תצפיות רצופות');
+    allErrors.push(...s30.errors); await s30.ctx.close();
+  }
+
   sec('הזרקת קוד');
   const T2 = build({ obs: 4, edge: false });
   T2.wb.getSheetByName('ניטור תצפיות').getRange(5, 3).setValue('<img src=x onerror="window.__xss=1">');

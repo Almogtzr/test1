@@ -542,3 +542,14 @@ body.stale .busy::after{content:"";position:absolute;inset-block:0;width:40%;bac
 .apphow h3{font-size:15px;margin:14px 0 6px}
 .apphow ol{margin:0;padding-inline-start:22px;line-height:1.8}
 .apptip{border-color:var(--g-sky);background:var(--g-cyan-wash)}
+
+/* פסי התפלגות */
+.stack-legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12.5px;color:var(--ink-2);margin-bottom:10px}
+.stack-legend span{display:inline-flex;align-items:center;gap:5px}
+.stack-legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.stack-row{display:grid;grid-template-columns:minmax(90px,150px) 1fr 44px;gap:10px;align-items:center;margin-bottom:8px;font-size:13.5px}
+.stack-row .v{text-align:end;font-variant-numeric:tabular-nums;color:var(--ink-2)}
+.stack{display:flex;height:22px;border-radius:6px;overflow:hidden;background:var(--rule-2)}
+.stack i{display:flex;align-items:center;justify-content:center;font-style:normal;font-size:11px;font-weight:600;color:var(--ink);min-width:0;overflow:hidden}
+.s1{background:#F2B8B8}.s2{background:#F7CDB3}.s3{background:#FBE3A2}.s4{background:#CFE8B4}.s5{background:#A9DBA9}.s0{background:#DDE3E6}
+.callout.good{border-color:#BFE0BF;background:var(--green-wash)}
