@@ -774,7 +774,7 @@ var ST = {
 };
 var ACT = {}, VIEWS = {}, CH = {}, INP = {};
 /* גרסת הממשק — חייבת להיות זהה ל-WEB.VERSION בשרת. BUILD נכתב בזמן הבנייה. */
-var UI_VERSION = '3.4', BUILD = '2026-11-30 (3cc3abc)';
+var UI_VERSION = '3.5', BUILD = '2026-11-30 (beab01e)';
 
 function $(s, el) { return (el || document).querySelector(s); }
 function $$(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }
@@ -2104,7 +2104,7 @@ VIEWS.obs = function () {
     '<div class="row-btns no-print">' +
     (o.e ? '<button type="button" class="btn pri" data-act="editObs" data-r="' + o.r + '">' + ic('edit') + (o.dn ? 'עריכה' : 'המשך מילוי') + '</button>' : '') +
     (o.doc ? '<a class="btn" href="' + esc(o.doc) + '" target="_blank" rel="noopener">' + ic('doc') + 'דוח משוב</a>' : '') +
-    (o.dn && D.user.canWrite ? '<button type="button" class="btn" data-act="sendFb" data-r="' + o.r + '">' + ic('send') + 'שלח למש"קית</button>' : '') +
+    (o.dn && o.e ? '<button type="button" class="btn" data-act="sendFb" data-r="' + o.r + '">' + ic('send') + 'שלח למש"קית</button>' : '') +
     (o.dn ? '<button type="button" class="btn" data-act="go" data-v="talk" data-r="' + o.r + '">' + ic('talk') + 'הכנה לשיחת משוב</button>' : '') +
     '<button type="button" class="btn" data-act="print">' + ic('print') + 'הדפסה</button>' +
     (D.user.isAdmin ? '<button type="button" class="btn danger" data-act="delObs" data-r="' + o.r + '">' + ic('trash') + 'מחיקה</button>' : '') +
@@ -2273,7 +2273,7 @@ VIEWS.talk = function () {
     '<p class="tk-tip">לשאול לפני שמציעים: "מה לדעתך יכול לעזור כאן?"</p>');
   var fo = (o.fo ? '<p><span class="chip ' + followCls(o.fo) + '">' + esc(o.fo) + '</span></p>' : '') + (t(x.followNote) ? '<div class="txt">' + esc(t(x.followNote)) + '</div>' : '');
   h += step(4, 'מה קרה עם היעדים הקודמים', '3 דקות', fo || (prev ? '<p class="muted">בתצפית הזו לא סומן מעקב. אפשר לפתוח את <button type="button" class="linkish" data-act="go" data-v="obs" data-r="' + prev.r + '">התצפית הקודמת מ-' + fmtD(prev.d) + '</button>.</p>' : '<p class="muted">זו התצפית הראשונה עליה — אין יעדים קודמים.</p>'));
-  var can = o.e || D.user.canWrite;
+  var can = !!o.e;   // רק מי שהזין (או מנהל) שומר יעדים
   h += step(5, 'סיכום ויעדים', '3 דקות',
     '<p class="sub">1–2 יעדים ממוקדים ומדידים, בניסוח של המש"קית. הם יוצגו בתצפית הבאה עליה.</p>' +
     '<textarea id="tkGoals" class="in" rows="4" aria-label="יעדים שסוכמו"' + (can ? '' : ' disabled') + ' placeholder="למשל: לפתוח כל שיעור במטרה כתובה על הלוח">' + esc(t(x.goals)) + '</textarea>' +

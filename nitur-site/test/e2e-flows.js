@@ -959,6 +959,9 @@ async function rateAll(p, vals) {
     await p.evaluate(r => go('obs', { r }), r); await settle(p);
     ok(await p.locator('[data-act="editObs"]').count() === 0 && /רק מי שהזין/.test(await txt(p, '#main')), 'תצפית של אחר: אין כפתור עריכה, ומוסבר למה');
     ok(await p.locator('[data-act="fbSet"]').count() === 0, 'ואין סימון משוב');
+    ok(await p.locator('[data-act="sendFb"]').count() === 0, 'ואין שליחת משוב בשם מי שצפה');
+    await p.click('[data-v="talk"]'); await settle(p); await p.waitForTimeout(300);
+    ok(await p.locator('.tk-s').count() === 6 && await p.locator('[data-act="talkSave"]').count() === 0 && await p.locator('#tkGoals[disabled]').count() === 1, 'הכנה לשיחה על תצפית של אחר: לקריאה בלבד, בלי כפתור שמירה');
     allErrors.push(...s37.errors); await s37.ctx.close();
     const sa = await open({ browser, T: T37, S: S37 }); const q = sa.page;
     await q.evaluate(() => { ST.tab.adm = 'sys'; go('adm'); }); await settle(q);

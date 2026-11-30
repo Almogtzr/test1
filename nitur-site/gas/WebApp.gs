@@ -76,7 +76,7 @@
 const WEB = {
   // חייב להיות זהה ל-UI_VERSION ב-src/js/core.js. האתר מזהיר כשהם שונים
   // (למשל כשהודבק רק אחד משני הקבצים).
-  VERSION: '3.4',
+  VERSION: '3.5',
   TITLE: 'ניטור תצפיות',
 
   // אתר פתוח: כל מי שנכנס (גם בלי חשבון מזוהה) מקבל את OPEN_ROLE —
@@ -1968,6 +1968,8 @@ function apiSendFeedback(row, fp, to, markPassed) {
   if (!o.dn) throw new Error('אפשר לשלוח משוב רק על תצפית שהסתיימה.');
   const mine = wMineSet_(u, wRoster_());
   if (!wCanSee_(u, o, mine)) throw new Error('אין לך הרשאה לתצפית הזו.');
+  // משוב נשלח בשם מי שצפה: רק מי שהזין את התצפית (או מנהל)
+  if (!(wCanEdit_(u, o) || (u.canWrite && !u.seesAll))) throw new Error('רק מי שהזין את התצפית יכול לשלוח את המשוב.');
   if (MailApp.getRemainingDailyQuota() < 1) throw new Error('מכסת המיילים היומית נגמרה. נסה שוב מחר.');
 
   const x = wDetail_(r, C, o);
