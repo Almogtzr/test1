@@ -364,24 +364,6 @@ function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch
 function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
 
 /* ---------- הורדת CSV ---------- */
-function downloadCsv(name, rows) {
-  var txt = rows.map(function (r) {
-    return r.map(function (c) {
-      var s = String(c === null || c === undefined ? '' : c);
-      if (/^[=+\-@]/.test(s) && isNaN(Number(s))) s = "'" + s;      // לא נוסחה באקסל
-      return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
-    }).join(',');
-  }).join('\r\n');
-  try {
-    var blob = new Blob(['﻿' + txt], { type: 'text/csv;charset=utf-8' });
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = name;
-    document.body.appendChild(a); a.click();
-    setTimeout(function () { URL.revokeObjectURL(a.href); a.parentNode.removeChild(a); }, 500);
-    toast('הקובץ ירד: ' + name);
-  } catch (e) { toast('ההורדה נכשלה בדפדפן הזה.', 'err'); }
-}
 
 /* ---------- טבלאות רחבות: עמודה ראשונה קבועה, וסימון שיש עוד עמודות ---------- */
 function twMark(el) {

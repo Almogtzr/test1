@@ -861,9 +861,18 @@ function wRoster_() {
     let plug = {};
     try { plug = getPlugahByRashut_() || {}; } catch (err) {}
 
+    // העמודות מאותרות לפי שם הכותרת (חוק 1). עמודה שלא נמצאה — לפי
+    // המיקום הקבוע ב-MAP_HEAD, כמו שקוד הגיליון בונה את הגיליון.
+    const width = Math.max(sh.getLastColumn(), MAP_HEAD.length);
+    const hdr = sh.getRange(hdrRow, 1, 1, width).getValues()[0].map(function (x) { return wS_(x); });
+    const ix = MAP_HEAD.map(function (h, i) {
+      const at = hdr.indexOf(h);
+      return at >= 0 ? at : i;
+    });
     const out = [];
-    sh.getRange(first, 1, sh.getLastRow() - hdrRow, MAP_HEAD.length).getValues()
-      .forEach(function (r) {
+    sh.getRange(first, 1, sh.getLastRow() - hdrRow, width).getValues()
+      .forEach(function (raw) {
+        const r = ix.map(function (i) { return raw[i]; });
         const name = wS_(r[0]);
         if (!name) return;
         const rashut = wS_(r[5]);

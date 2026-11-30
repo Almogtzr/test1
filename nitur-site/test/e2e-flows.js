@@ -180,7 +180,7 @@ async function rateAll(p, vals) {
   ok(/לא נמצאה בקובץ השיוך/.test(await txt(p, '.auto.warn')), 'אזהרה ברורה');
   await p.evaluate(() => { FORM.dirty = false; });
 
-  sec('רשימה: חיפוש, סינון, מיון, ייצוא');
+  sec('רשימה: חיפוש, סינון, מיון');
   await p.click('.rail [data-nav="list"]'); await settle(p);
   const total = await p.evaluate(() => X.valid.length + X.broken.length);
   ok((await txt(p, '.bar .cnt')).trim() === String(total), 'מונה הרשימה');
@@ -197,9 +197,7 @@ async function rateAll(p, vals) {
   await p.click('th[data-k="s"]'); await settle(p);
   const sorted = await p.evaluate(() => Array.from(document.querySelectorAll('table.t tbody tr td:nth-child(7)')).map(td => parseFloat(td.innerText)).filter(x => !isNaN(x)));
   ok(sorted.length > 5 && sorted.every((v, i) => i === 0 || v <= sorted[i - 1]), 'מיון לפי ציון, מהגבוה לנמוך');
-  const [dl] = await Promise.all([p.waitForEvent('download'), p.click('[data-act="csv"]')]);
-  const csv = require('fs').readFileSync(await dl.path(), 'utf8');
-  ok(csv.charCodeAt(0) === 0xFEFF && csv.split('\r\n').length === total + 1 && /^.תאריך,"מש""קית"/.test(csv), 'ייצוא CSV: BOM לעברית, שורה לכל תצפית');
+  ok(!(await p.isVisible('[data-act="csv"]')), 'אין כפתור ייצוא לאקסל');
   await p.focus('table.t tbody tr >> nth=0'); await p.keyboard.press('Enter'); await settle(p);
   ok(await p.evaluate(() => ST.view) === 'obs', 'Enter על שורה פותח את התצפית');
 

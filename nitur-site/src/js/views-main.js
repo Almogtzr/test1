@@ -176,7 +176,7 @@ function sel(ch, cur, first, opts) {
 VIEWS.list = function () {
   var F = ST.list, rows = listRows();
   var all = X.valid.concat(X.broken);
-  var h = ph('תצפיות', '', '<button type="button" class="btn no-print" data-act="csv">' + ic('dl') + 'ייצוא לאקסל</button>');
+  var h = ph('תצפיות', '');
   var search = '<input class="in grow" type="search" data-inp="listQ" value="' + esc(F.q) + '" placeholder="חיפוש: מש&quot;קית, בית ספר, רשות, מתצפת" aria-label="חיפוש">';
   var selects = sel('listRa', F.ra, 'כל הרשויות', heSort(uniq(all.map(function (o) { return o.ra; })))) +
     sel('listSh', F.sh, 'כל השיפטים', heSort(uniq(all.map(function (o) { return o.sh; })))) +
@@ -220,17 +220,6 @@ CH.listSt = function (el) { ST.list.st = el.value; ST.list.limit = 50; render();
 CH.listWhen = function (el) { ST.list.when = el.value; ST.list.limit = 50; render(); };
 ACT.listClear = function () { ST.list = { q: '', ra: '', pl: '', sh: '', st: '', when: '', ob: '', limit: 50 }; render(); };
 ACT.listMore = function () { ST.list.limit += 60; render(); };
-ACT.csv = function () {
-  var cr = D.cfg.criteria, rows = listRows();
-  var head = ['תאריך', 'מש"קית', 'רשות', 'בית ספר', 'כיתה', 'שיפט', 'שיעור', 'מתצפת', 'תפקיד', 'מנה"ד', 'מפקדת', 'פלוגה', 'מחוז', 'מחזור', 'מתגברת']
-    .concat(cr.map(function (c) { return c.label; })).concat(['ציון', 'משוב הועבר', 'הסתיימה']);
-  var out = [head].concat(rows.map(function (o) {
-    return [fmtD(o.d), o.m, o.ra, o.sc, o.k, o.sh, o.le, o.ob, o.ro, o.mn, o.mf, o.pl, o.mz, o.mc, o.bo]
-      .concat(cr.map(function (c, i) { return o.c[i] === null ? '' : o.c[i]; }))
-      .concat([o.s === null ? (o.sm ? 'חסר ציון' : '') : o.s, o.fb, o.dn ? 'כן' : 'לא']);
-  }));
-  downloadCsv('תצפיות_' + D.today + '.csv', out);
-};
 
 /* ---------- תצפית בודדת ---------- */
 function loadDetail(r) {

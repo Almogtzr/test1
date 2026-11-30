@@ -523,6 +523,20 @@ section('אוטומציות: הפעלה, תזכורות, סיכום שבועי �
   ok(wb.mail.length === before, 'פתיחת האתר לא שולחת מיילים');
 }
 
+section('טבלת השיוך נקראת לפי שמות הכותרות');
+{
+  const T12 = build({ obs: 10, edge: false });
+  const S12 = new Server(T12.wb, [MAIN, WEBGS]);
+  const key = r => r.n + '|' + r.ra + '|' + r.mn + '|' + r.mf + '|' + r.pid;
+  const before = S12.call(ADMIN, 'apiInit').roster.map(key).sort();
+  const map = T12.wb.getSheetByName('מיפוי');
+  map.cells.forEach(row => { const t = row[5]; row[5] = row[8]; row[8] = t; const u = row[1]; row[1] = row[6]; row[6] = u; });
+  T12.wb.cache = {};
+  S12.call(ADMIN, 'apiRefresh');
+  const after = S12.call(ADMIN, 'apiInit').roster.map(key).sort();
+  ok(before.length > 10 && JSON.stringify(before) === JSON.stringify(after), 'אחרי החלפת מקומות של עמודות בגיליון "מיפוי" — אותו שיוך בדיוק');
+}
+
 section('מהירות: מטמון ארוך, ובדיקה בדרייב פעם בדקה');
 {
   const T5 = build({ obs: 40, edge: false });
