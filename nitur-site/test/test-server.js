@@ -640,6 +640,44 @@ section('עדכון גרסה בלחיצה');
   ok(S15.call(ADMIN, 'apiUpdateCheck').ref === 'main' && wb.fetchLog[wb.fetchLog.length - 1].url.indexOf('ref=main') !== -1, 'אפשר לבחור ענף אחר במאפיין W_UPD_REF');
 }
 
+section('מנה"דים: מיילים, התראה על ציון נמוך פעמיים, סיכום שבועי אישי');
+{
+  const T18 = build({ obs: 10, edge: false });
+  const S18 = new Server(T18.wb, [MAIN, WEBGS]);
+  const wb = T18.wb;
+  const a18 = S18.call(ADMIN, 'apiInit');
+  throws(() => S18.call(OBS, 'apiManhadEmails'), /מנהלי המערכת/, 'רק מנהל רואה את מיילי המנה"דים');
+  let mns = S18.call(ADMIN, 'apiManhadEmails');
+  ok(mns.length > 3 && mns.every(m => m.name && m.n > 0 && m.email === ''), 'רשימת המנה"דים מקובץ השיוך, עם מספר המש"קיות של כל אחד');
+  throws(() => S18.call(ADMIN, 'apiManhadEmailsSave', [[{ name: mns[0].name, email: 'לא מייל' }]]), /לא תקין/, 'מייל לא תקין נדחה');
+  const target = T18.roster.filter(r => r.manhad === mns[0].name)[0];
+  mns = S18.call(ADMIN, 'apiManhadEmailsSave', [[{ name: mns[0].name, email: 'Manhad.One@Gmail.com' }]]);
+  ok(mns[0].email === 'manhad.one@gmail.com', 'מייל המנה"ד נשמר');
+
+  const back = n => { const t = a18.today.split('-').map(Number); return new Date(Date.UTC(t[0], t[1] - 1, t[2] - n)).toISOString().slice(0, 10); };
+  const full = (date, sc) => ({ finish: true, force: true, f: { mashakit: target.name, rashut: target.rashut, school: 'בית ספר', klass: 'ז1', shift: a18.lists.shifts[0], lesson: 'שיעור 1',
+    role: a18.lists.roles[0], observer: 'מתצפת בדיקה', date: date, scores: [sc, sc, sc, sc, sc, sc], keep: 'שימור מפורט מספיק ארוך', improve: 'שיפור מפורט מספיק ארוך' } });
+  const m0 = wb.mail.length;
+  S18.call(OBS, 'apiSave', [full(back(20), 2)]);
+  ok(!wb.mail.slice(m0).some(m => /פעמיים ברצף/.test(m.subject)), 'ציון נמוך ראשון — בלי התראה');
+  S18.call(OBS, 'apiSave', [full(back(10), 5)]);
+  const r3 = S18.call(OBS, 'apiSave', [full(back(5), 2)]);
+  ok(!wb.mail.slice(m0).some(m => /פעמיים ברצף/.test(m.subject)), 'נמוך אחרי תצפית טובה — לא "פעמיים ברצף"');
+  const r4 = S18.call(OBS, 'apiSave', [full(back(1), 1)]);
+  const al = wb.mail.slice(m0).filter(m => /פעמיים ברצף/.test(m.subject));
+  ok(al.length === 1 && al[0].to.split(',').indexOf('manhad.one@gmail.com') !== -1 && al[0].to.split(',').indexOf(ADMIN) !== -1, 'נמוך פעמיים ברצף — מייל מיד למנה"ד ולמנהל');
+  ok(al[0].htmlBody.indexOf(target.name) !== -1 && al[0].htmlBody.indexOf(String(r3.obs.s)) !== -1 && al[0].htmlBody.indexOf(String(r4.obs.s)) !== -1, 'במייל שני הציונים');
+  S18.call(OBS, 'apiSave', [{ row: r4.obs.r, fp: r4.obs.m + '|' + r4.obs.d, f: { mashakit: target.name, date: r4.obs.d, keep: 'שימור מעודכן ארוך דיו' } }]);
+  ok(wb.mail.slice(m0).filter(m => /פעמיים ברצף/.test(m.subject)).length === 1, 'עריכה של אותה תצפית לא שולחת שוב');
+
+  const m1 = wb.mail.length;
+  const wk = S18.call(ADMIN, 'apiAutoRun', ['wJobWeekly']).result;
+  const dg = wb.mail.slice(m1).filter(m => m.to === 'manhad.one@gmail.com')[0];
+  ok(wk.manhads === 1 && dg && /הסיכום השבועי שלך/.test(dg.subject) && dg.htmlBody.indexOf(target.name) !== -1, 'סיכום שבועי אישי נשלח למנה"ד שיש לו מייל');
+  const other = T18.roster.filter(r => r.manhad && r.manhad !== target.manhad)[0];
+  ok(dg && dg.htmlBody.indexOf('מש"קיות באחריותך') !== -1 && (!other || dg.htmlBody.indexOf(other.name) === -1 || other.name === target.name), 'הסיכום מכיל רק את המש"קיות שלו');
+}
+
 section('מהירות: מטמון ארוך, ובדיקה בדרייב פעם בדקה');
 {
   const T5 = build({ obs: 40, edge: false });

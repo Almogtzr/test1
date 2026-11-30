@@ -538,7 +538,8 @@ function wApiMap_() {
     apiPresentation: apiPresentation, apiSendFeedback: apiSendFeedback,
     apiAutoStatus: apiAutoStatus, apiAutoSet: apiAutoSet, apiAutoRun: apiAutoRun,
     apiRestore: apiRestore,
-    apiUpdateCheck: apiUpdateCheck, apiUpdateApply: apiUpdateApply, apiUpdateRollback: apiUpdateRollback
+    apiUpdateCheck: apiUpdateCheck, apiUpdateApply: apiUpdateApply, apiUpdateRollback: apiUpdateRollback,
+    apiManhadEmails: apiManhadEmails, apiManhadEmailsSave: apiManhadEmailsSave
   };
 }
 
@@ -1462,6 +1463,7 @@ function apiSave(p) {
     const o = wRowToObs_(after, C, row, tz);
     o.e = true;
     o.x = wDetail_(after, C, o);
+    try { wLowTwiceAlert_(o); } catch (err) {}
     o.x.v = wRowVer_(sh, C, row, after);
     return { ok: true, isNew: isNew, obs: o, stamp: wFresh_() };
 
@@ -1932,10 +1934,10 @@ function wJobDaily() {
 }
 
 /* ---- סיכום שבועי וגיבוי ---- */
-function wWeekly_() {
+function wWeekly_(only) {
   const tz = wTz_();
   const today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
-  const all = wReadObs_();
+  const all = wReadObs_().filter(function (o) { return !only || only[o.m]; });
   const week = all.filter(function (o) { return o.d && wDays_(o.d, today) >= 0 && wDays_(o.d, today) < 7; });
   const scored = week.filter(function (o) { return o.s !== null; });
   const avg = scored.length ? Math.round(scored.reduce(function (a, o) { return a + o.s; }, 0) / scored.length * 10) / 10 : null;
@@ -1945,7 +1947,7 @@ function wWeekly_() {
   const last = {};
   all.forEach(function (o) { if (o.m && o.d && (!last[o.m] || o.d > last[o.m])) last[o.m] = o.d; });
   const names = {};
-  wRoster_().forEach(function (r) { if (!r.sus) names[r.n] = true; });
+  wRoster_().forEach(function (r) { if (!r.sus && (!only || only[r.n])) names[r.n] = true; });
   const stale = Object.keys(names).filter(function (n) { return !last[n] || wDays_(last[n], today) > CFG.STALE_DAYS; });
   const obsv = {};
   week.forEach(function (o) { if (o.ob) obsv[o.ob] = (obsv[o.ob] || 0) + 1; });
@@ -1998,8 +2000,9 @@ function wJobWeekly() {
     MailApp.sendEmail({ to: to, name: WEB.TITLE, subject: 'סיכום שבועי — ניטור תצפיות', htmlBody: html });
     sent++;
   });
-  wJobMark_('wJobWeekly', (bk ? 'גיבוי נשמר' : 'הגיבוי נכשל') + ' · סיכום נשלח');
-  return { sent: sent, backup: bk, backupError: bkErr, summary: { week: w.week, low: w.low.length, lateFb: w.lateFb, stale: w.stale.length } };
+  const mn = wManhadDigests_(url);
+  wJobMark_('wJobWeekly', (bk ? 'גיבוי נשמר' : 'הגיבוי נכשל') + ' · סיכום נשלח' + (mn ? ' · ' + mn + ' מנה"דים' : ''));
+  return { sent: sent, manhads: mn, backup: bk, backupError: bkErr, summary: { week: w.week, low: w.low.length, lateFb: w.lateFb, stale: w.stale.length } };
 }
 
 /* ---- ניהול מהאתר (מנהל בלבד) ---- */
@@ -2257,4 +2260,125 @@ function apiUpdateRollback() {
   wLog_(u, '', [{ a1: '', field: 'חזרה לגרסה קודמת', oldV: 'גרסה ' + last.version, newV: 'גרסה ' + last.prev }]);
   wProps_().setProperty('W_UPD_LAST', JSON.stringify(Object.assign({}, last, { rolledBack: true })));
   return { ok: true, version: last.prev };
+}
+
+
+
+/* ============================================================================
+   מנה"דים: מיילים, התראה על ציון נמוך פעמיים ברצף, וסיכום שבועי אישי
+   ----------------------------------------------------------------------------
+   בקובץ השיוך יש שמות מנה"דים בלי מיילים. המנהל מזין את המיילים פעם
+   אחת במסך הניהול (מאפיין המסמך W_MNEMAIL: שם -> מייל).
+   ============================================================================ */
+
+function wManhadMap_() {
+  try { return JSON.parse(wProps_().getProperty('W_MNEMAIL') || '{}') || {}; }
+  catch (err) { return {}; }
+}
+
+function apiManhadEmails() {
+  wNeedAdmin_();
+  const map = wManhadMap_();
+  const count = {};
+  wRoster_().forEach(function (r) { if (r.mn && !r.sus) count[r.mn] = (count[r.mn] || 0) + 1; });
+  return Object.keys(count).sort(function (a, b) { return a.localeCompare(b, 'he'); }).map(function (n) {
+    return { name: n, email: map[n] || '', n: count[n] };
+  });
+}
+
+function apiManhadEmailsSave(list) {
+  wNeedAdmin_();
+  const map = {};
+  (list || []).forEach(function (x) {
+    const n = wS_(x && x.name), e = wS_(x && x.email).toLowerCase();
+    if (!n || !e) return;
+    if (!wEmailOk_(e)) throw new Error('המייל של ' + n + ' לא תקין: ' + e);
+    map[n] = e;
+  });
+  wProps_().setProperty('W_MNEMAIL', JSON.stringify(map));
+  return apiManhadEmails();
+}
+
+/** המנה"ד של מש"קית, לפי קובץ השיוך. */
+function wManhadOf_(name) {
+  const r = wRoster_().filter(function (x) { return x.n === name && x.mn && !x.sus; })[0];
+  return r ? r.mn : '';
+}
+
+/**
+ * תצפית שהסתיימה עם ציון נמוך, כשגם התצפית הקודמת על אותה מש"קית הייתה
+ * נמוכה: מייל מיד למנה"ד שלה ולמנהל. נשלח פעם אחת לכל תצפית.
+ */
+function wLowTwiceAlert_(o) {
+  if (!o || !o.dn || o.s === null || o.s >= CFG.LOW_SCORE || !o.d) return false;
+  const prev = wObs_().filter(function (x) {
+    return x.m === o.m && x.dn && x.d && x.r !== o.r && x.s !== null && (x.d < o.d || (x.d === o.d && x.r < o.r));
+  }).sort(function (a, b) { return a.d < b.d ? 1 : (a.d > b.d ? -1 : b.r - a.r); })[0];
+  if (!prev || prev.s >= CFG.LOW_SCORE) return false;
+
+  const key = o.r + '|' + o.m + '|' + o.d;
+  let sent = [];
+  try { sent = JSON.parse(wProps_().getProperty('W_LOW2') || '[]'); } catch (err) {}
+  if (sent.indexOf(key) !== -1) return false;
+
+  const mn = wManhadOf_(o.m);
+  const to = [];
+  const me = mn ? wManhadMap_()[mn] : '';
+  if (me) to.push(me);
+  (WEB.ADMINS || []).forEach(function (a) { if (to.indexOf(a) === -1) to.push(a); });
+  if (!to.length || MailApp.getRemainingDailyQuota() < 1) return false;
+
+  const tz = wTz_(), url = wSiteUrl_();
+  const d = function (iso) { return Utilities.formatDate(wDate_(iso, tz), tz, 'dd/MM/yyyy'); };
+  MailApp.sendEmail({
+    to: to.join(','), name: WEB.TITLE,
+    subject: 'התראה: ציון נמוך פעמיים ברצף — ' + o.m,
+    htmlBody: '<div dir="rtl" style="font-family:Arial,sans-serif;font-size:14px;color:#17252F;line-height:1.6">' +
+      '<b>' + wEsc_(o.m) + '</b> קיבלה ציון מתחת ל-' + CFG.LOW_SCORE + ' בשתי תצפיות רצופות:<ul>' +
+      '<li>' + d(prev.d) + ' — ' + prev.s + (prev.ob ? ' (' + wEsc_(prev.ob) + ')' : '') + '</li>' +
+      '<li>' + d(o.d) + ' — ' + o.s + (o.ob ? ' (' + wEsc_(o.ob) + ')' : '') + '</li></ul>' +
+      (mn ? 'מנה"ד: ' + wEsc_(mn) + '<br>' : '') +
+      'מומלץ לתאם שיחת משוב ותצפית מלווה בקרוב.<br><br>' +
+      (url ? '<a href="' + wEsc_(url) + '" style="color:#1C5CAB">לאתר ניטור התצפיות</a>' : '') + '</div>'
+  });
+  sent.push(key);
+  if (sent.length > 300) sent = sent.slice(-300);
+  try { wProps_().setProperty('W_LOW2', JSON.stringify(sent)); } catch (err) {}
+  return true;
+}
+
+/** סיכום שבועי אישי לכל מנה"ד שיש לו מייל: רק המש"קיות שבאחריותו. */
+function wManhadDigests_(url) {
+  const map = wManhadMap_();
+  const roster = wRoster_();
+  let n = 0;
+  Object.keys(map).forEach(function (mn) {
+    if (MailApp.getRemainingDailyQuota() < 1) return;
+    const only = {};
+    roster.forEach(function (r) { if (r.mn === mn && !r.sus) only[r.n] = true; });
+    if (!Object.keys(only).length) return;
+    const w = wWeekly_(only);
+    const row = function (k, v, bad) {
+      return '<tr><td style="padding:5px 12px;color:#465763">' + wEsc_(k) + '</td><td style="padding:5px 12px;font-weight:bold' +
+        (bad ? ';color:#B42828' : '') + '">' + wEsc_(v) + '</td></tr>';
+    };
+    const html = '<div dir="rtl" style="font-family:Arial,sans-serif;font-size:14px;color:#17252F;line-height:1.6;max-width:640px">' +
+      '<div style="color:#4A6A45;font-size:13px">תוכנית גשרים</div>' +
+      '<h2 style="margin:4px 0 12px">הסיכום השבועי שלך — ' + wEsc_(mn) + '</h2>' +
+      '<div style="color:#465763;margin-bottom:8px">' + Object.keys(only).length + ' מש"קיות באחריותך</div>' +
+      '<table style="border-collapse:collapse;border:1px solid #D9E0DE">' +
+      row('תצפיות ב-7 הימים האחרונים', String(w.week)) +
+      row('ממוצע ציונים השבוע', w.avg === null ? '—' : String(w.avg)) +
+      row('ציונים מתחת ל-' + CFG.LOW_SCORE, String(w.low.length), w.low.length > 0) +
+      row('משובים באיחור', String(w.lateFb), w.lateFb > 0) +
+      row('טיוטות פתוחות מעל 3 ימים', String(w.drafts), w.drafts > 0) +
+      row('לא נצפו מעל ' + CFG.STALE_DAYS + ' ימים', String(w.stale.length), w.stale.length > 0) + '</table>' +
+      (w.low.length ? '<h3 style="font-size:15px;margin:16px 0 4px">ציונים נמוכים השבוע</h3><ul>' +
+        w.low.map(function (o) { return '<li>' + wEsc_(o.m) + ' — ' + o.s + '</li>'; }).join('') + '</ul>' : '') +
+      (w.stale.length ? '<h3 style="font-size:15px;margin:16px 0 4px">כדאי לצפות בקרוב</h3><div>' + w.stale.map(wEsc_).join(' · ') + '</div>' : '') +
+      (url ? '<p><a href="' + wEsc_(url) + '" style="color:#1C5CAB">לאתר ניטור התצפיות</a></p>' : '') + '</div>';
+    MailApp.sendEmail({ to: map[mn], name: WEB.TITLE, subject: 'הסיכום השבועי שלך — ניטור תצפיות', htmlBody: html });
+    n++;
+  });
+  return n;
 }

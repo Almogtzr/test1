@@ -608,6 +608,20 @@ async function rateAll(p, vals) {
     allErrors.push(...s17.errors); await s17.ctx.close();
   }
 
+  sec('מיילים של מנה"דים במסך הניהול');
+  {
+    const T19 = build(), S19 = new Server(T19.wb, [OUT + 'gas/SheetCode.gs', OUT + 'gas/WebApp.gs']);
+    const s19 = await open({ browser, T: T19, S: S19 }); const p = s19.page;
+    await p.evaluate(() => { ST.tab.adm = 'users'; go('adm'); }); await settle(p);
+    await p.waitForSelector('[data-mn]');
+    const first = await p.getAttribute('[data-mn] >> nth=0', 'data-mn');
+    await p.fill('[data-mn] >> nth=0', 'mn.first@gmail.com');
+    await p.click('[data-act="mnSave"]'); await settle(p);
+    ok(/נשמרו/.test(await toastText(p)) && S19.call('almogt@cyber.org.il', 'apiManhadEmails').filter(x => x.name === first)[0].email === 'mn.first@gmail.com', 'מייל של מנה"ד נשמר מהמסך');
+    ok(/1 מתוך/.test(await txt(p, '#main')), 'מוצג כמה מנה"דים כבר עם מייל');
+    allErrors.push(...s19.errors); await s19.ctx.close();
+  }
+
   sec('הזרקת קוד');
   const T2 = build({ obs: 4, edge: false });
   T2.wb.getSheetByName('ניטור תצפיות').getRange(5, 3).setValue('<img src=x onerror="window.__xss=1">');

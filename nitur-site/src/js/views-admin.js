@@ -54,6 +54,7 @@ ADM.users = function () {
   h += '<div class="sheet"><div class="hd"><h2>מה כל תפקיד רואה</h2></div><div class="bd"><dl class="kv">' +
     D.cfg.userRoles.map(function (r) { return '<dt>' + esc(r) + '</dt><dd style="font-weight:400">' + esc(ROLE_HELP[r] || '') + '</dd>'; }).join('') +
     '</dl><p class="sub" style="margin-top:10px;max-width:75ch">למנה"ד ולמפקדת, השם חייב להיות זהה לשם שמופיע בקובץ השיוך — לפיו נקבע מה הם רואים. לכן השם נבחר מרשימה ולא מוקלד.</p></div></div>';
+  h += mnMailHtml();
   return h;
 };
 ACT.userEdit = function (el) {
@@ -233,4 +234,31 @@ ACT.updRollback = function () {
       if (!y) return;
       call('apiUpdateRollback').then(function (r) { ST.upd = { done: r.version }; toast('חזרנו לגרסה ' + r.version); render(); }).catch(fail);
     });
+};
+
+
+/* ---------- המיילים של המנה"דים ----------
+   משמשים להתראה על ציון נמוך פעמיים ברצף ולסיכום השבועי האישי. */
+function mnMailHtml() {
+  var M = ST.mnmail;
+  if (!M) { loadMnMail(); return '<div class="sheet"><div class="hd"><h2>המיילים של המנה"דים</h2></div><div class="bd"><div class="spin">טוען…</div></div></div>'; }
+  if (M.err) return '<div class="sheet"><div class="hd"><h2>המיילים של המנה"דים</h2></div><div class="bd"><div class="muted">' + esc(M.err) + '</div></div></div>';
+  var filled = M.list.filter(function (x) { return x.email; }).length;
+  return '<div class="sheet"><div class="hd"><h2>המיילים של המנה"דים</h2><span class="note">' + filled + ' מתוך ' + M.list.length + ' · לסיכום השבועי האישי ולהתראה על ציון נמוך פעמיים ברצף</span></div>' +
+    '<div class="bd"><div class="mn-grid">' + M.list.map(function (x, i) {
+      return '<label class="mn-row" for="mn' + i + '"><span><b>' + esc(x.name) + '</b><small>' + x.n + ' מש"קיות</small></span>' +
+        '<input id="mn' + i + '" class="in" type="email" dir="ltr" data-mn="' + esc(x.name) + '" value="' + esc(x.email) + '" placeholder="name@example.com"></label>';
+    }).join('') + '</div><div class="row-btns" style="margin-top:12px"><button type="button" class="btn pri" data-act="mnSave">שמור מיילים</button></div></div></div>';
+}
+function loadMnMail() {
+  if (ST._mnLoading) return;
+  ST._mnLoading = true;
+  call('apiManhadEmails').then(function (l) { ST.mnmail = { list: l }; }).catch(function (e) { ST.mnmail = { err: cleanErr(e) }; })
+    .then(function () { ST._mnLoading = false; if (ST.view === 'adm') render(); });
+}
+ACT.mnSave = function (el) {
+  var list = $$('[data-mn]').map(function (i) { return { name: i.dataset.mn, email: i.value.trim() }; });
+  el.disabled = true;
+  call('apiManhadEmailsSave', list).then(function (l) { ST.mnmail = { list: l }; render(); toast('המיילים נשמרו'); })
+    .catch(function (e) { el.disabled = false; fail(e); });
 };
