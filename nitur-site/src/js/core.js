@@ -126,7 +126,7 @@ function toast(msg, kind) {
   t.setAttribute('role', kind === 'err' ? 'alert' : 'status');
   t.textContent = msg;
   box.appendChild(t);
-  setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, kind === 'err' ? 7000 : 3200);
+  setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, window.__TOAST_MS || (kind === 'err' ? 7000 : 3200));
 }
 function fail(e) { toast(cleanErr(e), 'err'); }
 

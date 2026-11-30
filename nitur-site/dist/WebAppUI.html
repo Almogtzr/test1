@@ -553,7 +553,7 @@ var ST = {
 };
 var ACT = {}, VIEWS = {}, CH = {}, INP = {};
 /* גרסת הממשק — חייבת להיות זהה ל-WEB.VERSION בשרת. BUILD נכתב בזמן הבנייה. */
-var UI_VERSION = '3.0', BUILD = '2026-11-30 (530cbfe)';
+var UI_VERSION = '3.0', BUILD = '2026-11-30 (148bacd)';
 
 function $(s, el) { return (el || document).querySelector(s); }
 function $$(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }
@@ -663,7 +663,7 @@ function toast(msg, kind) {
   t.setAttribute('role', kind === 'err' ? 'alert' : 'status');
   t.textContent = msg;
   box.appendChild(t);
-  setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, kind === 'err' ? 7000 : 3200);
+  setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, window.__TOAST_MS || (kind === 'err' ? 7000 : 3200));
 }
 function fail(e) { toast(cleanErr(e), 'err'); }
 
