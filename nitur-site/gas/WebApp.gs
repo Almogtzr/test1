@@ -610,7 +610,8 @@ function wUser_() {
   u.isAdmin = u.role === 'מנהל';
   u.seesAll = u.isAdmin || u.role === 'צופה' || u.role === WEB.OPEN_ROLE;
   u.canWrite = u.role !== 'צופה';
-  u.editsAll = u.isAdmin || u.role === WEB.OPEN_ROLE;
+  // "משתמש" עורך רק את מה שהזין, אלא אם המנהל פתח עריכה לכולם (W_EDIT_ALL)
+  u.editsAll = u.isAdmin || (u.role === WEB.OPEN_ROLE && wEditAll_());
   return u;
 }
 
@@ -669,7 +670,7 @@ function wApiMap_() {
     apiManhadEmails: apiManhadEmails, apiManhadEmailsSave: apiManhadEmailsSave,
     apiBestList: apiBestList, apiBestAdd: apiBestAdd, apiBestDelete: apiBestDelete,
     apiPersonFile: apiPersonFile, apiSaveTalk: apiSaveTalk,
-    apiPing: apiPing, apiUsage: apiUsage, apiListEdit: apiListEdit, apiMonthDeck: apiMonthDeck
+    apiPing: apiPing, apiEditAllSet: apiEditAllSet, apiUsage: apiUsage, apiListEdit: apiListEdit, apiMonthDeck: apiMonthDeck
   };
 }
 
@@ -1230,6 +1231,7 @@ function apiInit() {
       open: wOpen_(),
       feedback: WEB.FEEDBACK,
       follow: WEB.FOLLOW,
+      editAll: wEditAll_(),
       mEmails: wMashEmails_(),
       boostFn: WEB.BOOST_FN,
       noBoost: WEB.NO_BOOST,
@@ -1990,7 +1992,8 @@ function apiSendFeedback(row, fp, to, markPassed) {
   wLog_(u, n, [{ a1: 'שורה ' + n, field: 'משוב נשלח במייל', oldV: '', newV: email }]);
 
   let fb = o.fb, fd = o.fd;
-  if (markPassed && o.fb !== 'כן') {
+  // סימון "הועבר" רק למי שמורשה לערוך את התצפית; המייל עצמו כבר נשלח
+  if (markPassed && o.fb !== 'כן' && (wCanEdit_(u, o) || (u.canWrite && !u.seesAll))) {
     const res = apiSetFeedback(n, fp, 'כן');
     fb = res.fb; fd = res.fd;
   }
@@ -2980,4 +2983,17 @@ function apiMonthDeck(month) {
     if (parent.hasNext()) DriveApp.getFileById(id).moveTo(parent.next());
   } catch (err) {}
   return { ok: true, url: pres.getUrl(), slides: pres.getSlides().length, month: mk };
+}
+
+
+/* ===================== מי עורך תצפיות =====================
+   ברירת מחדל: כל "משתמש" עורך רק תצפיות שהוא הזין. המנהל יכול לפתוח עריכה לכולם. */
+function wEditAll_() {
+  try { return wProps_().getProperty('W_EDIT_ALL') === '1'; } catch (err) { return false; }
+}
+function apiEditAllSet(on) {
+  wNeedAdmin_();
+  wProps_().setProperty('W_EDIT_ALL', on === true ? '1' : '0');
+  wBump_();
+  return { ok: true, editAll: wEditAll_() };
 }

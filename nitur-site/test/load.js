@@ -70,7 +70,7 @@ for (let m = 0; m < MINUTES; m++) {
       if (finish) delete forms[e];
     }
   });
-  if (R() < 0.3) { const o = init.obs.filter(x => x.dn)[Math.floor(R() * 50)]; if (o) run(emails[1 + Math.floor(R() * 5)], 'apiSetFeedback', [o.r, o.m + '|' + o.d, 'כן']); }
+  if (R() < 0.3) { const o = init.obs.filter(x => x.dn)[Math.floor(R() * 50)]; if (o) run(emails[0], 'apiSetFeedback', [o.r, o.m + '|' + o.d, 'כן']); }
 }
 
 // ---- נכונות: מה שבמטמון אחרי כל העדכונים = מה שכתוב בגיליון ----

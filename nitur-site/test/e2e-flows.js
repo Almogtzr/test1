@@ -442,6 +442,7 @@ async function rateAll(p, vals) {
 
   sec('שני אנשים עורכים את אותה תצפית');
   {
+    T.wb.props.W_EDIT_ALL = '1';   // רלוונטי רק כשהמנהל פתח עריכה לכולם
     const s1 = await open({ browser, T, S, email: 'x1@gmail.com' }), s2 = await open({ browser, T, S, email: 'x2@gmail.com' });
     const r = await s1.page.evaluate(() => D.obs.filter(o => o.dn && o.fb !== 'כן')[0].r);
     for (const q of [s1.page, s2.page]) { await q.evaluate(r => go('form', { r }), r); await settle(q); await q.waitForFunction(() => FORM && !FORM.loading && FORM.v); }
@@ -459,6 +460,7 @@ async function rateAll(p, vals) {
     await s1.page.fill('#fKeep', 'אחרי סימון משוב'); await s1.page.click('[data-act="fSave"][data-fin="1"]'); await settle(s1.page);
     ok(await s1.page.evaluate(() => ST.view) === 'obs', 'אחרי שינוי משוב — עריכה נשמרת בלי התנגשות שווא');
     allErrors.push(...s1.errors, ...s2.errors); await s1.ctx.close(); await s2.ctx.close();
+    delete T.wb.props.W_EDIT_ALL;
   }
 
   s = await open({ browser, T, S }); p = s.page;
@@ -538,6 +540,7 @@ async function rateAll(p, vals) {
   sec('גרסה גלויה, ושחזור מהיומן');
   {
     const T14 = build(), S14 = new Server(T14.wb, [OUT + 'gas/SheetCode.gs', OUT + 'gas/WebApp.gs']);
+    T14.wb.props.W_EDIT_ALL = '1';   // הבדיקה: מישהו אחר ערך בטעות, והמנהל משחזר
     const s14 = await open({ browser, T: T14, S: S14 }); const p = s14.page;
     await p.evaluate(() => { ST.tab.adm = 'sys'; go('adm'); }); await settle(p);
     ok(/גרסת הממשק\s*\d+\.\d+ · נבנה \d{4}-\d{2}-\d{2}/.test(await txt(p, '#main')) && !(await p.isVisible('.callout.bad')), 'גרסה ותאריך בנייה מוצגים, בלי אזהרה כשהגרסאות זהות');
@@ -946,6 +949,25 @@ async function rateAll(p, vals) {
     await p.click('[data-act="deckGo"]'); await settle(p); await p.waitForTimeout(300);
     ok(/שקפים/.test(await txt(p, '.dlg')) && await p.locator('.dlg a[href*="presentation"]').count() === 1, 'מצגת נוצרה, עם קישור');
     allErrors.push(...s36.errors); await s36.ctx.close();
+  }
+
+  sec('עריכה רק של מה שהזנת');
+  {
+    const T37 = build(), S37 = new Server(T37.wb, [OUT + 'gas/SheetCode.gs', OUT + 'gas/WebApp.gs']);
+    const s37 = await open({ browser, T: T37, S: S37, email: 'someone@gmail.com' }); const p = s37.page;
+    const r = await p.evaluate(() => X.valid.find(o => o.dn && !o.e).r);
+    await p.evaluate(r => go('obs', { r }), r); await settle(p);
+    ok(await p.locator('[data-act="editObs"]').count() === 0 && /רק מי שהזין/.test(await txt(p, '#main')), 'תצפית של אחר: אין כפתור עריכה, ומוסבר למה');
+    ok(await p.locator('[data-act="fbSet"]').count() === 0, 'ואין סימון משוב');
+    allErrors.push(...s37.errors); await s37.ctx.close();
+    const sa = await open({ browser, T: T37, S: S37 }); const q = sa.page;
+    await q.evaluate(() => { ST.tab.adm = 'sys'; go('adm'); }); await settle(q);
+    ok(/רק תצפיות שהוא הזין/.test(await txt(q, '#main')), 'מסך מערכת: מוצג הכלל הנוכחי');
+    await q.click('[data-act="editAllSet"]'); await q.click('.dlg .btn.pri'); await settle(q); await q.waitForTimeout(300);
+    ok(await q.evaluate(() => D.cfg.editAll === true) && /כל משתמש יכול לערוך כל תצפית/.test(await txt(q, '#main')), 'המנהל פותח עריכה לכולם');
+    await q.click('[data-act="editAllSet"]'); await q.click('.dlg .btn.pri'); await settle(q); await q.waitForTimeout(300);
+    ok(await q.evaluate(() => D.cfg.editAll === false), 'ומחזיר');
+    allErrors.push(...sa.errors); await sa.ctx.close();
   }
 
   sec('הזרקת קוד');

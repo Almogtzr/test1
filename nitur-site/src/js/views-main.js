@@ -326,6 +326,9 @@ VIEWS.obs = function () {
     (D.user.isAdmin ? '<button type="button" class="btn danger" data-act="delObs" data-r="' + o.r + '">' + ic('trash') + 'מחיקה</button>' : '') +
     '</div></div>';
 
+  if (!o.e && D.user.canWrite && !D.user.isAdmin) {
+    h += '<p class="sub no-print own-note">את התצפית הזו יכול לערוך רק מי שהזין אותה, או מנהל המערכת.</p>';
+  }
   if (!o.dn) {
     h += '<div class="callout warn no-print"><div class="x"><b>התצפית לא הסתיימה</b><br>דוח המשוב יופק רק אחרי שהיא תסומן כהסתיימה.' +
       (o.e ? '<div class="row-btns"><button type="button" class="btn sm" data-act="editObs" data-r="' + o.r + '">המשך מילוי</button></div>' : '') + '</div></div>';

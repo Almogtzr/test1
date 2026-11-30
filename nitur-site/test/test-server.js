@@ -330,8 +330,14 @@ section('אתר פתוח: מנהל אחד, כל השאר "משתמש"');
   const log4 = T4.wb.getSheetByName('יומן שינויים');
   ok(log4 && JSON.stringify(log4.cells).indexOf(GU + ' (אתר)') !== -1, 'ביומן נרשם המייל של מי שהזין');
   const other = ad.obs.filter(o => o.r !== s4.obs.r && o.dn)[0];
+  // ברירת המחדל: כל אחד עורך רק את מה שהזין
+  ok(S4.call(GU, 'apiInit').obs.filter(o => o.e).every(o => o.by === GU) && ad.cfg.editAll === false, 'ברירת מחדל: "משתמש" עורך רק את מה שהזין');
+  throws(() => S4.call('stranger@gmail.com', 'apiSave', [{ row: other.r, fp: other.m + '|' + other.d, f: { mashakit: other.m, date: other.d, keep: 'x' } }]), /הרשאה/, 'עריכה של תצפית של אחר נחסמת');
+  throws(() => S4.call('stranger@gmail.com', 'apiSetFeedback', [other.r, other.m + '|' + other.d, 'כן']), /הרשאה/, 'גם סימון משוב בתצפית של אחר');
+  throws(() => S4.call(GU, 'apiEditAllSet', [true]), /מנהלי המערכת/, 'רק מנהל משנה את כלל העריכה');
+  ok(S4.call(ADMIN, 'apiEditAllSet', [true]).editAll === true && S4.call(ADMIN, 'apiInit').cfg.editAll === true, 'מנהל פותח עריכה לכולם');
   const e4 = S4.call('stranger@gmail.com', 'apiSave', [{ row: other.r, fp: other.m + '|' + other.d, f: { mashakit: other.m, date: other.d, keep: 'נקודה טובה' } }]);
-  ok(e4.ok, '"משתמש" יכול לערוך כל תצפית');
+  ok(e4.ok, 'כשהעריכה פתוחה — "משתמש" יכול לערוך כל תצפית');
   throws(() => S4.call(GU, 'apiDelete', [other.r, other.m + '|' + other.d]), /מנהלי המערכת/, '"משתמש" לא מוחק');
   // שני אנשים עורכים את אותה תצפית
   const fp4 = other.m + '|' + other.d;
@@ -508,7 +514,9 @@ section('מחוון, ושליחת משוב למש"קית');
   const mail = T8.wb.mail[T8.wb.mail.length - 1];
   ok(r8.ok && r8.to === 'mash.one@gmail.com' && mail.to === 'mash.one@gmail.com' && mail.replyTo === OBS, 'המשוב נשלח למש"קית, ותשובה חוזרת למי ששלח');
   ok(mail.htmlBody.indexOf(d8.m) !== -1 && mail.attachments.length === 1 && /\.pdf$/.test(mail.attachments[0].name) && mail.attachments[0].type === 'application/pdf', 'גוף המייל עם המשוב, וקובץ PDF מצורף');
-  ok(r8.fb === 'כן' && S8.call(ADMIN, 'apiObservation', [d8.r, fp8]).fb === 'כן', 'לפי בקשה — המשוב מסומן כהועבר');
+  ok(r8.fb !== 'כן', 'מי שלא הזין את התצפית שולח, אבל לא מסמן "הועבר" (רק מי שהזין עורך)');
+  const r8b = S8.call(ADMIN, 'apiSendFeedback', [d8.r, fp8, 'mash.one@gmail.com', true]);
+  ok(r8b.fb === 'כן' && S8.call(ADMIN, 'apiObservation', [d8.r, fp8]).fb === 'כן', 'לפי בקשה — המשוב מסומן כהועבר');
   ok(S8.call(ADMIN, 'apiInit').cfg.mEmails[d8.m] === 'mash.one@gmail.com', 'המייל של המש"קית נשמר לפעם הבאה');
   const log8 = T8.wb.getSheetByName('יומן שינויים');
   ok(JSON.stringify(log8.cells).indexOf('משוב נשלח במייל') !== -1, 'השליחה נרשמה ביומן');
@@ -593,6 +601,7 @@ section('טבלת השיוך נקראת לפי שמות הכותרות');
 section('שחזור מיומן השינויים');
 {
   const T13 = build({ obs: 20, edge: false });
+  T13.wb.props.W_EDIT_ALL = '1';   // הבדיקה: מישהו אחר ערך בטעות, והמנהל משחזר
   const S13 = new Server(T13.wb, [MAIN, WEBGS]);
   const m13 = T13.wb.getSheetByName('ניטור תצפיות');
   const a13 = S13.call(ADMIN, 'apiInit');

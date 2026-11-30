@@ -105,6 +105,8 @@ ADM.sys = function () {
   h += '<div class="sheet"><div class="hd"><h2>פעולות</h2></div><div class="bd"><div class="list" style="margin:0 -16px">' +
     sysRow('סנכרון קובץ השיוך', 'מושך מחדש את המש"קיות, המפקדות והמנה"דים מקובץ "כא גשרים". להריץ אחרי כל שינוי בקובץ.', 'sysSync', 'סנכרן עכשיו') +
     sysRow('רענון הנתונים', 'האתר שומר את הנתונים כמה דקות כדי לעבוד מהר. אם ערכת משהו ישירות בגיליון ואינך רואה אותו — רענן.', 'refresh', 'רענן') +
+    '<div class="li"><span class="t">עריכת תצפיות</span><span class="e"><button type="button" class="btn sm" data-act="editAllSet" data-on="' + (cfg.editAll ? '0' : '1') + '">' + (cfg.editAll ? 'רק מי שהזין' : 'פתח לכולם') + '</button></span><span class="m">' +
+      (cfg.editAll ? 'עכשיו: כל משתמש יכול לערוך כל תצפית.' : 'עכשיו: כל משתמש עורך רק תצפיות שהוא הזין. אתה עורך הכל.') + '</span></div>' +
     sysRow('מצגת חודשית מהאתר', 'מצגת Google Slides שנבנית ישירות מהתצפיות: מדדים, קריטריונים, רשויות, מגמה וציונים נמוכים. נשמרת לצד הקובץ.', 'deckOpen', 'הפק מצגת') +
     sysRow('מצגת מהדשבורד', 'יוצר מצגת Google Slides מהגרפים שבגיליון "דשבורד", ושומר אותה לצד הקובץ.', 'sysPres', 'הפק מצגת') +
     (cfg.sheetUrl ? '<div class="li"><span class="t">הגיליון</span><span class="e"><a class="btn sm" href="' + esc(cfg.sheetUrl) + '" target="_blank" rel="noopener">' + ic('ext') + 'פתח</a></span><span class="m">מקום האחסון של כל הנתונים. לעבודה שוטפת אין צורך לפתוח אותו.</span></div>' : '') +
@@ -394,4 +396,16 @@ ADM.usage = function () {
       { k: 'obs', t: 'תצפיות שהזין', n: 1 },
       { k: 'last', t: 'כניסה אחרונה', f: function (u) { return '<span class="num">' + fmtD(u.last) + '</span>'; } }
     ], ul, { sort: { k: 'n', d: 'd' } }) : '<div class="bd"><div class="muted">עוד אין נתוני שימוש.</div></div>') + '</div>';
+};
+
+ACT.editAllSet = function (el) {
+  var on = el.dataset.on === '1';
+  confirmBox({ title: 'עריכת תצפיות', text: on ? 'לאפשר לכל משתמש לערוך כל תצפית?' : 'להחזיר את הכלל: כל משתמש עורך רק את התצפיות שהוא הזין?', ok: on ? 'פתח לכולם' : 'רק מי שהזין' })
+    .then(function (yes) {
+      if (!yes) return;
+      el.disabled = true;
+      call('apiEditAllSet', on).then(function () { return reloadData(true); })
+        .then(function () { toast(on ? 'כל משתמש יכול לערוך כל תצפית' : 'כל משתמש עורך רק את מה שהזין'); })
+        .catch(function (e) { el.disabled = false; fail(e); });
+    });
 };
