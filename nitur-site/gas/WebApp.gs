@@ -114,6 +114,9 @@ const WEB = {
   SITE_COLS: ['הוזן באתר', 'אתר: מעקב שיפור', 'אתר: הערת מעקב',
               'אתר: תאריך שיחת משוב', 'אתר: יעדים למש"קית'],
 
+  // הצהרת הנגישות: פרטי רכז הנגישות (חובה לפי החוק). למלא שם וטלפון.
+  A11Y: { name: '', email: 'almogt@cyber.org.il', phone: '', updated: '30/11/2026', limits: '' },
+
   // מעקב מהתצפית הקודמת: האם ניכר שיפור בנקודות לשיפור שהוגדרו בה
   FOLLOW: ['השתפרה', 'השתפרה חלקית', 'לא השתפרה', 'לא רלוונטי'],
 
@@ -1118,6 +1121,7 @@ function apiInit() {
       low: CFG.LOW_SCORE,
       feedbackDays: CFG.FEEDBACK_DAYS,
       staleDays: CFG.STALE_DAYS,
+      a11y: WEB.A11Y,
       onboardDays: 21,     // מש"קית חדשה שלא נצפתה 21 יום — קריטי
       onboardWarn: 7,      // אחרי שבוע — "לטיפול"
       riskDrop: CFG.RISK_DROP,

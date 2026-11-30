@@ -1,0 +1,51 @@
+/* נגישות לפי התקן הישראלי (ת"י 5568, מבוסס WCAG 2.0 ברמה AA):
+   axe-core רץ על כל מסך, במחשב ובנייד, כולל חלונות ומסך הכניסה.
+   הרצה: node test/e2e-a11y.js   (חלק מ-npm test) */
+const { open, settle, build, Server, OUT } = require('./e2e-lib.js');
+const fs = require('fs'), path = require('path');
+const AXE = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
+const TAGS = ['wcag2a', 'wcag2aa'];
+let pass = 0, fail = 0;
+const found = {};
+
+async function check(p, where) {
+  await p.addScriptTag({ content: AXE });
+  const r = await p.evaluate(async tags => {
+    const res = await axe.run(document, { runOnly: { type: 'tag', values: tags }, resultTypes: ['violations'] });
+    return res.violations.map(v => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.slice(0, 8).map(n => n.target.join(' ') + ' :: ' + (n.failureSummary || '').split('\n')[1]) }));
+  }, TAGS);
+  if (!r.length) { pass++; return; }
+  fail++;
+  r.forEach(v => { (found[v.id] = found[v.id] || { help: v.help, impact: v.impact, where: [], nodes: v.nodes }).where.push(where); });
+}
+
+(async () => {
+  const T = build(); const S = new Server(T.wb, [OUT + 'gas/SheetCode.gs', OUT + 'gas/WebApp.gs']);
+  for (const [dev, vp] of [['מחשב', { width: 1366, height: 900 }], ['נייד', { width: 390, height: 844 }]]) {
+    const s = await open({ T, S, viewport: vp, touch: vp.width < 500 }); const p = s.page;
+    const nav = async (v, extra) => { await p.evaluate(([v, e]) => { if (e) Object.assign(ST.tab, e); if (window.FORM) FORM.dirty = false; go(v); }, [v, extra || null]); await settle(p); };
+    await check(p, dev + ': בית');
+    await nav('list'); await check(p, dev + ': תצפיות');
+    await p.evaluate(() => go('obs', { r: X.valid.filter(o => o.dn)[0].r })); await settle(p); await p.waitForTimeout(250); await check(p, dev + ': תצפית');
+    await nav('mash'); await check(p, dev + ': מש"קיות');
+    await p.evaluate(() => { const n = Object.keys(X.byMash)[0]; go('card', { n }); }); await settle(p); await p.waitForTimeout(300); await check(p, dev + ': כרטיס');
+    for (const t of ['nat', 'dim', 'resp', 'obsv', 'month', 'best']) { await nav('rep', { rep: t }); await p.waitForTimeout(150); await check(p, dev + ': דוחות/' + t); }
+    for (const t of ['alerts', 'reco', 'risk', 'quality', 'log']) { await nav('care', { care: t }); await p.waitForTimeout(150); await check(p, dev + ': טיפול/' + t); }
+    for (const t of ['users', 'sys']) { await nav('adm', { adm: t }); await p.waitForTimeout(300); await check(p, dev + ': ניהול/' + t); }
+    await nav('form'); await check(p, dev + ': טופס');
+    await p.evaluate(() => ACT.bankOpen()); await settle(p); await check(p, dev + ': בנק המלצות');
+    await p.evaluate(() => closeDlg(null));
+    await p.evaluate(() => { FORM.dirty = false; go('a11y'); }); await settle(p); await check(p, dev + ': הצהרת נגישות');
+    await s.browser.close();
+  }
+  // מסך הכניסה בקוד
+  const g = await open({ T, S, email: '' }); await check(g.page, 'מסך כניסה'); await g.browser.close();
+
+  Object.keys(found).forEach(id => {
+    const f = found[id];
+    console.log('  ✗ ' + id + ' (' + f.impact + '): ' + f.help + '\n     איפה: ' + f.where.slice(0, 6).join(', ') + (f.where.length > 6 ? ' ועוד ' + (f.where.length - 6) : '') +
+      '\n     ' + f.nodes.join('\n     '));
+  });
+  console.log('\n' + (fail ? '✗ ' : '✓ ') + pass + ' עברו, ' + fail + ' נכשלו (נגישות)');
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.error('A11Y CRASHED:', e.message.split('\n').slice(0, 6).join('\n')); process.exit(1); });

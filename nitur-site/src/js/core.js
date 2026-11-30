@@ -290,6 +290,8 @@ function go(view, p, o) {
   ST.view = view; ST.p = p || {};
   render();
   window.scrollTo(0, 0);
+  var m = document.getElementById('main');
+  if (m && !(o && o.keepFocus)) { try { m.focus({ preventScroll: true }); } catch (e) {} }
   if (!(o && o.silent)) {
     try { google.script.history.push({ v: view, p: ST.p }); } catch (e) {}
   }

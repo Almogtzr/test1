@@ -21,7 +21,8 @@ function buildChrome() {
   });
   rail += '</nav><div class="me"><b title="' + esc(u.email) + '">' + esc(who) + '</b>' + esc(u.role) + (u.role === 'מנה"ד מחוזי' && u.scope ? ', ' + esc(u.scope) : '') +
     '<br><button type="button" data-act="refresh">רענן נתונים</button>' +
-    (u.via === 'code' ? ' · <button type="button" data-act="logout">יציאה</button>' : '') + '</div>';
+    (u.via === 'code' ? ' · <button type="button" data-act="logout">יציאה</button>' : '') +
+    '<br><button type="button" data-act="go" data-v="a11y">הצהרת נגישות</button></div>';
   $('#rail').innerHTML = rail;
 
   $('#topbar').innerHTML = logoImg('top-logo') + '<div class="brand">' + esc(D.cfg.title) + '</div><div class="me"><b>' + esc(who) + '</b>' + esc(u.role) + '</div>';
@@ -52,7 +53,8 @@ ACT.moreMenu = function () {
     title: 'עוד',
     html: '<div class="opts">' + rows.map(function (r) { return '<button type="button" class="opt" data-act="go" data-v="' + r[0] + '"><b>' + esc(r[1]) + '</b><span>' + esc(r[2]) + '</span></button>'; }).join('') +
       '<button type="button" class="opt" data-act="refresh"><b>רענן נתונים</b><span>טוען מחדש מהגיליון</span></button>' +
-      (D.user.via === 'code' ? '<button type="button" class="opt" data-act="logout"><b>יציאה</b><span>' + esc(D.user.email) + '</span></button>' : '') + '</div>' +
+      (D.user.via === 'code' ? '<button type="button" class="opt" data-act="logout"><b>יציאה</b><span>' + esc(D.user.email) + '</span></button>' : '') +
+      '<button type="button" class="opt" data-act="go" data-v="a11y"><b>הצהרת נגישות</b><span>נגישות האתר ופנייה בנושא</span></button></div>' +
       '<div class="df"><span class="sub">' + esc(D.user.email || 'אורח') + ' · ' + esc(D.user.role) + ' · גרסה ' + esc(UI_VERSION) + '</span></div>'
   });
 };

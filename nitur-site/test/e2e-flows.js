@@ -694,6 +694,20 @@ async function rateAll(p, vals) {
     allErrors.push(...s26.errors); await s26.ctx.close();
   }
 
+  sec('נגישות: מקלדת והצהרה');
+  {
+    const s27 = await open({ browser, T, S }); const p = s27.page;
+    await p.keyboard.press('Tab');
+    ok(await p.evaluate(() => document.activeElement && document.activeElement.id === 'skipLink') && await p.isVisible('#skipLink'), 'Tab ראשון — "דלג לתוכן הראשי" גלוי');
+    await p.keyboard.press('Enter');
+    ok(await p.evaluate(() => document.activeElement && document.activeElement.id === 'main'), 'Enter מעביר את המיקוד לתוכן');
+    await p.click('.rail [data-nav="list"]'); await settle(p);
+    ok(await p.evaluate(() => document.activeElement && document.activeElement.id === 'main'), 'במעבר מסך המיקוד עובר לתוכן החדש');
+    await p.click('.rail [data-v="a11y"]'); await settle(p);
+    ok(/ת"י 5568/.test(await txt(p, '#main')) && /רכז הנגישות/.test(await txt(p, '#main')) && /almogt@cyber.org.il/.test(await txt(p, '#main')), 'הצהרת נגישות עם פרטי פנייה');
+    allErrors.push(...s27.errors); await s27.ctx.close();
+  }
+
   sec('הזרקת קוד');
   const T2 = build({ obs: 4, edge: false });
   T2.wb.getSheetByName('ניטור תצפיות').getRange(5, 3).setValue('<img src=x onerror="window.__xss=1">');
