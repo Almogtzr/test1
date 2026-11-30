@@ -644,6 +644,23 @@ async function rateAll(p, vals) {
     allErrors.push(...s21.errors); await s21.ctx.close();
   }
 
+  sec('בנק המלצות');
+  {
+    const T22 = build(), S22 = new Server(T22.wb, [OUT + 'gas/SheetCode.gs', OUT + 'gas/WebApp.gs']);
+    const s22 = await open({ browser, T: T22, S: S22 }); const p = s22.page;
+    await p.evaluate(() => go('form', {})); await settle(p);
+    await rateAll(p, [5, 5, 5, 5, 2, 5]);
+    await p.fill('#fImp', 'משהו שכבר כתבתי');
+    await p.click('[data-act="bankOpen"]'); await settle(p);
+    ok(/ניהול קשב/.test(await p.innerText('.bank h3 >> nth=0')), 'הקריטריון עם הציון הנמוך מוצג ראשון');
+    await p.click('.bank [data-act="bankAdd"] >> nth=0');
+    const v = await p.inputValue('#fImp');
+    ok(/^משהו שכבר כתבתי\n• /.test(v) && v.indexOf(await p.evaluate(() => D.cfg.criteria[4].bank[0])) !== -1, 'לחיצה על המלצה מוסיפה אותה לנקודות לשיפור, בלי למחוק את מה שנכתב');
+    ok(await p.isDisabled('.bank [data-act="bankAdd"] >> nth=0'), 'המלצה שנוספה מסומנת ולא אפשר להוסיף אותה פעמיים');
+    await (await p.$('.dlg')).screenshot({ path: OUT + 'shots/bank.png' }).catch(() => {});
+    allErrors.push(...s22.errors); await s22.ctx.close();
+  }
+
   sec('הזרקת קוד');
   const T2 = build({ obs: 4, edge: false });
   T2.wb.getSheetByName('ניטור תצפיות').getRange(5, 3).setValue('<img src=x onerror="window.__xss=1">');

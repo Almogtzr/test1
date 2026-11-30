@@ -493,3 +493,14 @@ body.stale .busy::after{content:"";position:absolute;inset-block:0;width:40%;bac
 .mn-row{display:grid;grid-template-columns:minmax(120px,1fr) 1.4fr;gap:10px;align-items:center}
 .mn-row span{display:flex;flex-direction:column;line-height:1.25}
 .mn-row small{color:var(--ink-3);font-size:12px}
+
+/* בנק המלצות */
+.lbl-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px}
+.lbl-row label{margin:0;font-size:13px;font-weight:600}
+.bank h3{font-size:14px;font-weight:600;margin:14px 0 6px;display:flex;align-items:center;gap:8px}
+.bank h3:first-child{margin-top:0}
+.bank .opt b{font-weight:500}
+.bank .opt.used{opacity:.55}
+.bank .mat{font-size:13px;color:var(--ink-2);margin:6px 2px 0}
+.bank .opts{overflow:visible;flex:none;min-height:0;border:1px solid var(--rule-2);border-radius:8px}
+.bank .opt:first-child{border-top:0}

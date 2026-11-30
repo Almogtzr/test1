@@ -183,7 +183,7 @@ VIEWS.form = function () {
   /* 5 — סיכום */
   h += '<div class="sheet"><span class="step" aria-hidden="true">5</span><div class="hd"><h2>סיכום ומשוב</h2></div><div class="bd">';
   h += '<div class="fld"><label for="fKeep">נקודות לשימור</label><textarea id="fKeep" class="in' + (M.keep ? ' err' : '') + '" data-f="keep" placeholder="מה עבד טוב ושווה שתמשיך לעשות">' + esc(f.keep) + '</textarea></div>';
-  h += '<div class="fld"><label for="fImp">נקודות לשיפור</label><textarea id="fImp" class="in' + (M.improve ? ' err' : '') + '" data-f="improve" placeholder="מה כדאי לעשות אחרת בשיעור הבא">' + esc(f.improve) + '</textarea></div>';
+  h += '<div class="fld"><div class="lbl-row"><label for="fImp">נקודות לשיפור</label><button type="button" class="btn ghost sm" data-act="bankOpen">' + ic('list') + 'בנק המלצות</button></div><textarea id="fImp" class="in' + (M.improve ? ' err' : '') + '" data-f="improve" placeholder="מה כדאי לעשות אחרת בשיעור הבא">' + esc(f.improve) + '</textarea></div>';
   h += '<div class="fld"><label for="fPers">התייחסות אישית <span class="opt">רשות</span></label><textarea id="fPers" class="in" data-f="personal">' + esc(f.personal) + '</textarea></div>';
   h += '<div class="fld"><span class="lb">המשוב הועבר למש"קית?</span><div class="seg" role="group">' +
     cfg.feedback.map(function (x) { return '<button type="button" class="' + (f.feedback === x ? 'on' : '') + '" data-act="fSeg" data-k="feedback" data-val="' + esc(x) + '" aria-pressed="' + (f.feedback === x) + '">' + esc(x) + '</button>'; }).join('') + '</div></div>';
@@ -450,3 +450,35 @@ function rubricHtml(c, i, v) {
   return h + '</div>';
 }
 ACT.fRub = function (el) { FORM.rub = FORM.rub || {}; var i = el.dataset.i; FORM.rub[i] = !FORM.rub[i]; render(); };
+
+
+/* ---------- בנק המלצות ----------
+   המלצות מוכנות לנקודות לשיפור, לפי קריטריון. הקריטריונים עם הציון הנמוך
+   מוצגים ראשונים. לחיצה מוסיפה את ההמלצה לסוף הטקסט. */
+ACT.bankOpen = function () {
+  var cr = D.cfg.criteria, sc = FORM.f.scores;
+  var order = cr.map(function (c, i) { return i; }).filter(function (i) { return (cr[i].bank || []).length; });
+  order.sort(function (a, b) {
+    var x = typeof sc[a] === 'number' ? sc[a] : 9, y = typeof sc[b] === 'number' ? sc[b] : 9;
+    return x - y || a - b;
+  });
+  var h = '<div class="db bank">';
+  order.forEach(function (i) {
+    var c = cr[i], v = sc[i];
+    h += '<h3>' + esc(c.label) + (typeof v === 'number' ? ' <span class="chip ' + (v <= 2 ? 'red' : v === 3 ? 'yellow' : 'plain') + '">ציון ' + v + '</span>' : '') + '</h3><div class="opts">' +
+      c.bank.map(function (t, k) { return '<button type="button" class="opt" data-act="bankAdd" data-i="' + i + '" data-k="' + k + '"><b>' + esc(t) + '</b></button>'; }).join('') + '</div>';
+    if ((c.materials || []).length) h += '<div class="mat">חומרי הדרכה: ' + c.materials.map(function (m) { return '<a href="' + esc(m[1]) + '" target="_blank" rel="noopener">' + esc(m[0]) + '</a>'; }).join(' · ') + '</div>';
+  });
+  h += '</div><div class="df"><button type="button" class="btn" data-act="dlgClose">סגור</button></div>';
+  openDlg({ title: 'בנק המלצות לנקודות לשיפור', html: h });
+};
+ACT.bankAdd = function (el) {
+  var t = D.cfg.criteria[+el.dataset.i].bank[+el.dataset.k];
+  var cur = String(FORM.f.improve || '').replace(/\s+$/, '');
+  if (cur.indexOf(t) === -1) FORM.f.improve = (cur ? cur + '\n' : '') + '• ' + t;
+  formTouch();
+  var ta = $('#fImp'); if (ta) { ta.value = FORM.f.improve; ta.classList.remove('err'); }
+  delete FORM.miss.improve;
+  el.classList.add('used'); el.disabled = true;
+  toast('נוסף לנקודות לשיפור');
+};
