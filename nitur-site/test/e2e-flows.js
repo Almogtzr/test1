@@ -333,6 +333,18 @@ async function rateAll(p, vals) {
     await p.evaluate(v => { if (window.FORM) FORM.dirty = false; go(v); }, v); await settle(p);
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'אורח בלי גלילה אופקית: ' + v);
   }
+  await p.evaluate(() => { go('rep'); ST.tab.rep = 'dim'; render(); }); await settle(p);
+  const tw = await p.evaluate(() => {
+    const t = document.querySelector('.tw'), ths = [...t.querySelectorAll('th')];
+    const before = ths[0].getBoundingClientRect().right;
+    const first = { right: Math.round(before), vw: window.innerWidth, second: ths[1].innerText.trim(), more: t.parentNode.classList.contains('tw-more') };
+    t.scrollLeft = -200;
+    first.stuck = Math.abs(ths[0].getBoundingClientRect().right - before) < 2;
+    return first;
+  });
+  ok(tw.right <= tw.vw && tw.second.indexOf('ממוצע') === 0, 'בדוחות בנייד: השם בצד ימין, והממוצע מיד אחריו');
+  ok(tw.more, 'טבלה רחבה מסומנת שיש עוד עמודות');
+  ok(tw.stuck, 'עמודת השם נשארת במקום בגלילה לצד');
   allErrors.push(...s.errors); await s.ctx.close();
 
   sec('שני אנשים עורכים את אותה תצפית');

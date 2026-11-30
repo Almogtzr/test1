@@ -202,7 +202,17 @@ button.li:hover{background:var(--wash)}
 .empty .btn{margin-top:14px}
 .more{display:flex;justify-content:center;padding:12px}
 
+.twrap{position:relative}
 .tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
+/* העמודה הראשונה (השם) נשארת במקום כשגוללים לצד */
+.tw table.t th:first-child,.tw table.t td:first-child{position:sticky;inset-inline-start:0;z-index:1;background:var(--sheet)}
+.tw table.t th:first-child{z-index:2}
+.tw table.t tbody tr.tap:hover td:first-child{background:var(--wash)}
+.tw.moved table.t th:first-child,.tw.moved table.t td:first-child{box-shadow:-6px 0 8px -6px rgba(0,0,0,.18)}
+/* דהייה בקצה מסמנת שיש עוד עמודות לגלול אליהן */
+.twrap::after{content:'';position:absolute;top:0;bottom:0;inset-inline-end:0;width:36px;pointer-events:none;opacity:0;transition:opacity .15s;
+  background:linear-gradient(to left,var(--sheet),rgba(255,255,255,0))}
+.twrap.tw-more::after{opacity:1}
 table.t{width:100%;border-collapse:collapse;font-size:14px}
 table.t th{font-size:12.5px;font-weight:600;color:var(--ink-2);text-align:start;padding:8px 10px;border-bottom:1px solid var(--rule);white-space:nowrap;background:var(--sheet);position:sticky;top:0}
 table.t th.s{cursor:pointer;user-select:none}

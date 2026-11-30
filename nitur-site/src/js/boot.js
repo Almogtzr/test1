@@ -30,6 +30,7 @@ function buildChrome() {
   $('#tabbar').innerHTML = tb;
 }
 function afterRender() {
+  twInit();
   if (!X) return;
   var crit = X.alerts.filter(function (a) { return a.sev === 1; }).length;
   ['#railN', '#tabN'].forEach(function (id) {

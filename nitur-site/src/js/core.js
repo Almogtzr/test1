@@ -222,7 +222,7 @@ function table(id, cols, rows, o) {
     }
   }
   var lim = o.limit || data.length;
-  var h = '<div class="tw"><table class="t"><thead><tr>';
+  var h = '<div class="twrap"><div class="tw"><table class="t"><thead><tr>';
   cols.forEach(function (c) {
     var on = s && s.k === c.k;
     h += '<th class="s' + (c.n ? ' n' : '') + '" data-act="sort" data-id="' + esc(id) + '" data-k="' + esc(c.k) + '" data-num="' + (c.n ? 1 : 0) + '"' +
@@ -239,7 +239,7 @@ function table(id, cols, rows, o) {
     });
     h += '</tr>';
   });
-  h += '</tbody>' + (o.foot ? '<tfoot>' + o.foot + '</tfoot>' : '') + '</table></div>';
+  h += '</tbody>' + (o.foot ? '<tfoot>' + o.foot + '</tfoot>' : '') + '</table></div></div>';
   if (!data.length) h = '<div class="empty">' + (o.empty || 'אין נתונים להצגה') + '</div>';
   else if (data.length > lim) h += '<div class="more"><button type="button" class="btn sm" data-act="' + esc(o.moreAct || 'more') + '">הצג עוד ' + Math.min(data.length - lim, 60) + ' מתוך ' + (data.length - lim) + '</button></div>';
   return h;
@@ -372,3 +372,19 @@ function downloadCsv(name, rows) {
     toast('הקובץ ירד: ' + name);
   } catch (e) { toast('ההורדה נכשלה בדפדפן הזה.', 'err'); }
 }
+
+/* ---------- טבלאות רחבות: עמודה ראשונה קבועה, וסימון שיש עוד עמודות ---------- */
+function twMark(el) {
+  var max = el.scrollWidth - el.clientWidth;
+  var at = Math.abs(el.scrollLeft);
+  var wrap = el.parentNode;
+  if (wrap && wrap.classList) wrap.classList.toggle('tw-more', max > 2 && at < max - 2);
+  el.classList.toggle('moved', at > 2);
+}
+function twInit() {
+  $$('.tw').forEach(function (el) {
+    twMark(el);
+    if (!el._tw) { el._tw = 1; el.addEventListener('scroll', function () { twMark(el); }, { passive: true }); }
+  });
+}
+window.addEventListener('resize', function () { twInit(); });

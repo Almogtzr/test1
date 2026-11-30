@@ -73,11 +73,13 @@ REP.dim = function () {
   });
   var cols = [{ k: 'key', t: label, f: function (r) { return '<b>' + esc(r.key) + '</b>'; } }];
   if (dim === 'sc') cols.push({ k: 'sub', t: 'רשות' });
-  cols.push({ k: 'n', t: 'תצפיות', n: 1 }, { k: 'share', t: '% מהתצפיות', n: 1, f: function (r) { return pct(r.share); } });
+  // החשוב קודם: ממוצע ותצפיות, אחר כך השאר, והקריטריונים בסוף
+  cols.push({ k: 'avg', t: 'ממוצע', n: 1, f: function (r) { return scHtml(r.avg); } }, { k: 'n', t: 'תצפיות', n: 1 });
   if (dim !== 'm') cols.push({ k: 'mash', t: 'מש"קיות', n: 1 });
-  cols.push({ k: 'avg', t: 'ממוצע', n: 1, f: function (r) { return scHtml(r.avg); } }, { k: 'low', t: 'ציונים נמוכים', n: 1, f: function (r) { return r.low || '—'; } });
+  cols.push({ k: 'low', t: 'ציונים נמוכים', n: 1, f: function (r) { return r.low || '—'; } },
+    { k: 'last', t: 'תצפית אחרונה', f: function (r) { return '<span class="num">' + fmtD(r.last) + '</span>'; } },
+    { k: 'share', t: '% מהתצפיות', n: 1, f: function (r) { return pct(r.share); } });
   cols = cols.concat(critCols());
-  cols.push({ k: 'last', t: 'תצפית אחרונה', f: function (r) { return '<span class="num">' + fmtD(r.last) + '</span>'; } });
   var tap = { ra: 1, sh: 1, pl: 1, m: 1 }[dim];
   return '<div class="bar no-print"><select class="in" data-ch="repDim" aria-label="פילוח לפי">' + DIMS.map(function (d) { return '<option value="' + d[0] + '"' + (d[0] === dim ? ' selected' : '') + '>לפי ' + esc(d[1]) + '</option>'; }).join('') + '</select>' +
     '<span class="cnt">' + rows.length + ' שורות' + (tap ? ' · לחיצה על שורה פותחת את התצפיות שלה' : '') + '</span></div>' +
@@ -104,9 +106,9 @@ REP.resp = function () {
       { k: 'cov', t: '% כיסוי', n: 1, f: function (r) { return pct(r.cov); } },
       { k: 'n', t: 'תצפיות', n: 1 },
       { k: 'avg', t: 'ממוצע המש"קיות', n: 1, f: function (r) { return scHtml(r.avg); } },
-      { k: 'ravg', t: 'ממוצע ברשויות', n: 1, f: function (r) { return scHtml(r.ravg); } }
+      { k: 'ravg', t: 'ממוצע ברשויות', n: 1, f: function (r) { return scHtml(r.ravg); } },
+      { k: 'last', t: 'תצפית אחרונה', f: function (r) { return '<span class="num">' + fmtD(r.last) + '</span>'; } }
     ].concat(critCols()).concat([
-      { k: 'last', t: 'תצפית אחרונה', f: function (r) { return '<span class="num">' + fmtD(r.last) + '</span>'; } },
       { k: 'rash', t: 'רשויות', c: 'w', f: function (r) { return esc(r.rash.join(', ')); }, v: function (r) { return r.rash.join(' '); } }
     ]), rows, { sort: { k: 'none', d: 'd' }, row: function (r) { return 'data-act="mashFilter" data-who="' + esc(r.who) + '" tabindex="0"'; } }) + '</div>';
 };

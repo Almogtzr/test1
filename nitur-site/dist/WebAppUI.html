@@ -212,7 +212,17 @@ button.li:hover{background:var(--wash)}
 .empty .btn{margin-top:14px}
 .more{display:flex;justify-content:center;padding:12px}
 
+.twrap{position:relative}
 .tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
+/* העמודה הראשונה (השם) נשארת במקום כשגוללים לצד */
+.tw table.t th:first-child,.tw table.t td:first-child{position:sticky;inset-inline-start:0;z-index:1;background:var(--sheet)}
+.tw table.t th:first-child{z-index:2}
+.tw table.t tbody tr.tap:hover td:first-child{background:var(--wash)}
+.tw.moved table.t th:first-child,.tw.moved table.t td:first-child{box-shadow:-6px 0 8px -6px rgba(0,0,0,.18)}
+/* דהייה בקצה מסמנת שיש עוד עמודות לגלול אליהן */
+.twrap::after{content:'';position:absolute;top:0;bottom:0;inset-inline-end:0;width:36px;pointer-events:none;opacity:0;transition:opacity .15s;
+  background:linear-gradient(to left,var(--sheet),rgba(255,255,255,0))}
+.twrap.tw-more::after{opacity:1}
 table.t{width:100%;border-collapse:collapse;font-size:14px}
 table.t th{font-size:12.5px;font-weight:600;color:var(--ink-2);text-align:start;padding:8px 10px;border-bottom:1px solid var(--rule);white-space:nowrap;background:var(--sheet);position:sticky;top:0}
 table.t th.s{cursor:pointer;user-select:none}
@@ -616,7 +626,7 @@ function table(id, cols, rows, o) {
     }
   }
   var lim = o.limit || data.length;
-  var h = '<div class="tw"><table class="t"><thead><tr>';
+  var h = '<div class="twrap"><div class="tw"><table class="t"><thead><tr>';
   cols.forEach(function (c) {
     var on = s && s.k === c.k;
     h += '<th class="s' + (c.n ? ' n' : '') + '" data-act="sort" data-id="' + esc(id) + '" data-k="' + esc(c.k) + '" data-num="' + (c.n ? 1 : 0) + '"' +
@@ -633,7 +643,7 @@ function table(id, cols, rows, o) {
     });
     h += '</tr>';
   });
-  h += '</tbody>' + (o.foot ? '<tfoot>' + o.foot + '</tfoot>' : '') + '</table></div>';
+  h += '</tbody>' + (o.foot ? '<tfoot>' + o.foot + '</tfoot>' : '') + '</table></div></div>';
   if (!data.length) h = '<div class="empty">' + (o.empty || 'אין נתונים להצגה') + '</div>';
   else if (data.length > lim) h += '<div class="more"><button type="button" class="btn sm" data-act="' + esc(o.moreAct || 'more') + '">הצג עוד ' + Math.min(data.length - lim, 60) + ' מתוך ' + (data.length - lim) + '</button></div>';
   return h;
@@ -766,6 +776,22 @@ function downloadCsv(name, rows) {
     toast('הקובץ ירד: ' + name);
   } catch (e) { toast('ההורדה נכשלה בדפדפן הזה.', 'err'); }
 }
+
+/* ---------- טבלאות רחבות: עמודה ראשונה קבועה, וסימון שיש עוד עמודות ---------- */
+function twMark(el) {
+  var max = el.scrollWidth - el.clientWidth;
+  var at = Math.abs(el.scrollLeft);
+  var wrap = el.parentNode;
+  if (wrap && wrap.classList) wrap.classList.toggle('tw-more', max > 2 && at < max - 2);
+  el.classList.toggle('moved', at > 2);
+}
+function twInit() {
+  $$('.tw').forEach(function (el) {
+    twMark(el);
+    if (!el._tw) { el._tw = 1; el.addEventListener('scroll', function () { twMark(el); }, { passive: true }); }
+  });
+}
+window.addEventListener('resize', function () { twInit(); });
 
 /* ==========================================================================
    חישובים: כל הדוחות נגזרים כאן מרשימת התצפיות, בדפדפן.
@@ -2163,11 +2189,13 @@ REP.dim = function () {
   });
   var cols = [{ k: 'key', t: label, f: function (r) { return '<b>' + esc(r.key) + '</b>'; } }];
   if (dim === 'sc') cols.push({ k: 'sub', t: 'רשות' });
-  cols.push({ k: 'n', t: 'תצפיות', n: 1 }, { k: 'share', t: '% מהתצפיות', n: 1, f: function (r) { return pct(r.share); } });
+  // החשוב קודם: ממוצע ותצפיות, אחר כך השאר, והקריטריונים בסוף
+  cols.push({ k: 'avg', t: 'ממוצע', n: 1, f: function (r) { return scHtml(r.avg); } }, { k: 'n', t: 'תצפיות', n: 1 });
   if (dim !== 'm') cols.push({ k: 'mash', t: 'מש"קיות', n: 1 });
-  cols.push({ k: 'avg', t: 'ממוצע', n: 1, f: function (r) { return scHtml(r.avg); } }, { k: 'low', t: 'ציונים נמוכים', n: 1, f: function (r) { return r.low || '—'; } });
+  cols.push({ k: 'low', t: 'ציונים נמוכים', n: 1, f: function (r) { return r.low || '—'; } },
+    { k: 'last', t: 'תצפית אחרונה', f: function (r) { return '<span class="num">' + fmtD(r.last) + '</span>'; } },
+    { k: 'share', t: '% מהתצפיות', n: 1, f: function (r) { return pct(r.share); } });
   cols = cols.concat(critCols());
-  cols.push({ k: 'last', t: 'תצפית אחרונה', f: function (r) { return '<span class="num">' + fmtD(r.last) + '</span>'; } });
   var tap = { ra: 1, sh: 1, pl: 1, m: 1 }[dim];
   return '<div class="bar no-print"><select class="in" data-ch="repDim" aria-label="פילוח לפי">' + DIMS.map(function (d) { return '<option value="' + d[0] + '"' + (d[0] === dim ? ' selected' : '') + '>לפי ' + esc(d[1]) + '</option>'; }).join('') + '</select>' +
     '<span class="cnt">' + rows.length + ' שורות' + (tap ? ' · לחיצה על שורה פותחת את התצפיות שלה' : '') + '</span></div>' +
@@ -2194,9 +2222,9 @@ REP.resp = function () {
       { k: 'cov', t: '% כיסוי', n: 1, f: function (r) { return pct(r.cov); } },
       { k: 'n', t: 'תצפיות', n: 1 },
       { k: 'avg', t: 'ממוצע המש"קיות', n: 1, f: function (r) { return scHtml(r.avg); } },
-      { k: 'ravg', t: 'ממוצע ברשויות', n: 1, f: function (r) { return scHtml(r.ravg); } }
+      { k: 'ravg', t: 'ממוצע ברשויות', n: 1, f: function (r) { return scHtml(r.ravg); } },
+      { k: 'last', t: 'תצפית אחרונה', f: function (r) { return '<span class="num">' + fmtD(r.last) + '</span>'; } }
     ].concat(critCols()).concat([
-      { k: 'last', t: 'תצפית אחרונה', f: function (r) { return '<span class="num">' + fmtD(r.last) + '</span>'; } },
       { k: 'rash', t: 'רשויות', c: 'w', f: function (r) { return esc(r.rash.join(', ')); }, v: function (r) { return r.rash.join(' '); } }
     ]), rows, { sort: { k: 'none', d: 'd' }, row: function (r) { return 'data-act="mashFilter" data-who="' + esc(r.who) + '" tabindex="0"'; } }) + '</div>';
 };
@@ -2591,6 +2619,7 @@ function buildChrome() {
   $('#tabbar').innerHTML = tb;
 }
 function afterRender() {
+  twInit();
   if (!X) return;
   var crit = X.alerts.filter(function (a) { return a.sev === 1; }).length;
   ['#railN', '#tabN'].forEach(function (id) {
