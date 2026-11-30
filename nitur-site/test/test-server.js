@@ -586,14 +586,21 @@ section('עדכון גרסה בלחיצה');
     { name: 'WebApp', type: 'SERVER_JS', source: '// old webapp' },
     { name: 'WebAppUI', type: 'HTML', source: '<!-- old ui -->' }
   ] };
-  let versions = 7, gasDown = 0;
+  let versions = 7, gasDown = 0, ghDown = 0;
   const deps = [
     { deploymentId: '@HEAD', deploymentConfig: {}, entryPoints: [{ entryPointType: 'WEB_APP', webApp: { url: 'https://x/dev' } }] },
     { deploymentId: 'DEP1', deploymentConfig: { versionNumber: 7 }, entryPoints: [{ entryPointType: 'WEB_APP', webApp: { url: 'https://script.google.com/macros/s/FAKE/exec' } }] }
   ];
   wb.fetch = (url, opt) => {
-    let m = url.match(/^https:\/\/api\.github\.com\/repos\/Almogtzr\/test1\/contents\/(.+)\?ref=(.+)$/);
-    if (m) { const path = decodeURIComponent(m[1]); return path in gh ? { code: 200, body: gh[path] } : { code: 404, body: '' }; }
+    // מאגר ציבורי: הורדה ישירה; מאגר פרטי: ה-API עם מפתח
+    let m = url.match(/^https:\/\/raw\.githubusercontent\.com\/Almogtzr\/test1\/refs\/heads\/claude\/affectionate-maxwell-lyf33a\/(.+)\?t=\d+$/) ||
+      url.match(/^https:\/\/raw\.githubusercontent\.com\/Almogtzr\/test1\/refs\/heads\/main\/(.+)\?t=\d+$/) ||
+      url.match(/^https:\/\/api\.github\.com\/repos\/Almogtzr\/test1\/contents\/(.+)\?ref=(.+)$/);
+    if (m) {
+      if (ghDown) return { code: ghDown, body: '' };
+      if (/api\.github\.com/.test(url) && (opt.headers || {}).Authorization !== 'Bearer gh-token') return { code: 403, body: '' };
+      const path = decodeURIComponent(m[1]); return path in gh ? { code: 200, body: gh[path] } : { code: 404, body: '' };
+    }
     m = url.match(/^https:\/\/script\.googleapis\.com\/v1\/projects\/SCRIPT1(\/.*)$/);
     if (m) {
       if (gasDown) return { code: gasDown, body: '{"error":{"message":"denied"}}' };
@@ -636,8 +643,17 @@ section('עדכון גרסה בלחיצה');
   gasDown = 403;
   throws(() => S15.call(ADMIN, 'apiUpdateApply'), /Google Apps Script API/, 'בלי הפעלת ה-API — הסבר מה לעשות');
   gasDown = 0;
+  const ghUrls = () => wb.fetchLog.filter(x => /github/.test(x.url)).map(x => x.url);
+  ok(ghUrls().length && ghUrls().every(u => /^https:\/\/raw\.githubusercontent\.com\//.test(u)), 'מאגר ציבורי: הקבצים נמשכים בהורדה ישירה, לא דרך ה-API המוגבל');
+  ghDown = 403;
+  throws(() => S15.call(ADMIN, 'apiUpdateCheck'), /חסם זמנית.*נסה שוב/, 'חסימה זמנית של GitHub — הודעה ברורה');
+  ghDown = 0;
+  wb.props.W_GH_TOKEN = 'gh-token';
+  const nLog = wb.fetchLog.length;
+  ok(S15.call(ADMIN, 'apiUpdateCheck').ok && wb.fetchLog.slice(nLog).some(x => /api\.github\.com/.test(x.url) && x.opt.headers.Authorization === 'Bearer gh-token'), 'עם מפתח גישה (מאגר פרטי): דרך ה-API, עם המפתח');
+  delete wb.props.W_GH_TOKEN;
   wb.props.W_UPD_REF = 'main';
-  ok(S15.call(ADMIN, 'apiUpdateCheck').ref === 'main' && wb.fetchLog[wb.fetchLog.length - 1].url.indexOf('ref=main') !== -1, 'אפשר לבחור ענף אחר במאפיין W_UPD_REF');
+  ok(S15.call(ADMIN, 'apiUpdateCheck').ref === 'main' && wb.fetchLog[wb.fetchLog.length - 1].url.indexOf('/refs/heads/main/') !== -1, 'אפשר לבחור ענף אחר במאפיין W_UPD_REF');
 }
 
 section('מנה"דים: מיילים, התראה על ציון נמוך פעמיים, סיכום שבועי אישי');

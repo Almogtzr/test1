@@ -560,7 +560,7 @@ async function rateAll(p, vals) {
     const project = { files: [{ name: 'appsscript', type: 'JSON', source: '{}' }, { name: 'WebApp', type: 'SERVER_JS', source: 'old' }, { name: 'WebAppUI', type: 'HTML', source: 'old' }] };
     const dep = { deploymentId: 'DEP1', deploymentConfig: { versionNumber: 3 }, entryPoints: [{ entryPointType: 'WEB_APP', webApp: { url: 'https://script.google.com/macros/s/FAKE/exec' } }] };
     T16.wb.fetch = (url, opt) => {
-      if (/api\.github\.com/.test(url)) return { code: 200, body: /WebApp\.gs/.test(url) ? GS : HTML };
+      if (/raw\.githubusercontent\.com/.test(url)) return { code: 200, body: /WebApp\.gs/.test(url) ? GS : HTML };
       const m = url.match(/SCRIPT1(\/.*)$/), meth = (opt.method || 'get').toLowerCase(), body = opt.payload ? JSON.parse(opt.payload) : null;
       if (m[1] === '/content') { if (meth === 'put') project.files = body.files; return { code: 200, body: JSON.stringify(project) }; }
       if (m[1] === '/versions') return { code: 200, body: '{"versionNumber":4}' };

@@ -2213,15 +2213,25 @@ function wUpdRef_() {
 }
 
 function wGhGet_(path) {
-  const headers = { Accept: 'application/vnd.github.raw' };
   let tok = null;
   try { tok = PropertiesService.getScriptProperties().getProperty('W_GH_TOKEN'); } catch (err) {}
-  if (tok) headers.Authorization = 'Bearer ' + tok;
-  const url = 'https://api.github.com/repos/' + W_UPD.REPO + '/contents/' +
-    path.split('/').map(encodeURIComponent).join('/') + '?ref=' + encodeURIComponent(wUpdRef_());
+  const enc = path.split('/').map(encodeURIComponent).join('/');
+  let url, headers = {};
+  if (tok) {
+    // מאגר פרטי: דרך ה-API, עם מפתח גישה (5,000 בקשות בשעה)
+    url = 'https://api.github.com/repos/' + W_UPD.REPO + '/contents/' + enc + '?ref=' + encodeURIComponent(wUpdRef_());
+    headers = { Accept: 'application/vnd.github.raw', Authorization: 'Bearer ' + tok };
+  } else {
+    // מאגר ציבורי: הורדה ישירה. ה-API בלי מפתח מוגבל ל-60 בקשות בשעה לכתובת,
+    // והשרתים של Google משותפים — ולכן הוא נחסם (שגיאה 403).
+    // הפרמטר בסוף עוקף את המטמון של GitHub, כדי לקבל את הגרסה העדכנית.
+    url = 'https://raw.githubusercontent.com/' + W_UPD.REPO + '/refs/heads/' +
+      wUpdRef_().split('/').map(encodeURIComponent).join('/') + '/' + enc + '?t=' + Date.now();
+  }
   const r = UrlFetchApp.fetch(url, { headers: headers, muteHttpExceptions: true });
   const code = r.getResponseCode();
   if (code === 404) throw new Error('הקובץ ' + path + ' לא נמצא ב-GitHub (ענף ' + wUpdRef_() + '). אם המאגר פרטי — חסר מפתח גישה.');
+  if (code === 403 || code === 429) throw new Error('GitHub חסם זמנית את הבקשה (שגיאה ' + code + ', עומס). נסה שוב בעוד כמה דקות.');
   if (code !== 200) throw new Error('GitHub החזיר שגיאה ' + code + ' בקריאת ' + path + '.');
   return r.getContentText();
 }
