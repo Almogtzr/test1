@@ -14,6 +14,14 @@ async function pickOpt(p, btnAct, search, optText) {
   else await p.click('.dlg .opt');
   await p.waitForSelector('.dlg', { state: 'detached' });
 }
+/* בדיקת האיכות פותחת חלון לפני סיום; "סיים בכל זאת" ממשיך */
+async function finishAnyway(p) {
+  await p.waitForTimeout(120);
+  if (await p.isVisible('.dlg [data-act="dlgClose"]') && /רגע לפני שמסיימים/.test(await p.innerText('.dlg'))) {
+    await p.click('.dlg .df [data-act="dlgClose"]');
+  }
+  await p.waitForFunction(() => !document.querySelector('#busy.on'), null, { timeout: 15000 }); await p.waitForTimeout(120);
+}
 async function rateAll(p, vals) {
   for (let i = 0; i < vals.length; i++) await p.click(`.rub[data-rub="${i}"] .rate button[data-val="${vals[i]}"]`);
 }
@@ -96,7 +104,7 @@ async function rateAll(p, vals) {
   await p.click('.rub[data-rub="0"] [data-act="fOpen"]');
   await p.fill('[data-d="0"]', 'שולטת בחומר, ענתה על כל שאלה');
   await p.fill('#fKeep', 'פתיחה חזקה\nשאלות פתוחות');
-  await p.fill('#fImp', 'לסיים בזמן');
+  await p.fill('#fImp', 'לסיים בזמן ולהשאיר דקה לסיכום');
   await p.click('.seg [data-k="feedback"][data-val="לא"]');
   ok(await p.locator('.form .in.err').count() === 0, 'סימוני החוסר נעלמו אחרי מילוי');
   await p.click('[data-act="fSave"][data-fin="1"]'); await settle(p);
@@ -155,7 +163,7 @@ async function rateAll(p, vals) {
   ok(/חסר ציון/.test(await txt(p, '#fScore')), '"לא נצפה" — מוצג "חסר ציון"');
   await p.click('.rub[data-rub="2"] .rate button[data-val="3"]');
   await p.fill('#fKeep', 'קשר טוב'); await p.fill('#fImp', 'שליטה בחומר');
-  await p.click('[data-act="fSave"][data-fin="1"]'); await settle(p);
+  await p.click('[data-act="fSave"][data-fin="1"]'); await finishAnyway(p);
   ok(main.getRange(draftRow, 39).getValue() === true && main.getRange(draftRow, 11).getValue() === T.roster[30].name && main.getRange(draftRow, 36).getValue() === 'טוב', 'הטיוטה הושלמה; המתגברת ותפקודה נכתבו');
   ok(await p.locator('.sc.big.low').count() === 1, 'ציון נמוך מסומן');
   ok(/המשוב עוד לא סומן/.test(await txt(p, '.callout')), 'בלי משוב — מוצגת בקשה לסמן');
@@ -569,6 +577,35 @@ async function rateAll(p, vals) {
     ok(dep.deploymentConfig.versionNumber === 4 && project.files.filter(f => f.name === 'WebAppUI')[0].source === HTML, 'עדכן עכשיו — הקבצים הוחלפו והפריסה עברה לגרסה 4');
     ok(/עודכן לגרסה 4/.test(await txt(p, '#main')) && /רענן את הדף/.test(await txt(p, '#main')), 'הודעה ברורה: רענן כדי לעבור לגרסה החדשה');
     allErrors.push(...s16.errors); await s16.ctx.close();
+  }
+
+  sec('בדיקת איכות לפני סיום תצפית');
+  {
+    const T17 = build(), S17 = new Server(T17.wb, [OUT + 'gas/SheetCode.gs', OUT + 'gas/WebApp.gs']);
+    const s17 = await open({ browser, T: T17, S: S17 }); const p = s17.page;
+    const n0 = await p.evaluate(() => D.obs.length);
+    await p.evaluate(() => go('form', {})); await settle(p);
+    const r = T17.roster[12];
+    await pickOpt(p, 'pkMash', r.name.split(' ')[1], r.name);
+    await pickOpt(p, 'pkSchool', '', 'מקיף א');
+    await p.fill('#fKlass', 'ז1');
+    await p.selectOption('#fShift', 'Shift2Code'); await settle(p);
+    await pickOpt(p, 'pkLesson', '3', 'מפגש 3');
+    await p.selectOption('#fRole', 'מנהד אזורי'); await settle(p);
+    await pickOpt(p, 'pkObserver', '', r.manhad);
+    await rateAll(p, [2, 2, 2, 2, 2, 2]);
+    await p.fill('#fKeep', 'טוב'); await p.fill('#fImp', 'לשפר');
+    await p.click('[data-act="fSave"][data-fin="1"]'); await p.waitForTimeout(150);
+    const msg = await txt(p, '.dlg');
+    ok(/רגע לפני שמסיימים/.test(msg) && /נמוך/.test(msg) && /אותו ציון/.test(msg) && /בלי פירוט/.test(msg) && /לשימור קצרות/.test(msg), 'לפני סיום: אזהרות על ציון נמוך בלי פירוט, ציון אחיד ומשוב קצר');
+    await p.click('.dlg [data-act="dlgOk"]'); await settle(p);
+    ok(await p.evaluate(() => ST.view) === 'form' && await p.evaluate(() => D.obs.length) === n0, '"חזור ותקן" — נשארים בטופס, שום דבר לא נשמר');
+    await p.click('[data-act="fSave"][data-fin="1"]'); await finishAnyway(p);
+    ok(await p.evaluate(() => ST.view) === 'obs' && await p.evaluate(() => D.obs.length) === n0 + 1, '"סיים בכל זאת" — נשמר');
+    await p.evaluate(() => go('form', { r: ST.p.r })); await settle(p); await p.waitForFunction(() => FORM && !FORM.loading);
+    await p.click('[data-act="fSave"][data-fin="1"]'); await settle(p);
+    ok(!(await p.isVisible('.dlg')) && await p.evaluate(() => ST.view) === 'obs', 'בעריכה של תצפית שכבר הסתיימה — בלי חלון האזהרה');
+    allErrors.push(...s17.errors); await s17.ctx.close();
   }
 
   sec('הזרקת קוד');

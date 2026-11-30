@@ -484,3 +484,5 @@ body.stale .busy::after{content:"";position:absolute;inset-block:0;width:40%;bac
 /* תיבת סימון בחלון */
 .chk{display:flex;align-items:center;gap:8px;font-size:14px;margin-top:4px}
 .chk input{width:18px;height:18px}
+
+.dlg .db p.txt{white-space:pre-line}

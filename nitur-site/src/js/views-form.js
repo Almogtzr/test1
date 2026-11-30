@@ -332,8 +332,35 @@ ACT.fSave = function (el) {
     if (firstErr) firstErr.scrollIntoView({ block: 'center', behavior: 'smooth' });
     return;
   }
+  // בדיקת איכות: לא חוסמת, רק מזכירה לפני הסיום
+  var warn = (finish && !FORM.wasDone) ? qualityWarnings(f) : [];
+  if (warn.length) {
+    confirmBox({ title: 'רגע לפני שמסיימים', text: warn.map(function (w) { return '• ' + w; }).join('\n') + '\n\nמשוב מפורט עוזר למש"קית להשתפר.',
+      ok: 'חזור ותקן', cancel: 'סיים בכל זאת' })
+      .then(function (fix) { if (!fix) formSend(finish, false); });
+    return;
+  }
   formSend(finish, false);
 };
+
+/* ---------- בדיקת איכות המשוב ---------- */
+var Q_MIN = 20;   // תווים מינימליים לנקודות לשימור ולשיפור
+function qualityWarnings(f) {
+  var out = [], cr = D.cfg.criteria, sc = f.scores;
+  var s = calcScore(sc).v;
+  var imp = String(f.improve || '').trim(), keep = String(f.keep || '').trim();
+  if (s !== null && s < D.cfg.low && imp.length < 40) out.push('הציון ' + s + ' נמוך מ-' + D.cfg.low + ', אבל הנקודות לשיפור קצרות. כדאי לפרט מה בדיוק לשפר ואיך.');
+  else if (imp.length < Q_MIN) out.push('הנקודות לשיפור קצרות מאוד.');
+  if (keep.length < Q_MIN) out.push('הנקודות לשימור קצרות מאוד.');
+  var low = [];
+  cr.forEach(function (c, i) {
+    if (typeof sc[i] === 'number' && sc[i] <= 2 && !String(f.details[i] || '').trim()) low.push(c.label + ' (' + sc[i] + ')');
+  });
+  if (low.length) out.push('ציון נמוך בלי פירוט: ' + low.join(', ') + '. הוסף דוגמה מהשיעור.');
+  var nums = sc.filter(function (x) { return typeof x === 'number'; });
+  if (nums.length === cr.length && nums.every(function (x) { return x === nums[0]; })) out.push('כל הקריטריונים קיבלו אותו ציון (' + nums[0] + '). האם זה משקף את השיעור?');
+  return out;
+}
 function formSend(finish, force) {
   FORM.saving = true;
   $$('.savebar .btn').forEach(function (b) { b.disabled = true; });

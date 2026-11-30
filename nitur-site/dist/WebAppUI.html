@@ -495,6 +495,8 @@ body.stale .busy::after{content:"";position:absolute;inset-block:0;width:40%;bac
 .chk{display:flex;align-items:center;gap:8px;font-size:14px;margin-top:4px}
 .chk input{width:18px;height:18px}
 
+.dlg .db p.txt{white-space:pre-line}
+
 </style>
 </head>
 <body>
@@ -528,7 +530,7 @@ var ST = {
 };
 var ACT = {}, VIEWS = {}, CH = {}, INP = {};
 /* גרסת הממשק — חייבת להיות זהה ל-WEB.VERSION בשרת. BUILD נכתב בזמן הבנייה. */
-var UI_VERSION = '3.0', BUILD = '2026-11-30 (6eb3980)';
+var UI_VERSION = '3.0', BUILD = '2026-11-30 (762c8bc)';
 
 function $(s, el) { return (el || document).querySelector(s); }
 function $$(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }
@@ -2138,8 +2140,35 @@ ACT.fSave = function (el) {
     if (firstErr) firstErr.scrollIntoView({ block: 'center', behavior: 'smooth' });
     return;
   }
+  // בדיקת איכות: לא חוסמת, רק מזכירה לפני הסיום
+  var warn = (finish && !FORM.wasDone) ? qualityWarnings(f) : [];
+  if (warn.length) {
+    confirmBox({ title: 'רגע לפני שמסיימים', text: warn.map(function (w) { return '• ' + w; }).join('\n') + '\n\nמשוב מפורט עוזר למש"קית להשתפר.',
+      ok: 'חזור ותקן', cancel: 'סיים בכל זאת' })
+      .then(function (fix) { if (!fix) formSend(finish, false); });
+    return;
+  }
   formSend(finish, false);
 };
+
+/* ---------- בדיקת איכות המשוב ---------- */
+var Q_MIN = 20;   // תווים מינימליים לנקודות לשימור ולשיפור
+function qualityWarnings(f) {
+  var out = [], cr = D.cfg.criteria, sc = f.scores;
+  var s = calcScore(sc).v;
+  var imp = String(f.improve || '').trim(), keep = String(f.keep || '').trim();
+  if (s !== null && s < D.cfg.low && imp.length < 40) out.push('הציון ' + s + ' נמוך מ-' + D.cfg.low + ', אבל הנקודות לשיפור קצרות. כדאי לפרט מה בדיוק לשפר ואיך.');
+  else if (imp.length < Q_MIN) out.push('הנקודות לשיפור קצרות מאוד.');
+  if (keep.length < Q_MIN) out.push('הנקודות לשימור קצרות מאוד.');
+  var low = [];
+  cr.forEach(function (c, i) {
+    if (typeof sc[i] === 'number' && sc[i] <= 2 && !String(f.details[i] || '').trim()) low.push(c.label + ' (' + sc[i] + ')');
+  });
+  if (low.length) out.push('ציון נמוך בלי פירוט: ' + low.join(', ') + '. הוסף דוגמה מהשיעור.');
+  var nums = sc.filter(function (x) { return typeof x === 'number'; });
+  if (nums.length === cr.length && nums.every(function (x) { return x === nums[0]; })) out.push('כל הקריטריונים קיבלו אותו ציון (' + nums[0] + '). האם זה משקף את השיעור?');
+  return out;
+}
 function formSend(finish, force) {
   FORM.saving = true;
   $$('.savebar .btn').forEach(function (b) { b.disabled = true; });
