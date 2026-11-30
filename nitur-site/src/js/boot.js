@@ -23,6 +23,7 @@ function buildChrome() {
   rail += '</nav><div class="me"><b title="' + esc(u.email) + '">' + esc(who) + '</b>' + esc(u.role) + (u.role === 'מנה"ד מחוזי' && u.scope ? ', ' + esc(u.scope) : '') +
     '<br><button type="button" data-act="refresh">רענן נתונים</button>' +
     (u.via === 'code' ? ' · <button type="button" data-act="logout">יציאה</button>' : '') +
+    '<br><button type="button" data-act="reportOpen">דיווח על תקלה / הצעה</button>' +
     '<br><button type="button" data-act="go" data-v="a11y">הצהרת נגישות</button>' +
     '<br><button type="button" class="theme-t" data-act="theme" aria-pressed="' + isDark() + '">' + ic(isDark() ? 'sun' : 'moon') + (isDark() ? 'מצב בהיר' : 'מצב כהה') + '</button></div>';
   $('#rail').innerHTML = rail;
@@ -59,6 +60,7 @@ ACT.moreMenu = function () {
     html: '<div class="opts">' + rows.map(function (r) { return '<button type="button" class="opt" data-act="go" data-v="' + r[0] + '"><b>' + esc(r[1]) + '</b><span>' + esc(r[2]) + '</span></button>'; }).join('') +
       '<button type="button" class="opt" data-act="refresh"><b>רענן נתונים</b><span>טוען מחדש מהגיליון</span></button>' +
       (D.user.via === 'code' ? '<button type="button" class="opt" data-act="logout"><b>יציאה</b><span>' + esc(D.user.email) + '</span></button>' : '') +
+      '<button type="button" class="opt" data-act="reportOpen"><b>דיווח על תקלה / הצעה לשיפור</b><span>נשלח ישירות למנהל המערכת</span></button>' +
       '<button type="button" class="opt" data-act="appHow"><b>התקנה כאפליקציה</b><span>אייקון במסך הבית של הטלפון</span></button>' +
       '<button type="button" class="opt" data-act="theme" aria-pressed="' + isDark() + '"><b>' + (isDark() ? 'מצב בהיר' : 'מצב כהה') + '</b><span>' + (isDark() ? 'חזרה לרקע לבן' : 'רקע כהה, נוח בערב ובחושך') + '</span></button>' +
       '<button type="button" class="opt" data-act="go" data-v="a11y"><b>הצהרת נגישות</b><span>נגישות האתר ופנייה בנושא</span></button></div>' +
@@ -365,4 +367,34 @@ ACT.theme = function () {
   try { localStorage.setItem('nitur_theme', t); } catch (e) { }
   if (_dlg) closeDlg(null);
   buildChrome(); render();
+};
+
+
+/* ---------- דיווח על תקלה / הצעה לשיפור ---------- */
+var REP_VIEW = { home: 'בית', list: 'תצפיות', obs: 'תצפית', form: 'טופס', mash: 'מש"קיות', card: 'כרטיס מש"קית', rep: 'דוחות', care: 'טיפול', adm: 'ניהול', talk: 'שיחת משוב', a11y: 'נגישות' };
+ACT.reportOpen = function (el) {
+  var from = ST.view, kind = (el && el.dataset.k) || 'תקלה';
+  if (_dlg) closeDlg(null);
+  openDlg({
+    title: 'דיווח על תקלה / הצעה לשיפור',
+    html: '<div class="db"><div class="fld"><span class="lb" id="rpKl">מה תרצה לשלוח?</span><div class="seg" role="group" aria-labelledby="rpKl">' +
+      ['תקלה', 'הצעה לשיפור'].map(function (k) { return '<button type="button" class="' + (k === kind ? 'on' : '') + '" data-act="rpKind" data-val="' + k + '" aria-pressed="' + (k === kind) + '">' + k + '</button>'; }).join('') + '</div></div>' +
+      '<div class="fld"><label for="rpT">' + (kind === 'תקלה' ? 'מה קרה? מה ניסית לעשות?' : 'מה כדאי לשפר או להוסיף?') + '</label><textarea id="rpT" class="in" rows="5" maxlength="2000" data-focus></textarea></div>' +
+      '<p class="sub">יצורפו אוטומטית: המסך שהיית בו (' + esc(REP_VIEW[from] || from) + '), סוג המכשיר וגרסת האתר.</p></div>' +
+      '<div class="df"><button type="button" class="btn pri" data-act="reportSend" data-v="' + esc(from) + '" data-k="' + esc(kind) + '">' + ic('send') + 'שלח</button><button type="button" class="btn" data-act="dlgClose">ביטול</button></div>'
+  });
+};
+ACT.rpKind = function (el) {
+  var t = ($('#rpT') || {}).value || '';
+  ACT.reportOpen({ dataset: { k: el.dataset.val } });
+  var a = $('#rpT'); if (a) a.value = t;
+};
+ACT.reportSend = function (el) {
+  var t = (($('#rpT') || {}).value || '').trim();
+  if (t.length < 5) { toast('כתוב כמה מילים על מה קרה או מה כדאי לשפר.', 'err'); return; }
+  var v = el.dataset.v;
+  el.disabled = true;
+  call('apiReport', el.dataset.k, t, REP_VIEW[v] || v, (ST.p && ST.p.r ? 'שורה ' + ST.p.r : '') + ' · גרסה ' + UI_VERSION, devInfo()).then(function () {
+    closeDlg(null); toast('תודה! הפנייה נשלחה למנהל המערכת.');
+  }).catch(function (e) { el.disabled = false; fail(e); });
 };

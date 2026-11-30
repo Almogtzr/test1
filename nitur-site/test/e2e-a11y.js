@@ -31,12 +31,14 @@ async function check(p, where) {
     await p.evaluate(() => { const n = Object.keys(X.byMash)[0]; go('card', { n }); }); await settle(p); await p.waitForTimeout(300); await check(p, dev + ': כרטיס');
     for (const t of ['nat', 'crit', 'dim', 'resp', 'obsv', 'month', 'follow', 'best', 'cmp', 'sc', 'boost', 'cohort', 'map']) { await nav('rep', { rep: t }); await p.waitForTimeout(150); await check(p, dev + ': דוחות/' + t); }
     for (const t of ['alerts', 'reco', 'risk', 'quality', 'log']) { await nav('care', { care: t }); await p.waitForTimeout(150); await check(p, dev + ': טיפול/' + t); }
-    for (const t of ['users', 'lists', 'usage', 'sys']) { await nav('adm', { adm: t }); await p.waitForTimeout(300); await check(p, dev + ': ניהול/' + t); }
+    for (const t of ['users', 'reports', 'lists', 'usage', 'sys']) { await nav('adm', { adm: t }); await p.waitForTimeout(300); await check(p, dev + ': ניהול/' + t); }
     await nav('form'); await check(p, dev + ': טופס');
     await p.evaluate(() => ACT.bankOpen()); await settle(p); await check(p, dev + ': בנק המלצות');
     await p.evaluate(() => closeDlg(null));
     await p.evaluate(() => { FORM.dirty = false; go('a11y'); }); await settle(p); await check(p, dev + ': הצהרת נגישות');
     await p.evaluate(() => ACT.appHow()); await settle(p); await check(p, dev + ': התקנה כאפליקציה');
+    await p.evaluate(() => closeDlg(null));
+    await p.evaluate(() => ACT.reportOpen()); await settle(p); await check(p, dev + ': דיווח תקלה');
     await p.evaluate(() => closeDlg(null));
     await p.evaluate(() => ACT.gSearch()); await p.fill('#gsQ', 'מק'); await p.waitForTimeout(150); await check(p, dev + ': חיפוש');
     await p.evaluate(() => closeDlg(null));

@@ -4,7 +4,9 @@
 VIEWS.adm = function () {
   if (!D.user.isAdmin) return '<div class="sheet"><div class="empty"><b>המסך הזה פתוח למנהלי המערכת בלבד</b></div></div>';
   if (!ADM[ST.tab.adm]) ST.tab.adm = 'users';
-  return ph('ניהול', '') + tabs('adm', [['users', 'משתמשים והרשאות'], ['lists', 'רשימות'], ['usage', 'שימוש באתר'], ['sys', 'מערכת']]) + ADM[ST.tab.adm]();
+  var nNew = ST.reports && ST.reports.items ? ST.reports.items.filter(function (x) { return x.st === 'חדש'; }).length : 0;
+  if (!ST.reports) loadReports();
+  return ph('ניהול', '') + tabs('adm', [['users', 'משתמשים והרשאות'], ['reports', 'פניות', nNew || ''], ['lists', 'רשימות'], ['usage', 'שימוש באתר'], ['sys', 'מערכת']]) + ADM[ST.tab.adm]();
 };
 var ADM = {};
 var ROLE_HELP = {
@@ -408,4 +410,53 @@ ACT.editAllSet = function (el) {
         .then(function () { toast(on ? 'כל משתמש יכול לערוך כל תצפית' : 'כל משתמש עורך רק את מה שהזין'); })
         .catch(function (e) { el.disabled = false; fail(e); });
     });
+};
+
+
+/* ---------- פניות: תקלות, הצעות ושגיאות אוטומטיות ---------- */
+function loadReports() {
+  ST.reports = 'loading';
+  call('apiReports').then(function (r) { ST.reports = r; if (ST.view === 'adm') render(); })
+    .catch(function (e) { ST.reports = { err: cleanErr(e), items: [] }; if (ST.view === 'adm') render(); });
+}
+var REP_KIND_CLS = { 'תקלה': 'red', 'הצעה לשיפור': 'blue', 'שגיאה אוטומטית': 'orange' };
+var REP_ST_CLS = { 'חדש': 'yellow', 'בטיפול': 'blue', 'טופל': 'green', 'לא יטופל': 'plain' };
+ADM.reports = function () {
+  var R = ST.reports;
+  if (!R || R === 'loading') return '<div class="sheet"><div class="bd"><div class="spin">טוען…</div></div></div>';
+  if (R.err) return '<div class="sheet"><div class="empty">' + esc(R.err) + '</div></div>';
+  var F = ST.repF || (ST.repF = { st: 'open', k: '' });
+  var list = R.items.filter(function (x) {
+    if (F.st === 'open' && (x.st === 'טופל' || x.st === 'לא יטופל')) return false;
+    return !F.k || x.kind === F.k;
+  });
+  var cnt = function (k) { return R.items.filter(function (x) { return x.kind === k && x.st !== 'טופל' && x.st !== 'לא יטופל'; }).length; };
+  var h = '<div class="ledger" style="--n:3">' + ['תקלה', 'הצעה לשיפור', 'שגיאה אוטומטית'].map(function (k) {
+    return '<div class="cell"><div class="k">' + k + ' — פתוחות</div><div class="v">' + cnt(k) + '</div><div class="f">&nbsp;</div></div>';
+  }).join('') + '</div>';
+  h += '<div class="bar">' + seg('repSt', F.st, [['open', 'פתוחות'], ['all', 'הכל']]) +
+    sel('repK', F.k, 'כל הסוגים', ['תקלה', 'הצעה לשיפור', 'שגיאה אוטומטית']) +
+    '<span class="cnt">' + list.length + ' פניות · מייל יומי אליך כשיש חדשות</span></div>';
+  if (!list.length) return h + '<div class="sheet"><div class="empty"><b>אין פניות פתוחות</b>כשמשתמש ידווח על תקלה או יציע שיפור, או כשתהיה שגיאה במערכת, זה יופיע כאן.</div></div>';
+  h += '<div class="sheet"><div class="list rep-list">' + list.map(function (x) {
+    return '<div class="li rep-i"><div class="rep-h"><span class="chip ' + (REP_KIND_CLS[x.kind] || 'plain') + '">' + esc(x.kind) + '</span>' +
+      '<span class="muted num">' + esc(x.t) + '</span><span class="muted">' + esc(x.who) + (x.view ? ' · ' + esc(x.view) : '') + '</span><span class="sp"></span>' +
+      '<select class="in sm" data-ch="repSet" data-row="' + x.row + '" aria-label="סטטוס">' + (R.statuses || ['חדש', 'בטיפול', 'טופל', 'לא יטופל']).map(function (s) { return '<option' + (s === x.st ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '</select></div>' +
+      '<div class="rep-t">' + esc(x.text) + '</div>' +
+      (x.tech || x.dev ? '<details class="rep-d"><summary>פרטים טכניים</summary><pre dir="ltr">' + esc([x.dev, x.ver ? 'גרסה ' + x.ver : '', x.tech].filter(Boolean).join('\n')) + '</pre></details>' : '') +
+      '<div class="rep-n"><input class="in sm" id="rpn' + x.row + '" aria-label="תגובה / הערה" placeholder="הערה לעצמך (מה נעשה)" value="' + esc(x.note) + '"><button type="button" class="btn sm" data-act="repNote" data-row="' + x.row + '">שמור הערה</button></div></div>';
+  }).join('') + '</div></div>';
+  return h;
+};
+ACT.repSt = function (el) { ST.repF.st = el.dataset.val; render(); };
+CH.repK = function (el) { ST.repF.k = el.value; render(); };
+CH.repSet = function (el) {
+  var row = +el.dataset.row, x = ST.reports.items.filter(function (i) { return i.row === row; })[0];
+  call('apiReportSet', row, el.value, x ? x.note : null).then(function (r) { ST.reports = r; buildChrome(); render(); toast('עודכן: ' + el.value); }).catch(fail);
+};
+ACT.repNote = function (el) {
+  var row = +el.dataset.row, x = ST.reports.items.filter(function (i) { return i.row === row; })[0];
+  var note = ($('#rpn' + row) || {}).value || '';
+  el.disabled = true;
+  call('apiReportSet', row, x ? x.st : 'חדש', note).then(function (r) { ST.reports = r; render(); toast('ההערה נשמרה'); }).catch(function (e) { el.disabled = false; fail(e); });
 };

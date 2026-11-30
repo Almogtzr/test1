@@ -970,6 +970,33 @@ async function rateAll(p, vals) {
     allErrors.push(...sa.errors); await sa.ctx.close();
   }
 
+  sec('תקלות והצעות');
+  {
+    const T38 = build(), S38 = new Server(T38.wb, [OUT + 'gas/SheetCode.gs', OUT + 'gas/WebApp.gs']);
+    const s38 = await open({ browser, T: T38, S: S38, email: 'user1@gmail.com' }); const p = s38.page;
+    await p.evaluate(() => go('rep')); await settle(p);
+    await p.click('.rail [data-act="reportOpen"]'); await settle(p);
+    ok(/המסך שהיית בו \(דוחות\)/.test(await txt(p, '.dlg')), 'חלון דיווח: מציין מאיזה מסך');
+    await p.click('[data-act="rpKind"][data-val="הצעה לשיפור"]'); await settle(p);
+    await p.fill('#rpT', 'כדאי להוסיף ייצוא של הדוח');
+    await p.click('[data-act="reportSend"]'); await settle(p);
+    ok(/תודה/.test(await toastText(p)) && !(await p.isVisible('.dlg')), 'הצעה נשלחה, עם תודה');
+    // שגיאה במסך — נרשמת אוטומטית
+    await p.evaluate(() => { VIEWS.boom = function () { throw new Error('boom test'); }; go('boom'); }); await settle(p); await p.waitForTimeout(300);
+    ok(/המסך לא נטען/.test(await txt(p, '#main')) && await p.locator('#main [data-act="reportOpen"]').count() === 1, 'מסך שנכשל: הודעה עם כפתור דיווח');
+    s38.errors.length = 0;
+    await s38.ctx.close();
+    const sa = await open({ browser, T: T38, S: S38 }); const q = sa.page;
+    await q.evaluate(() => { ST.tab.adm = 'reports'; go('adm'); }); await settle(q); await q.waitForTimeout(300);
+    ok(/פניות\s*2/.test(await txt(q, '.tabs')), 'לשונית "פניות" עם מספר הפניות החדשות');
+    ok(await q.locator('.rep-i').count() === 2 && /ייצוא של הדוח/.test(await txt(q, '.rep-list')) && /boom test/.test(await txt(q, '.rep-list')), 'המנהל רואה את ההצעה ואת השגיאה האוטומטית');
+    await q.locator('.rep-i').filter({ hasText: 'ייצוא' }).locator('[data-ch="repSet"]').selectOption('טופל'); await settle(q); await q.waitForTimeout(200);
+    ok(await q.locator('.rep-i').count() === 1, 'מה שטופל יורד מרשימת הפתוחות');
+    await q.click('[data-act="repSt"][data-val="all"]'); await settle(q);
+    ok(await q.locator('.rep-i').count() === 2, '"הכל" מציג גם את מה שטופל');
+    allErrors.push(...sa.errors); await sa.ctx.close();
+  }
+
   sec('הזרקת קוד');
   const T2 = build({ obs: 4, edge: false });
   T2.wb.getSheetByName('ניטור תצפיות').getRange(5, 3).setValue('<img src=x onerror="window.__xss=1">');

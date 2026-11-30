@@ -16,7 +16,7 @@ var ST = {
 };
 var ACT = {}, VIEWS = {}, CH = {}, INP = {};
 /* גרסת הממשק — חייבת להיות זהה ל-WEB.VERSION בשרת. BUILD נכתב בזמן הבנייה. */
-var UI_VERSION = '3.3', BUILD = '%%BUILD%%';
+var UI_VERSION = '3.4', BUILD = '%%BUILD%%';
 
 function $(s, el) { return (el || document).querySelector(s); }
 function $$(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }
@@ -132,7 +132,12 @@ function toast(msg, kind) {
   box.appendChild(t);
   setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, window.__TOAST_MS || (kind === 'err' ? 7000 : 3200));
 }
-function fail(e) { toast(cleanErr(e), 'err'); }
+function fail(e) {
+  var m = cleanErr(e);
+  toast(m, 'err');
+  // שגיאה של המערכת (לא הודעה שלנו בעברית) — נרשמת אוטומטית לבדיקת המנהל
+  if (!/[א-ת]/.test(m)) autoReport('שרת: ' + m, (e && e.stack) || '');
+}
 
 /* ---------- חלונות ---------- */
 var _dlg = null;
@@ -313,8 +318,9 @@ function render() {
   var f = VIEWS[ST.view] || VIEWS.home;
   try { m.innerHTML = f(); }
   catch (e) {
-    m.innerHTML = '<div class="sheet"><div class="empty"><b>המסך לא נטען</b>' + esc(e.message) + '</div></div>';
+    m.innerHTML = '<div class="sheet"><div class="empty"><b>המסך לא נטען</b>' + esc(e.message) + '<br><button type="button" class="btn sm" data-act="reportOpen" data-k="תקלה">דווח על התקלה</button></div></div>';
     if (window.console) console.error(e);
+    autoReport('מסך ' + ST.view + ': ' + e.message, e.stack || '');
   }
   if (typeof afterRender === 'function') afterRender();
 }
@@ -391,3 +397,32 @@ function twInit() {
   });
 }
 window.addEventListener('resize', function () { twInit(); });
+
+
+/* ---------- רישום אוטומטי של שגיאות ----------
+   שקט: בלי חיווי טעינה ובלי הודעה. עד 5 בכל טעינת דף, כל שגיאה פעם אחת. */
+var _rep = { n: 0, seen: {} };
+function devInfo() {
+  var ua = navigator.userAgent || '';
+  var kind = /iPhone|iPad/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac/.test(ua) ? 'Mac' : 'אחר';
+  var br = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : /Firefox\//.test(ua) ? 'Firefox' : '';
+  return kind + (br ? ' · ' + br : '') + ' · ' + window.innerWidth + 'px';
+}
+function autoReport(msg, stack) {
+  try {
+    msg = String(msg || '').slice(0, 300);
+    if (!msg || _rep.n >= 5 || _rep.seen[msg] || typeof D === 'undefined' || !D || !D.user) return;
+    _rep.seen[msg] = 1; _rep.n++;
+    var r = google.script.run.withSuccessHandler(function () { }).withFailureHandler(function () { });
+    var args = ['שגיאה אוטומטית', msg, ST.view || '', String(stack || '').slice(0, 1500) + '\nגרסה ' + UI_VERSION + ' · ' + BUILD, devInfo()];
+    if (TOK) r.apiAs(TOK, 'apiReport', args); else r.apiReport.apply(r, args);
+  } catch (e) { }
+}
+window.addEventListener('error', function (ev) {
+  if (!ev || !ev.message) return;
+  autoReport('דפדפן: ' + ev.message, (ev.error && ev.error.stack) || ((ev.filename || '') + ':' + (ev.lineno || '')));
+});
+window.addEventListener('unhandledrejection', function (ev) {
+  var r = ev && ev.reason, m = (r && r.message) || String(r || '');
+  if (m && !/[א-ת]/.test(m)) autoReport('דפדפן: ' + m, (r && r.stack) || '');
+});

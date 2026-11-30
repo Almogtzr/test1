@@ -76,7 +76,7 @@
 const WEB = {
   // חייב להיות זהה ל-UI_VERSION ב-src/js/core.js. האתר מזהיר כשהם שונים
   // (למשל כשהודבק רק אחד משני הקבצים).
-  VERSION: '3.3',
+  VERSION: '3.4',
   TITLE: 'ניטור תצפיות',
 
   // אתר פתוח: כל מי שנכנס (גם בלי חשבון מזוהה) מקבל את OPEN_ROLE —
@@ -670,7 +670,8 @@ function wApiMap_() {
     apiManhadEmails: apiManhadEmails, apiManhadEmailsSave: apiManhadEmailsSave,
     apiBestList: apiBestList, apiBestAdd: apiBestAdd, apiBestDelete: apiBestDelete,
     apiPersonFile: apiPersonFile, apiSaveTalk: apiSaveTalk,
-    apiPing: apiPing, apiEditAllSet: apiEditAllSet, apiUsage: apiUsage, apiListEdit: apiListEdit, apiMonthDeck: apiMonthDeck
+    apiPing: apiPing, apiEditAllSet: apiEditAllSet,
+    apiReport: apiReport, apiReports: apiReports, apiReportSet: apiReportSet, apiUsage: apiUsage, apiListEdit: apiListEdit, apiMonthDeck: apiMonthDeck
   };
 }
 
@@ -2094,6 +2095,7 @@ function wRunReminders_() {
 }
 
 function wJobDaily() {
+  try { wReportsDigest_(); } catch (err) {}
   const r = wRunReminders_();
   wJobMark_('wJobDaily', r.sent + ' תזכורות');
   return r;
@@ -2996,4 +2998,106 @@ function apiEditAllSet(on) {
   wProps_().setProperty('W_EDIT_ALL', on === true ? '1' : '0');
   wBump_();
   return { ok: true, editAll: wEditAll_() };
+}
+
+
+/* ===================== תקלות והצעות =====================
+   כל משתמש יכול לדווח על תקלה או להציע שיפור מהאתר. בנוסף, שגיאה לא צפויה
+   בדפדפן או בשרת נרשמת אוטומטית ("שגיאה אוטומטית"). הכל בגיליון "תקלות והצעות".
+   המנהל רואה ומטפל בלשונית "פניות", ומקבל מייל יומי כשיש חדשות. */
+const W_REP = {
+  SHEET: 'תקלות והצעות',
+  HEAD: ['מתי', 'מי', 'סוג', 'מסך', 'תיאור', 'פרטים טכניים', 'מכשיר', 'גרסה', 'סטטוס', 'תגובת המנהל'],
+  KINDS: ['תקלה', 'הצעה לשיפור', 'שגיאה אוטומטית'],
+  STATUS: ['חדש', 'בטיפול', 'טופל', 'לא יטופל']
+};
+function wRepSheet_(create) {
+  const ss = SpreadsheetApp.getActive();
+  let sh = ss.getSheetByName(W_REP.SHEET);
+  if (!sh && create) {
+    sh = ss.insertSheet(W_REP.SHEET);
+    sh.getRange(1, 1, 1, W_REP.HEAD.length).setValues([W_REP.HEAD]);
+    try { sh.setFrozenRows(1); } catch (err) {}
+  }
+  return sh;
+}
+function apiReport(kind, text, view, tech, dev) {
+  const u = wNeed_();
+  const k = wS_(kind);
+  if (W_REP.KINDS.indexOf(k) < 0) throw new Error('סוג פנייה לא מוכר.');
+  const auto = k === 'שגיאה אוטומטית';
+  const t = wS_(text).slice(0, 2000);
+  if (!auto && t.length < 5) throw new Error('כתוב כמה מילים על מה קרה או מה כדאי לשפר.');
+  // הגבלה: עד 10 פניות ו-20 שגיאות אוטומטיות לשעה לכל משתמש; שגיאה זהה נרשמת פעם בשעה
+  const c = wCache_();
+  const nk = 'W_REPN_' + (auto ? 'a_' : 'u_') + u.email;
+  const n = Number(c.get(nk) || 0);
+  if (n >= (auto ? 20 : 10)) { if (auto) return { ok: false }; throw new Error('נשלחו הרבה פניות בשעה האחרונה. נסה שוב מאוחר יותר.'); }
+  if (auto) {
+    let hsh = 5381; const src = u.email + '|' + t.slice(0, 300);
+    for (let i = 0; i < src.length; i++) hsh = ((hsh * 33) ^ src.charCodeAt(i)) >>> 0;
+    const dk = 'W_REPD_' + hsh;
+    if (c.get(dk)) return { ok: false, dup: true };
+    c.put(dk, '1', 3600);
+  }
+  c.put(nk, String(n + 1), 3600);
+  const lock = LockService.getDocumentLock();
+  if (!lock.tryLock(auto ? 5000 : 20000)) { if (auto) return { ok: false }; throw new Error('המערכת עסוקה כרגע. נסה שוב בעוד רגע.'); }
+  try {
+    const sh = wRepSheet_(true);
+    sh.appendRow([new Date(), wWho_(u), k, wText_(wS_(view).slice(0, 60)), wText_(t), wText_(wS_(tech).slice(0, 1500)),
+                  wText_(wS_(dev).slice(0, 200)), wText_(WEB.VERSION), 'חדש', '']);
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+  return { ok: true };
+}
+function apiReports() {
+  wNeedAdmin_();
+  const sh = wRepSheet_(false);
+  if (!sh || sh.getLastRow() < 2) return { ok: true, items: [] };
+  const tz = wTz_();
+  const vals = sh.getRange(2, 1, sh.getLastRow() - 1, W_REP.HEAD.length).getValues();
+  const items = vals.map(function (r, i) {
+    const when = r[0] instanceof Date ? Utilities.formatDate(r[0], tz, 'yyyy-MM-dd HH:mm') : wS_(r[0]);
+    return { row: i + 2, t: when, who: wS_(r[1]), kind: wS_(r[2]), view: wS_(r[3]), text: wS_(r[4]), tech: wS_(r[5]),
+             dev: wS_(r[6]), ver: wS_(r[7]), st: wS_(r[8]) || 'חדש', note: wS_(r[9]) };
+  }).filter(function (x) { return x.kind; }).reverse().slice(0, 500);
+  return { ok: true, items: items, statuses: W_REP.STATUS };
+}
+function apiReportSet(row, st, note) {
+  wNeedAdmin_();
+  const n = Number(row);
+  const s = wS_(st);
+  if (W_REP.STATUS.indexOf(s) < 0) throw new Error('סטטוס לא מוכר.');
+  const sh = wRepSheet_(false);
+  if (!sh || !(n >= 2) || n > sh.getLastRow()) throw new Error('הפנייה לא נמצאה.');
+  sh.getRange(n, 9).setValue(s);
+  if (note !== undefined && note !== null) sh.getRange(n, 10).setValue(wText_(wS_(note).slice(0, 1000)));
+  SpreadsheetApp.flush();
+  return apiReports();
+}
+/* מייל יומי למנהל — רק אם נוספו פניות ב-24 השעות האחרונות */
+function wReportsDigest_() {
+  const sh = wRepSheet_(false);
+  if (!sh || sh.getLastRow() < 2) return 0;
+  const since = Date.now() - 86400000;
+  const rows = sh.getRange(2, 1, sh.getLastRow() - 1, W_REP.HEAD.length).getValues()
+    .filter(function (r) { return r[0] instanceof Date && r[0].getTime() >= since; });
+  if (!rows.length || MailApp.getRemainingDailyQuota() < 1) return 0;
+  const by = {};
+  rows.forEach(function (r) { by[r[2]] = (by[r[2]] || 0) + 1; });
+  const url = wSiteUrl_();
+  const li = rows.slice(-15).reverse().map(function (r) {
+    return '<li><b>' + wEsc_(r[2]) + '</b> · ' + wEsc_(r[1]) + (r[3] ? ' · ' + wEsc_(r[3]) : '') + '<br>' + wEsc_(wS_(r[4]).slice(0, 300)) + '</li>';
+  }).join('');
+  MailApp.sendEmail({
+    to: WEB.ADMINS.join(','), name: WEB.TITLE,
+    subject: 'פניות חדשות באתר: ' + Object.keys(by).map(function (k) { return by[k] + ' ' + k; }).join(', '),
+    htmlBody: '<div dir="rtl" style="font-family:Arial,sans-serif;font-size:14px;color:#17252F;line-height:1.6">' +
+      'ב-24 השעות האחרונות נוספו ' + rows.length + ' פניות:<ul>' + li + '</ul>' +
+      (url ? '<a href="' + wEsc_(url) + '" style="color:#1C5CAB">לטיפול באתר: ניהול ← פניות</a>' : '') + '</div>'
+  });
+  return rows.length;
 }

@@ -156,6 +156,29 @@ section('שימוש באתר');
   throws(() => S.call(OBS, 'apiUsage'), /מנהל|הרשאה/, 'רק מנהל רואה את נתוני השימוש');
 }
 
+section('תקלות והצעות');
+{
+  r = S.call(OBS, 'apiReport', ['תקלה', 'הכפתור שמור לא עובד בטלפון', 'טופס', 'שורה 5', 'iOS · Safari']);
+  ok(r.ok, 'משתמש מדווח על תקלה');
+  ok(S.call(OBS, 'apiReport', ['הצעה לשיפור', 'כדאי להוסיף מיון לפי תאריך', 'תצפיות', '', 'Windows']).ok, 'ומציע שיפור');
+  throws(() => S.call(OBS, 'apiReport', ['תקלה', 'אה', '', '', '']), /כמה מילים/, 'פנייה ריקה נדחית');
+  throws(() => S.call(OBS, 'apiReport', ['משהו', 'טקסט ארוך מספיק', '', '', '']), /סוג/, 'סוג לא מוכר נדחה');
+  ok(S.call(OBS, 'apiReport', ['שגיאה אוטומטית', 'TypeError: x is undefined', 'בית', 'stack', 'Chrome']).ok, 'שגיאה אוטומטית נרשמת');
+  ok(S.call(OBS, 'apiReport', ['שגיאה אוטומטית', 'TypeError: x is undefined', 'בית', 'stack', 'Chrome']).dup, 'אותה שגיאה שוב — לא נרשמת פעמיים');
+  const rs = S.call(ADMIN, 'apiReports');
+  ok(rs.items.length === 3 && rs.items[0].kind === 'שגיאה אוטומטית' && rs.items[2].who === OBS && rs.items[2].view === 'טופס' && rs.items.every(x => x.st === 'חדש'), 'המנהל רואה את כל הפניות, החדשה ראשונה, עם מי ומאיזה מסך');
+  throws(() => S.call(OBS, 'apiReports'), /מנהלי המערכת/, 'רק מנהל רואה פניות');
+  const up = S.call(ADMIN, 'apiReportSet', [rs.items[2].row, 'טופל', 'תוקן בגרסה 3.4']);
+  ok(up.items[2].st === 'טופל' && up.items[2].note === 'תוקן בגרסה 3.4', 'סטטוס והערה נשמרים');
+  throws(() => S.call(ADMIN, 'apiReportSet', [rs.items[2].row, 'סגור', '']), /סטטוס/, 'סטטוס לא מוכר נדחה');
+  for (let i = 0; i < 8; i++) S.call(OBS, 'apiReport', ['הצעה לשיפור', 'הצעה מספר ' + i, '', '', '']);
+  throws(() => S.call(OBS, 'apiReport', ['הצעה לשיפור', 'עוד הצעה אחת', '', '', '']), /הרבה פניות/, 'הגבלה: עד 10 פניות בשעה');
+  const m0 = T.wb.mail.length;
+  S.call(ADMIN, 'wJobDaily');
+  const dig = T.wb.mail.slice(m0).filter(m => /פניות חדשות/.test(m.subject))[0];
+  ok(dig && dig.to === ADMIN && /הכפתור שמור/.test(dig.htmlBody), 'מייל יומי למנהל עם הפניות החדשות');
+}
+
 section('ניהול רשימות');
 {
   const data = T.wb.getSheetByName('נתונים');

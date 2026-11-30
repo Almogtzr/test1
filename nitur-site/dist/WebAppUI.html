@@ -728,6 +728,17 @@ body.stale .busy::after{content:"";position:absolute;inset-block:0;width:40%;bac
 .ilmap .pin:hover,.ilmap .pin:focus{stroke:var(--ink);stroke-width:2;outline:none}
 .dotc{display:inline-block;width:10px;height:10px;border-radius:50%;margin-inline-end:6px;vertical-align:middle}
 
+/* פניות */
+.rep-i{display:block;padding:14px 16px}
+.rep-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px}
+.rep-h .in.sm{width:auto;min-width:110px}
+.rep-t{margin:8px 0 6px;white-space:pre-wrap;max-width:80ch}
+.rep-d summary{cursor:pointer;color:var(--ink-3);font-size:12.5px}
+.rep-d pre{background:var(--wash);border:1px solid var(--rule-2);border-radius:6px;padding:8px;font-size:11.5px;white-space:pre-wrap;word-break:break-all;margin:6px 0}
+.rep-n{display:flex;gap:8px;margin-top:6px;max-width:620px}
+.rep-n .in{flex:1}
+.in.sm{padding:5px 9px;font-size:13px;min-height:34px}
+
 </style>
 </head>
 <body>
@@ -763,7 +774,7 @@ var ST = {
 };
 var ACT = {}, VIEWS = {}, CH = {}, INP = {};
 /* גרסת הממשק — חייבת להיות זהה ל-WEB.VERSION בשרת. BUILD נכתב בזמן הבנייה. */
-var UI_VERSION = '3.3', BUILD = '2026-11-30 (94cacb7)';
+var UI_VERSION = '3.4', BUILD = '2026-11-30 (3cc3abc)';
 
 function $(s, el) { return (el || document).querySelector(s); }
 function $$(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }
@@ -879,7 +890,12 @@ function toast(msg, kind) {
   box.appendChild(t);
   setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, window.__TOAST_MS || (kind === 'err' ? 7000 : 3200));
 }
-function fail(e) { toast(cleanErr(e), 'err'); }
+function fail(e) {
+  var m = cleanErr(e);
+  toast(m, 'err');
+  // שגיאה של המערכת (לא הודעה שלנו בעברית) — נרשמת אוטומטית לבדיקת המנהל
+  if (!/[א-ת]/.test(m)) autoReport('שרת: ' + m, (e && e.stack) || '');
+}
 
 /* ---------- חלונות ---------- */
 var _dlg = null;
@@ -1060,8 +1076,9 @@ function render() {
   var f = VIEWS[ST.view] || VIEWS.home;
   try { m.innerHTML = f(); }
   catch (e) {
-    m.innerHTML = '<div class="sheet"><div class="empty"><b>המסך לא נטען</b>' + esc(e.message) + '</div></div>';
+    m.innerHTML = '<div class="sheet"><div class="empty"><b>המסך לא נטען</b>' + esc(e.message) + '<br><button type="button" class="btn sm" data-act="reportOpen" data-k="תקלה">דווח על התקלה</button></div></div>';
     if (window.console) console.error(e);
+    autoReport('מסך ' + ST.view + ': ' + e.message, e.stack || '');
   }
   if (typeof afterRender === 'function') afterRender();
 }
@@ -1138,6 +1155,35 @@ function twInit() {
   });
 }
 window.addEventListener('resize', function () { twInit(); });
+
+
+/* ---------- רישום אוטומטי של שגיאות ----------
+   שקט: בלי חיווי טעינה ובלי הודעה. עד 5 בכל טעינת דף, כל שגיאה פעם אחת. */
+var _rep = { n: 0, seen: {} };
+function devInfo() {
+  var ua = navigator.userAgent || '';
+  var kind = /iPhone|iPad/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac/.test(ua) ? 'Mac' : 'אחר';
+  var br = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : /Firefox\//.test(ua) ? 'Firefox' : '';
+  return kind + (br ? ' · ' + br : '') + ' · ' + window.innerWidth + 'px';
+}
+function autoReport(msg, stack) {
+  try {
+    msg = String(msg || '').slice(0, 300);
+    if (!msg || _rep.n >= 5 || _rep.seen[msg] || typeof D === 'undefined' || !D || !D.user) return;
+    _rep.seen[msg] = 1; _rep.n++;
+    var r = google.script.run.withSuccessHandler(function () { }).withFailureHandler(function () { });
+    var args = ['שגיאה אוטומטית', msg, ST.view || '', String(stack || '').slice(0, 1500) + '\nגרסה ' + UI_VERSION + ' · ' + BUILD, devInfo()];
+    if (TOK) r.apiAs(TOK, 'apiReport', args); else r.apiReport.apply(r, args);
+  } catch (e) { }
+}
+window.addEventListener('error', function (ev) {
+  if (!ev || !ev.message) return;
+  autoReport('דפדפן: ' + ev.message, (ev.error && ev.error.stack) || ((ev.filename || '') + ':' + (ev.lineno || '')));
+});
+window.addEventListener('unhandledrejection', function (ev) {
+  var r = ev && ev.reason, m = (r && r.message) || String(r || '');
+  if (m && !/[א-ת]/.test(m)) autoReport('דפדפן: ' + m, (r && r.stack) || '');
+});
 
 /* ==========================================================================
    חישובים: כל הדוחות נגזרים כאן מרשימת התצפיות, בדפדפן.
@@ -3919,7 +3965,9 @@ ACT.logUndo = function (el, ev) {
 VIEWS.adm = function () {
   if (!D.user.isAdmin) return '<div class="sheet"><div class="empty"><b>המסך הזה פתוח למנהלי המערכת בלבד</b></div></div>';
   if (!ADM[ST.tab.adm]) ST.tab.adm = 'users';
-  return ph('ניהול', '') + tabs('adm', [['users', 'משתמשים והרשאות'], ['lists', 'רשימות'], ['usage', 'שימוש באתר'], ['sys', 'מערכת']]) + ADM[ST.tab.adm]();
+  var nNew = ST.reports && ST.reports.items ? ST.reports.items.filter(function (x) { return x.st === 'חדש'; }).length : 0;
+  if (!ST.reports) loadReports();
+  return ph('ניהול', '') + tabs('adm', [['users', 'משתמשים והרשאות'], ['reports', 'פניות', nNew || ''], ['lists', 'רשימות'], ['usage', 'שימוש באתר'], ['sys', 'מערכת']]) + ADM[ST.tab.adm]();
 };
 var ADM = {};
 var ROLE_HELP = {
@@ -4325,6 +4373,55 @@ ACT.editAllSet = function (el) {
     });
 };
 
+
+/* ---------- פניות: תקלות, הצעות ושגיאות אוטומטיות ---------- */
+function loadReports() {
+  ST.reports = 'loading';
+  call('apiReports').then(function (r) { ST.reports = r; if (ST.view === 'adm') render(); })
+    .catch(function (e) { ST.reports = { err: cleanErr(e), items: [] }; if (ST.view === 'adm') render(); });
+}
+var REP_KIND_CLS = { 'תקלה': 'red', 'הצעה לשיפור': 'blue', 'שגיאה אוטומטית': 'orange' };
+var REP_ST_CLS = { 'חדש': 'yellow', 'בטיפול': 'blue', 'טופל': 'green', 'לא יטופל': 'plain' };
+ADM.reports = function () {
+  var R = ST.reports;
+  if (!R || R === 'loading') return '<div class="sheet"><div class="bd"><div class="spin">טוען…</div></div></div>';
+  if (R.err) return '<div class="sheet"><div class="empty">' + esc(R.err) + '</div></div>';
+  var F = ST.repF || (ST.repF = { st: 'open', k: '' });
+  var list = R.items.filter(function (x) {
+    if (F.st === 'open' && (x.st === 'טופל' || x.st === 'לא יטופל')) return false;
+    return !F.k || x.kind === F.k;
+  });
+  var cnt = function (k) { return R.items.filter(function (x) { return x.kind === k && x.st !== 'טופל' && x.st !== 'לא יטופל'; }).length; };
+  var h = '<div class="ledger" style="--n:3">' + ['תקלה', 'הצעה לשיפור', 'שגיאה אוטומטית'].map(function (k) {
+    return '<div class="cell"><div class="k">' + k + ' — פתוחות</div><div class="v">' + cnt(k) + '</div><div class="f">&nbsp;</div></div>';
+  }).join('') + '</div>';
+  h += '<div class="bar">' + seg('repSt', F.st, [['open', 'פתוחות'], ['all', 'הכל']]) +
+    sel('repK', F.k, 'כל הסוגים', ['תקלה', 'הצעה לשיפור', 'שגיאה אוטומטית']) +
+    '<span class="cnt">' + list.length + ' פניות · מייל יומי אליך כשיש חדשות</span></div>';
+  if (!list.length) return h + '<div class="sheet"><div class="empty"><b>אין פניות פתוחות</b>כשמשתמש ידווח על תקלה או יציע שיפור, או כשתהיה שגיאה במערכת, זה יופיע כאן.</div></div>';
+  h += '<div class="sheet"><div class="list rep-list">' + list.map(function (x) {
+    return '<div class="li rep-i"><div class="rep-h"><span class="chip ' + (REP_KIND_CLS[x.kind] || 'plain') + '">' + esc(x.kind) + '</span>' +
+      '<span class="muted num">' + esc(x.t) + '</span><span class="muted">' + esc(x.who) + (x.view ? ' · ' + esc(x.view) : '') + '</span><span class="sp"></span>' +
+      '<select class="in sm" data-ch="repSet" data-row="' + x.row + '" aria-label="סטטוס">' + (R.statuses || ['חדש', 'בטיפול', 'טופל', 'לא יטופל']).map(function (s) { return '<option' + (s === x.st ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '</select></div>' +
+      '<div class="rep-t">' + esc(x.text) + '</div>' +
+      (x.tech || x.dev ? '<details class="rep-d"><summary>פרטים טכניים</summary><pre dir="ltr">' + esc([x.dev, x.ver ? 'גרסה ' + x.ver : '', x.tech].filter(Boolean).join('\n')) + '</pre></details>' : '') +
+      '<div class="rep-n"><input class="in sm" id="rpn' + x.row + '" aria-label="תגובה / הערה" placeholder="הערה לעצמך (מה נעשה)" value="' + esc(x.note) + '"><button type="button" class="btn sm" data-act="repNote" data-row="' + x.row + '">שמור הערה</button></div></div>';
+  }).join('') + '</div></div>';
+  return h;
+};
+ACT.repSt = function (el) { ST.repF.st = el.dataset.val; render(); };
+CH.repK = function (el) { ST.repF.k = el.value; render(); };
+CH.repSet = function (el) {
+  var row = +el.dataset.row, x = ST.reports.items.filter(function (i) { return i.row === row; })[0];
+  call('apiReportSet', row, el.value, x ? x.note : null).then(function (r) { ST.reports = r; buildChrome(); render(); toast('עודכן: ' + el.value); }).catch(fail);
+};
+ACT.repNote = function (el) {
+  var row = +el.dataset.row, x = ST.reports.items.filter(function (i) { return i.row === row; })[0];
+  var note = ($('#rpn' + row) || {}).value || '';
+  el.disabled = true;
+  call('apiReportSet', row, x ? x.st : 'חדש', note).then(function (r) { ST.reports = r; render(); toast('ההערה נשמרה'); }).catch(function (e) { el.disabled = false; fail(e); });
+};
+
 /* ==========================================================================
    הפעלה
    ========================================================================== */
@@ -4350,6 +4447,7 @@ function buildChrome() {
   rail += '</nav><div class="me"><b title="' + esc(u.email) + '">' + esc(who) + '</b>' + esc(u.role) + (u.role === 'מנה"ד מחוזי' && u.scope ? ', ' + esc(u.scope) : '') +
     '<br><button type="button" data-act="refresh">רענן נתונים</button>' +
     (u.via === 'code' ? ' · <button type="button" data-act="logout">יציאה</button>' : '') +
+    '<br><button type="button" data-act="reportOpen">דיווח על תקלה / הצעה</button>' +
     '<br><button type="button" data-act="go" data-v="a11y">הצהרת נגישות</button>' +
     '<br><button type="button" class="theme-t" data-act="theme" aria-pressed="' + isDark() + '">' + ic(isDark() ? 'sun' : 'moon') + (isDark() ? 'מצב בהיר' : 'מצב כהה') + '</button></div>';
   $('#rail').innerHTML = rail;
@@ -4386,6 +4484,7 @@ ACT.moreMenu = function () {
     html: '<div class="opts">' + rows.map(function (r) { return '<button type="button" class="opt" data-act="go" data-v="' + r[0] + '"><b>' + esc(r[1]) + '</b><span>' + esc(r[2]) + '</span></button>'; }).join('') +
       '<button type="button" class="opt" data-act="refresh"><b>רענן נתונים</b><span>טוען מחדש מהגיליון</span></button>' +
       (D.user.via === 'code' ? '<button type="button" class="opt" data-act="logout"><b>יציאה</b><span>' + esc(D.user.email) + '</span></button>' : '') +
+      '<button type="button" class="opt" data-act="reportOpen"><b>דיווח על תקלה / הצעה לשיפור</b><span>נשלח ישירות למנהל המערכת</span></button>' +
       '<button type="button" class="opt" data-act="appHow"><b>התקנה כאפליקציה</b><span>אייקון במסך הבית של הטלפון</span></button>' +
       '<button type="button" class="opt" data-act="theme" aria-pressed="' + isDark() + '"><b>' + (isDark() ? 'מצב בהיר' : 'מצב כהה') + '</b><span>' + (isDark() ? 'חזרה לרקע לבן' : 'רקע כהה, נוח בערב ובחושך') + '</span></button>' +
       '<button type="button" class="opt" data-act="go" data-v="a11y"><b>הצהרת נגישות</b><span>נגישות האתר ופנייה בנושא</span></button></div>' +
@@ -4692,6 +4791,36 @@ ACT.theme = function () {
   try { localStorage.setItem('nitur_theme', t); } catch (e) { }
   if (_dlg) closeDlg(null);
   buildChrome(); render();
+};
+
+
+/* ---------- דיווח על תקלה / הצעה לשיפור ---------- */
+var REP_VIEW = { home: 'בית', list: 'תצפיות', obs: 'תצפית', form: 'טופס', mash: 'מש"קיות', card: 'כרטיס מש"קית', rep: 'דוחות', care: 'טיפול', adm: 'ניהול', talk: 'שיחת משוב', a11y: 'נגישות' };
+ACT.reportOpen = function (el) {
+  var from = ST.view, kind = (el && el.dataset.k) || 'תקלה';
+  if (_dlg) closeDlg(null);
+  openDlg({
+    title: 'דיווח על תקלה / הצעה לשיפור',
+    html: '<div class="db"><div class="fld"><span class="lb" id="rpKl">מה תרצה לשלוח?</span><div class="seg" role="group" aria-labelledby="rpKl">' +
+      ['תקלה', 'הצעה לשיפור'].map(function (k) { return '<button type="button" class="' + (k === kind ? 'on' : '') + '" data-act="rpKind" data-val="' + k + '" aria-pressed="' + (k === kind) + '">' + k + '</button>'; }).join('') + '</div></div>' +
+      '<div class="fld"><label for="rpT">' + (kind === 'תקלה' ? 'מה קרה? מה ניסית לעשות?' : 'מה כדאי לשפר או להוסיף?') + '</label><textarea id="rpT" class="in" rows="5" maxlength="2000" data-focus></textarea></div>' +
+      '<p class="sub">יצורפו אוטומטית: המסך שהיית בו (' + esc(REP_VIEW[from] || from) + '), סוג המכשיר וגרסת האתר.</p></div>' +
+      '<div class="df"><button type="button" class="btn pri" data-act="reportSend" data-v="' + esc(from) + '" data-k="' + esc(kind) + '">' + ic('send') + 'שלח</button><button type="button" class="btn" data-act="dlgClose">ביטול</button></div>'
+  });
+};
+ACT.rpKind = function (el) {
+  var t = ($('#rpT') || {}).value || '';
+  ACT.reportOpen({ dataset: { k: el.dataset.val } });
+  var a = $('#rpT'); if (a) a.value = t;
+};
+ACT.reportSend = function (el) {
+  var t = (($('#rpT') || {}).value || '').trim();
+  if (t.length < 5) { toast('כתוב כמה מילים על מה קרה או מה כדאי לשפר.', 'err'); return; }
+  var v = el.dataset.v;
+  el.disabled = true;
+  call('apiReport', el.dataset.k, t, REP_VIEW[v] || v, (ST.p && ST.p.r ? 'שורה ' + ST.p.r : '') + ' · גרסה ' + UI_VERSION, devInfo()).then(function () {
+    closeDlg(null); toast('תודה! הפנייה נשלחה למנהל המערכת.');
+  }).catch(function (e) { el.disabled = false; fail(e); });
 };
 
 </script>
