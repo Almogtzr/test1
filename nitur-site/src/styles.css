@@ -629,3 +629,17 @@ body.stale .busy::after{content:"";position:absolute;inset-block:0;width:40%;bac
 /* כותרת עם בורר תקופה */
 .sec-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}
 .sec-row .sec-t{margin:0}
+
+/* רדאר */
+.radar svg{max-width:360px;margin:0 auto;display:block}
+.radar .grid{fill:none;stroke:var(--rule);stroke-width:1}
+.radar text{font-size:11px;fill:var(--ink-2)}
+.radar .rd-b{fill:none;stroke:var(--ink-3);stroke-width:1.5;stroke-dasharray:4 3}
+.radar .rd-a{fill:rgba(0,174,239,.18);stroke:var(--g-cyan-ink);stroke-width:2}
+.radar .rd-dot{fill:var(--g-cyan-ink)}
+/* השוואת תקופות */
+.cmp-bar{flex-wrap:wrap}
+.cmp-l{font-weight:700;padding:2px 8px;border-radius:6px;font-size:13px}
+.cmp-l.a{background:var(--wash)}
+.cmp-l.b{background:var(--g-cyan-wash)}
+.stack.big{height:26px}

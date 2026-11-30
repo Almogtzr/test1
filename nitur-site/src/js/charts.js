@@ -115,3 +115,34 @@ function histogram(list) {
     return { x: b[0], y: n, tip: n + ' תצפיות|ציון ' + b[0] + '|' + Math.round(n / scored.length * 100) + '% מהתצפיות' };
   }), { label: 'התפלגות הציונים', h: 190, w: isWide() ? 500 : 350 });
 }
+
+
+/* ---------- רדאר: פרופיל קריטריונים מול ממוצע התוכנית (סולם 1–5) ---------- */
+function radarChart(axes, a, b, o) {
+  o = o || {};
+  var n = axes.length;
+  if (n < 3 || !a.some(function (v) { return v !== null && v !== undefined; })) return '<div class="empty">אין עדיין ציונים להצגה</div>';
+  var W = 360, H = 300, cx = W / 2, cy = H / 2 + 4, R = 104;
+  var pt = function (i, v) {
+    var ang = -Math.PI / 2 + i * 2 * Math.PI / n, r = R * Math.max(0, (v || 0) - 1) / 4;
+    return [cx + r * Math.cos(ang), cy + r * Math.sin(ang)];
+  };
+  var poly = function (vals) { return vals.map(function (v, i) { var p = pt(i, v === null ? 1 : v); return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' '); };
+  var s = '<div class="chart radar"><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(o.label || 'פרופיל קריטריונים') + '">';
+  [2, 3, 4, 5].forEach(function (lv) {
+    s += '<polygon class="grid" points="' + poly(axes.map(function () { return lv; })) + '"/>';
+  });
+  axes.forEach(function (t, i) {
+    var e = pt(i, 5), l = pt(i, 5.75);
+    s += '<line class="grid" x1="' + cx + '" y1="' + cy + '" x2="' + e[0].toFixed(1) + '" y2="' + e[1].toFixed(1) + '"/>' +
+      '<text x="' + l[0].toFixed(1) + '" y="' + (l[1] + 4).toFixed(1) + '" text-anchor="middle">' + esc(t) + '</text>';
+  });
+  if (b) s += '<polygon class="rd-b" points="' + poly(b) + '"/>';
+  s += '<polygon class="rd-a" points="' + poly(a) + '"/>';
+  a.forEach(function (v, i) {
+    if (v === null || v === undefined) return;
+    var p = pt(i, v);
+    s += '<circle class="rd-dot" cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="3.5" tabindex="0" data-tip="' + esc(f2(v) + '|' + axes[i] + (b && b[i] !== null ? '|ממוצע כללי ' + f2(b[i]) : '')) + '"/>';
+  });
+  return s + '</svg></div>';
+}

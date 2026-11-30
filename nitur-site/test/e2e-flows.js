@@ -824,6 +824,45 @@ async function rateAll(p, vals) {
     allErrors.push(...s33.errors); await s33.ctx.close();
   }
 
+  sec('רדאר, בתי ספר, מתגברות, מחזורים, השוואת תקופות');
+  {
+    const s34 = await open({ browser, T, S }); const p = s34.page;
+    await p.evaluate(() => { const n = Object.keys(X.byMash).sort((a, b) => X.byMash[b].length - X.byMash[a].length)[0]; go('card', { n }); }); await settle(p);
+    ok(await p.locator('.radar polygon.rd-a').count() === 1 && await p.locator('.radar polygon.rd-b').count() === 1 && await p.locator('.radar text').count() === 6, 'כרטיס: רדאר עם שש צלעות, שלה מול הממוצע');
+    const rep = async t => { await p.evaluate(t => { ST.tab.rep = t; go('rep'); }, t); await settle(p); };
+    await rep('sc');
+    const nSc = await p.evaluate(() => pivot(X.valid, o => o.sc ? { id: o.ra + '|' + norm(o.sc), t: o.sc, s: o.ra } : null).length);
+    ok(await p.locator('table.t tbody tr').count() === nSc, 'בתי ספר: שורה לכל בית ספר (' + nSc + ')');
+    const weakN = await p.evaluate(() => pivot(X.valid, o => o.sc ? { id: o.ra + '|' + norm(o.sc), t: o.sc, s: o.ra } : null).filter(r => r.n >= 3 && r.avg !== null && r.avg < D.cfg.low).length);
+    ok(await p.locator('.chip.red').count() === weakN && (weakN ? /נמוכים בעקביות/ : /אין בית ספר נמוך/).test(await txt(p, '#main')), 'בתי ספר: סימון "נמוך בעקביות" (' + weakN + ')');
+    const sc0 = await p.evaluate(() => document.querySelector('table.t tbody tr b').textContent);
+    await p.locator('table.t tbody tr').first().click(); await settle(p);
+    ok(await p.evaluate(s => ST.view === 'list' && ST.list.q === s, sc0), 'לחיצה על בית ספר פותחת את התצפיות שלו');
+    await rep('boost');
+    const nB = await p.evaluate(() => X.valid.filter(hasBooster).length);
+    ok(nB > 0 && (await txt(p, '.ledger .cell:first-child .v')).trim() === String(nB), 'מתגברות: מספר התצפיות עם מתגברת (' + nB + ')');
+    const nBn = await p.evaluate(() => new Set(X.valid.filter(hasBooster).map(o => o.bo)).size);
+    ok(await p.locator('.sheet:nth-of-type(1) table.t, table.t').first().locator('tbody tr').count() === nBn, 'מתגברות: שורה לכל מתגברת');
+    ok(await p.locator('.stack.big i').count() >= 1 && /מעולה/.test(await txt(p, '.stack-legend')), 'מתגברות: התפלגות התפקוד');
+    await rep('cohort');
+    const nC = await p.evaluate(() => new Set(X.valid.map(cohortOf).filter(Boolean)).size);
+    ok(await p.locator('.minis > div').count() === nC && /מחזור ז'/.test(await txt(p, '#main')), 'מחזורים: גרף מגמה לכל מחזור (' + nC + ')');
+    await rep('cmp');
+    ok(await p.locator('[data-ch="cmpSel"]').count() === 4, 'השוואה: שתי תקופות, מ- ועד');
+    const keys = await p.evaluate(() => monthly(X.valid).map(m => m.key));
+    await p.selectOption('[data-k="af"]', keys[0]); await settle(p);
+    await p.selectOption('[data-k="at"]', keys[0]); await settle(p);
+    await p.selectOption('[data-k="bt"]', keys[keys.length - 1]); await settle(p);
+    await p.selectOption('[data-k="bf"]', keys[keys.length - 1]); await settle(p);
+    const nA = await p.evaluate(k => X.valid.filter(o => o.d && o.d.slice(0, 7) === k).length, keys[0]);
+    const nBB = await p.evaluate(k => X.valid.filter(o => o.d && o.d.slice(0, 7) === k).length, keys[keys.length - 1]);
+    ok((await txt(p, '.ledger .cell:first-child .v')).trim() === String(nBB) && (await txt(p, '.ledger .cell:first-child .f')).includes('א: ' + nA), 'השוואה: מספר התצפיות בכל תקופה');
+    ok(await p.locator('table.t').first().locator('tbody tr').count() === 6, 'השוואה: טבלת קריטריונים');
+    await p.selectOption('[data-k="af"]', keys[keys.length - 1]); await settle(p);
+    ok(await p.evaluate(() => ST.rep.cmp.at >= ST.rep.cmp.af), 'השוואה: "מ-" אחרי "עד" מתוקן אוטומטית');
+    allErrors.push(...s34.errors); await s34.ctx.close();
+  }
+
   sec('הזרקת קוד');
   const T2 = build({ obs: 4, edge: false });
   T2.wb.getSheetByName('ניטור תצפיות').getRange(5, 3).setValue('<img src=x onerror="window.__xss=1">');

@@ -102,7 +102,8 @@ VIEWS.card = function () {
   var trend = '<div class="sheet"><div class="hd"><h2>הציון לאורך זמן</h2></div><div class="bd">' +
     (scored.length >= 2 ? lineChart(scored.map(function (o) { return { x: fmtS(o.d), y: o.s, tip: f1(o.s) + '|' + fmtD(o.d) + '|' + (o.ob || '') }; }), { thr: cfg.low, label: 'הציון של ' + name + ' לאורך זמן' })
       : '<div class="muted">צריך לפחות שתי תצפיות עם ציון כדי לראות מגמה.</div>') + '</div></div>';
-  var crit = '<div class="sheet"><div class="hd"><h2>ממוצע לפי קריטריון</h2></div><div class="bd">' +
+  var crit = '<div class="sheet"><div class="hd"><h2>ממוצע לפי קריטריון</h2><span class="note">הצורה מראה איפה היא חזקה ואיפה פחות, מול ממוצע התוכנית</span></div><div class="bd">' +
+    radarChart(cfg.criteria.map(function (c) { return c.short || c.label; }), st.ca, X.nat.ca, { label: 'פרופיל הקריטריונים של ' + name }) +
     hbars(cfg.criteria.map(function (c, i) { return { l: c.label, v: st.ca[i], ref: X.nat.ca[i], tip: f2(st.ca[i]) + '|' + c.label + '|ממוצע כללי ' + f2(X.nat.ca[i]) }; }), 5) +
     '<div class="legend"><span><i></i>' + esc(name) + '</span><span><i class="rf"></i>ממוצע כללי</span></div></div></div>';
   h += '<div class="cols c21"><div>' + trend + crit + '</div><div>' + info + '</div></div>';
