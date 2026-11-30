@@ -333,6 +333,13 @@ async function rateAll(p, vals) {
     await p.evaluate(v => { if (window.FORM) FORM.dirty = false; go(v); }, v); await settle(p);
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'אורח בלי גלילה אופקית: ' + v);
   }
+  await p.evaluate(() => go('list')); await settle(p);
+  ok(await p.isVisible('[data-act="listFx"]') && !(await p.isVisible('[data-ch="listRa"]')), 'בנייד: הסינונים מוסתרים מאחורי "סינון"');
+  await p.tap('[data-act="listFx"]'); await settle(p);
+  await p.selectOption('[data-ch="listSt"]', 'low'); await settle(p);
+  ok(/סינון · 1/.test(await txt(p, '[data-act="listFx"]')) && /מתוך/.test(await txt(p, '.bar .cnt')), 'סינון פעיל מסומן בכפתור, והמונה מתעדכן');
+  await p.tap('[data-act="listClear"]'); await settle(p);
+  ok(!/·/.test(await txt(p, '[data-act="listFx"]')), 'נקה סינון');
   await p.evaluate(() => { go('rep'); ST.tab.rep = 'dim'; render(); }); await settle(p);
   const tw = await p.evaluate(() => {
     const t = document.querySelector('.tw'), ths = [...t.querySelectorAll('th')];

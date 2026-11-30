@@ -160,6 +160,9 @@ button.in svg{width:16px;height:16px;color:var(--ink-3);flex:0 0 16px}
 
 .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
 .bar .in{width:auto;min-height:38px;padding:6px 10px;font-size:14px}
+.bar .btn.on{border-color:var(--blue);color:var(--blue);background:var(--blue-wash)}
+.bar.fx{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.bar.fx .in{width:100%}
 .bar .grow{flex:1 1 200px;min-width:160px}
 .bar .cnt{color:var(--ink-3);font-size:13px;margin-inline-start:auto}
 .tabs{display:flex;gap:2px;border-bottom:1px solid var(--rule);margin-bottom:16px;overflow-x:auto;scrollbar-width:none}

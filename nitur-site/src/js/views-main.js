@@ -145,13 +145,22 @@ VIEWS.list = function () {
   var F = ST.list, rows = listRows();
   var all = X.valid.concat(X.broken);
   var h = ph('תצפיות', '', '<button type="button" class="btn no-print" data-act="csv">' + ic('dl') + 'ייצוא לאקסל</button>');
-  h += '<div class="bar no-print"><input class="in grow" type="search" data-inp="listQ" value="' + esc(F.q) + '" placeholder="חיפוש: מש&quot;קית, בית ספר, רשות, מתצפת" aria-label="חיפוש">' +
-    sel('listRa', F.ra, 'כל הרשויות', heSort(uniq(all.map(function (o) { return o.ra; })))) +
+  var search = '<input class="in grow" type="search" data-inp="listQ" value="' + esc(F.q) + '" placeholder="חיפוש: מש&quot;קית, בית ספר, רשות, מתצפת" aria-label="חיפוש">';
+  var selects = sel('listRa', F.ra, 'כל הרשויות', heSort(uniq(all.map(function (o) { return o.ra; })))) +
     sel('listSh', F.sh, 'כל השיפטים', heSort(uniq(all.map(function (o) { return o.sh; })))) +
     sel('listSt', F.st, 'כל המצבים', [['draft', 'לא הסתיימו'], ['low', 'ציון נמוך'], ['nofb', 'משוב לא הועבר'], ['noscore', 'בלי ציון'], ['madmach', 'מדמ"ח'], ['mine', 'שאני ביצעתי']]) +
-    sel('listWhen', F.when, 'כל התקופה', [['m', 'החודש'], ['30', '30 הימים האחרונים'], ['sem', X.sem]]) +
-    ((F.q || F.ra || F.pl || F.sh || F.st || F.when || F.ob) ? '<button type="button" class="btn ghost sm" data-act="listClear">נקה סינון</button>' : '') +
-    '<span class="cnt">' + rows.length + (rows.length === all.length ? '' : ' מתוך ' + all.length) + '</span></div>';
+    sel('listWhen', F.when, 'כל התקופה', [['m', 'החודש'], ['30', '30 הימים האחרונים'], ['sem', X.sem]]);
+  var clear = (F.q || F.ra || F.pl || F.sh || F.st || F.when || F.ob) ? '<button type="button" class="btn ghost sm" data-act="listClear">נקה סינון</button>' : '';
+  var cnt = '<span class="cnt">' + rows.length + (rows.length === all.length ? '' : ' מתוך ' + all.length) + '</span>';
+  if (isWide()) {
+    h += '<div class="bar no-print">' + search + selects + clear + cnt + '</div>';
+  } else {
+    // בנייד: חיפוש אחד, והסינונים נפתחים בלחיצה
+    var nf = [F.ra, F.sh, F.st, F.when, F.pl, F.ob].filter(function (x) { return x; }).length;
+    h += '<div class="bar no-print">' + search +
+      '<button type="button" class="btn' + (nf ? ' on' : '') + '" data-act="listFx" aria-expanded="' + (F.fx ? 'true' : 'false') + '">סינון' + (nf ? ' · ' + nf : '') + '</button>' + cnt + '</div>';
+    if (F.fx) h += '<div class="bar fx no-print">' + selects + (clear ? '<div>' + clear + '</div>' : '') + '</div>';
+  }
 
   if (!rows.length) {
     return h + '<div class="sheet"><div class="empty"><b>אין תצפיות שמתאימות לסינון</b>נסה להרחיב את החיפוש.' +
@@ -171,6 +180,7 @@ VIEWS.list = function () {
   }
   return h;
 };
+ACT.listFx = function () { ST.list.fx = !ST.list.fx; render(); };
 INP.listQ = function (el) { ST.list.q = el.value; ST.list.limit = 50; render(); var i = $('[data-inp=listQ]'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } };
 CH.listRa = function (el) { ST.list.ra = el.value; ST.list.limit = 50; render(); };
 CH.listSh = function (el) { ST.list.sh = el.value; ST.list.limit = 50; render(); };
