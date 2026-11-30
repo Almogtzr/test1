@@ -107,7 +107,7 @@ class Range {
 }
 
 class Workbook {
-  constructor() { this.sheets = {}; this.order = []; this.props = {}; this.cache = {}; this.mail = []; this.mailFails = ''; this.mailQuota = 100; this.tz = ''; this.__proxy = chain(this); return this.__proxy; }
+  constructor() { this.sheets = {}; this.order = []; this.props = {}; this.cache = {}; this.mail = []; this.cacheExp = {}; this.driveCalls = 0; this.mailFails = ''; this.mailQuota = 100; this.tz = ''; this.__proxy = chain(this); return this.__proxy; }
   add(sh) { this.sheets[sh.getName()] = sh; this.order.push(sh.getName()); return sh; }
   getSheetByName(n) { return this.sheets[n] || null; }
   insertSheet(n) { return this.add(new Sheet(n, [[]], 1000, 26)); }
@@ -148,12 +148,15 @@ function makeEnv(wb, state) {
     deleteProperty: k => { delete bucket[k]; },
     getKeys: () => Object.keys(bucket)
   });
+  // תוקף לפי שניות, כמו ב-Apps Script. wb.cacheExp[k] = 0 מדמה שהזמן עבר.
+  const alive = k => { if (!(k in wb.cache)) return false; const x = wb.cacheExp[k]; if (x !== undefined && Date.now() > x) { delete wb.cache[k]; delete wb.cacheExp[k]; return false; } return true; };
+  const exp = (k, ttl) => { if (ttl) wb.cacheExp[k] = Date.now() + ttl * 1000; else delete wb.cacheExp[k]; };
   const cache = {
-    get: k => (k in wb.cache ? wb.cache[k] : null),
-    put: (k, v) => { if (String(v).length > 100000) throw new Error('Cache: ערך גדול מ-100KB'); wb.cache[k] = String(v); },
-    getAll: keys => { const o = {}; keys.forEach(k => { if (k in wb.cache) o[k] = wb.cache[k]; }); return o; },
-    putAll: obj => { Object.keys(obj).forEach(k => { if (String(obj[k]).length > 100000) throw new Error('Cache: ערך גדול מ-100KB'); }); Object.keys(obj).forEach(k => { wb.cache[k] = String(obj[k]); }); },
-    remove: k => { delete wb.cache[k]; }
+    get: k => (alive(k) ? wb.cache[k] : null),
+    put: (k, v, ttl) => { if (String(v).length > 100000) throw new Error('Cache: ערך גדול מ-100KB'); wb.cache[k] = String(v); exp(k, ttl); },
+    getAll: keys => { const o = {}; keys.forEach(k => { if (alive(k)) o[k] = wb.cache[k]; }); return o; },
+    putAll: (obj, ttl) => { Object.keys(obj).forEach(k => { if (String(obj[k]).length > 100000) throw new Error('Cache: ערך גדול מ-100KB'); }); Object.keys(obj).forEach(k => { wb.cache[k] = String(obj[k]); exp(k, ttl); }); },
+    remove: k => { delete wb.cache[k]; delete wb.cacheExp[k]; }
   };
   const anyChain = () => chain({});
   return {
@@ -174,7 +177,7 @@ function makeEnv(wb, state) {
       sendEmail: o => { if (wb.mailFails) throw new Error(wb.mailFails); wb.mail.push(JSON.parse(JSON.stringify(o))); },
       getRemainingDailyQuota: () => wb.mailQuota
     },
-    DriveApp: { getFileById: () => ({ getLastUpdated: () => new Date(MTIME) }) },
+    DriveApp: { getFileById: () => { wb.driveCalls++; return { getLastUpdated: () => new Date(MTIME) }; } },
     HtmlService: chain({ createHtmlOutputFromFile: anyChain, createHtmlOutput: anyChain, XFrameOptionsMode: { ALLOWALL: 1 } }),
     ScriptApp: chain({ getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/FAKE/exec' }) }),
     SlidesApp: chain({}), Charts: chain({ ChartType: {} }), Logger: { log: () => {} }

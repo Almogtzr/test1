@@ -54,6 +54,24 @@ async function rateAll(p, vals) {
   ok(await p.isVisible('.tip'), 'רמז מופיע גם במיקוד מקלדת');
   await p.evaluate(() => go('home')); await settle(p);
 
+  sec('פתיחה מהירה מהביקור הקודם');
+  {
+    const q = p;
+    await q.addInitScript(() => { if (sessionStorage.getItem('slow')) window.__LAG = 4000; });
+    await q.evaluate(() => sessionStorage.setItem('slow', '1'));
+    await q.reload();
+    await q.waitForFunction(() => !document.getElementById('app').hidden, null, { timeout: 2500 });
+    ok(await q.evaluate(() => D.fromSnap === true && document.body.classList.contains('stale')), 'בפתיחה חוזרת האתר מוצג מיד מהביקור הקודם, ומסומן שמתעדכן');
+    await q.waitForFunction(() => !document.body.classList.contains('stale'), null, { timeout: 15000 });
+    ok(await q.evaluate(() => !D.fromSnap && D.user.isAdmin), 'אחרי שהשרת ענה — הנתונים העדכניים');
+    await q.evaluate(() => { localStorage.setItem('niturTok', 'a'.repeat(48)); sessionStorage.removeItem('slow'); });
+    await q.reload();
+    await q.waitForTimeout(600);
+    ok(await q.evaluate(() => !D || !D.fromSnap), 'נתונים שמורים לא מוצגים לזהות אחרת (אסימון אחר)');
+    await q.evaluate(() => { localStorage.removeItem('niturTok'); });
+    await q.reload(); await q.waitForFunction(() => window.D && document.getElementById('gate').hidden, null, { timeout: 15000 }); await settle(q);
+  }
+
   sec('תצפית חדשה מקצה לקצה');
   const before = srv.obs.length;
   await p.click('.rail [data-act="newObs"]'); await settle(p);
@@ -350,7 +368,7 @@ async function rateAll(p, vals) {
   await p.tap('.tabbar [data-nav="more"]');
   ok(/יציאה/.test(await txt(p, '.dlg .opts')), 'בתפריט "עוד" יש יציאה');
   await p.tap('.dlg [data-act="logout"]'); await settle(p);
-  ok(await p.isVisible('#lgEmail') && await p.evaluate(() => !localStorage.getItem('niturTok')), 'יציאה מחזירה למסך הכניסה ומוחקת את האסימון');
+  ok(await p.isVisible('#lgEmail') && await p.evaluate(() => !localStorage.getItem('niturTok') && !localStorage.getItem('niturSnap')), 'יציאה מחזירה למסך הכניסה ומוחקת את האסימון ואת הנתונים השמורים');
   ok(Object.keys(T.wb.props).filter(k => k.indexOf('wtok_') === 0).length === 0, 'יציאה מוחקת את האסימון גם בשרת');
   allErrors.push(...s.errors); await s.ctx.close();
 

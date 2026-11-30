@@ -107,8 +107,11 @@ const WEB = {
   // העמודה שמתווספת בסוף גיליון ההזנה
   BY_COL: 'הוזן באתר',
 
-  // כמה דקות הנתונים נשמרים במטמון
-  CACHE_MIN: 10,
+  // כמה דקות הנתונים נשמרים במטמון (המקסימום של Apps Script: 6 שעות).
+  // המטמון מתאפס מיד בכל כתיבה מהאתר, ותוך דקה בכל שינוי בגיליון עצמו.
+  CACHE_MIN: 360,
+  // כל כמה שניות בודקים בדרייב אם הגיליון שונה (במקום בכל קריאה)
+  DRIVE_CHECK_SEC: 60,
 
   // כמה רשומות של יומן השינויים מוצגות באתר
   LOG_VIEW: 300,
@@ -316,13 +319,19 @@ function wFresh_() {
   const p = wProps_();
   let s = p.getProperty('WEB_STAMP');
   if (!s) { s = String(Date.now()); p.setProperty('WEB_STAMP', s); }
-  let f = '';
-  try {
-    f = String(DriveApp.getFileById(SpreadsheetApp.getActive().getId())
-      .getLastUpdated().getTime());
-  } catch (err) {
-    // בלי גישה לדרייב: חלון זמן קבוע במקום חותם הקובץ
-    f = 't' + Math.floor(Date.now() / (WEB.CACHE_MIN * 60000));
+  // שאלה לדרייב עולה כחצי שנייה, ולכן התשובה נשמרת במטמון לדקה
+  let f = null;
+  const c = wCache_();
+  try { f = c.get('W2_DRV'); } catch (err) {}
+  if (!f) {
+    try {
+      f = String(DriveApp.getFileById(SpreadsheetApp.getActive().getId())
+        .getLastUpdated().getTime());
+    } catch (err) {
+      // בלי גישה לדרייב: חלון זמן קבוע במקום חותם הקובץ
+      f = 't' + Math.floor(Date.now() / (10 * 60000));
+    }
+    try { c.put('W2_DRV', f, WEB.DRIVE_CHECK_SEC); } catch (err) {}
   }
   _W_FRESH = s + '_' + f;
   return _W_FRESH;

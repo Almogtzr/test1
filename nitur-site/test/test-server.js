@@ -415,6 +415,27 @@ section('כניסה בקוד חד-פעמי (כל מי ש-Google לא מזהה)')
   ok(S3.call('', 'apiAs', [tok2, 'apiInit', []]).user.role === 'צופה', 'גם באתר הפתוח, תפקיד שנקבע בניהול גובר');
 }
 
+section('מהירות: מטמון ארוך, ובדיקה בדרייב פעם בדקה');
+{
+  const T5 = build({ obs: 40, edge: false });
+  const S5 = new Server(T5.wb, [MAIN, WEBGS]);
+  const wb = T5.wb, m5 = wb.getSheetByName('ניטור תצפיות');
+  let r5 = S5.call(ADMIN, 'apiInit');
+  const d0 = wb.driveCalls;
+  for (let i = 0; i < 5; i++) S5.call(ADMIN, 'apiInit');
+  ok(wb.driveCalls === d0, 'בטעינות חוזרות לא פונים לדרייב שוב (בתוך דקה)');
+  const ttl = Object.keys(wb.cacheExp).filter(k => /^W2_OBS_/.test(k)).map(k => wb.cacheExp[k] - Date.now());
+  ok(ttl.length && ttl.every(x => x > 5 * 3600000), 'התצפיות נשמרות במטמון עד 6 שעות');
+  const row = r5.obs[0].r;
+  m5.getRange(row, 3).setValue('שם שהשתנה בגיליון');
+  ok(S5.call(ADMIN, 'apiInit').obs.filter(o => o.r === row)[0].m !== 'שם שהשתנה בגיליון', 'שינוי ידני בגיליון לא נראה מיד (עד דקה)');
+  wb.cacheExp['W2_DRV'] = 0;
+  ok(S5.call(ADMIN, 'apiInit').obs.filter(o => o.r === row)[0].m === 'שם שהשתנה בגיליון', 'אחרי דקה — השינוי בגיליון נראה');
+  ok(wb.driveCalls === d0 + 1, 'ופונים לדרייב פעם אחת');
+  const sv = S5.call(ADMIN, 'apiSave', [{ f: { mashakit: T5.roster[3].name, date: r5.today } }]);
+  ok(S5.call(ADMIN, 'apiInit').obs.some(o => o.r === sv.obs.r), 'כתיבה מהאתר נראית מיד');
+}
+
 console.log('\n' + (fail ? '✗ ' : '✓ ') + pass + ' עברו, ' + fail + ' נכשלו');
 const slow = S.calls.slice().sort((x, y) => y.ms - x.ms)[0];
 console.log('הקריאה האיטית ביותר בסימולציה: ' + slow.fn + ' ' + slow.ms + 'ms');

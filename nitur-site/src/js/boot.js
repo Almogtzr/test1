@@ -107,6 +107,7 @@ ACT.loginVerify = function () {
 ACT.loginBack = function () { LOGIN.email = ''; showLogin(); };
 ACT.logout = function () {
   var t = TOK;
+  snapClear();
   if (_dlg) closeDlg(null);
   setTok(''); LOGIN.email = '';
   call('apiLogout', t).catch(function () {}).then(function () { D = null; X = null; showLogin(); });
@@ -118,6 +119,8 @@ document.addEventListener('keydown', function (ev) {
 });
 /* כשאין זהות: אם היה אסימון, הוא פג. בכל מקרה מציעים כניסה בקוד. */
 function noAccess(res) {
+  snapClear();
+  $('#app').hidden = true;
   if (res && res.why === 'noid') {
     var had = !!TOK;
     setTok('');
@@ -130,6 +133,34 @@ function applyData(res) {
   D = res; DETAIL = {}; ST.log = null; ST.users = null;
   recompute();
   _loadedAt = Date.now();
+  snapSave(res);
+}
+
+/* ---------- פתיחה מהירה: הנתונים מהביקור הקודם מוצגים מיד ----------
+   Apps Script "מתעורר" לאט בפתיחה הראשונה. במקום מסך ריק, מציגים את מה
+   שנטען בפעם הקודמת במכשיר הזה, ומעדכנים ברקע כשהשרת עונה.
+   מוצג רק לאותה זהות: אסימון זהה, או משתמש Google בלי אסימון. */
+var SNAP_KEY = 'niturSnap', SNAP_DAYS = 7;
+function snapSave(res) {
+  try {
+    if (!res || !res.ok || !res.user) return;
+    localStorage.setItem(SNAP_KEY, JSON.stringify({ t: Date.now(), tok: TOK, via: res.user.via, data: res }));
+  } catch (e) { try { localStorage.removeItem(SNAP_KEY); } catch (e2) {} }
+}
+function snapLoad() {
+  try {
+    var s = JSON.parse(localStorage.getItem(SNAP_KEY) || 'null');
+    if (!s || !s.data || Date.now() - s.t > SNAP_DAYS * 86400000) return null;
+    if (s.via === 'code' ? (s.tok && s.tok === TOK) : !TOK) return s.data;
+  } catch (e) {}
+  return null;
+}
+function snapClear() { try { localStorage.removeItem(SNAP_KEY); } catch (e) {} }
+function showApp() {
+  buildChrome();
+  $('#gate').hidden = true;
+  $('#app').hidden = false;
+  render();
 }
 function reloadData(force) {
   return call(force ? 'apiRefresh' : 'apiInit').then(function (res) {
@@ -145,14 +176,26 @@ ACT.refresh = function () {
 ACT.retry = function () { start(); };
 
 function start() {
-  showGate('מתחבר…');
+  var snap = snapLoad(), fromSnap = false;
+  if (snap) {
+    // מציגים מיד, ומסמנים שמתעדכן
+    D = snap; D.fromSnap = true; DETAIL = {}; recompute(); fromSnap = true;
+    showApp();
+    document.body.classList.add('stale');
+  } else {
+    showGate('מתחבר…');
+  }
   call('apiInit').then(function (res) {
+    document.body.classList.remove('stale');
     if (!res || !res.ok) { noAccess(res); return; }
+    var same = fromSnap && D && D.fromSnap && D.stamp === res.stamp && D.user.email === res.user.email;
     applyData(res);
-    buildChrome();
-    $('#gate').hidden = true;
-    $('#app').hidden = false;
-    render();
+    if (!fromSnap) showApp();
+    else if (!same) {
+      // הגיעו נתונים חדשים: מציירים מחדש, אבל לא באמצע טופס או חלון
+      buildChrome();
+      if (ST.view !== 'form' && !_dlg) render();
+    }
     try {
       google.script.history.setChangeHandler(function (e) {
         var s = e && e.state;
@@ -162,6 +205,8 @@ function start() {
       });
     } catch (err) {}
   }).catch(function (e) {
+    document.body.classList.remove('stale');
+    if (fromSnap) { toast('לא הצלחנו לעדכן מהשרת. מוצגים הנתונים מהביקור הקודם.', 'err'); return; }
     showGate(esc(cleanErr(e)) + '<br><br><button type="button" class="btn pri" data-act="retry">נסה שוב</button>');
   });
 }
