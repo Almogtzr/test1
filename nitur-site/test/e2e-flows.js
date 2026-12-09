@@ -671,6 +671,17 @@ async function rateAll(p, vals) {
     await p.click('.bank [data-act="bankAdd"] >> nth=0');
     ok((await p.inputValue('#fKeep')).indexOf(await p.evaluate(() => D.cfg.criteria[0].bankKeep[0])) !== -1, 'לחיצה על ניסוח מוסיפה אותו לנקודות לשימור');
     ok((await p.inputValue('#fImp')).indexOf(await p.evaluate(() => D.cfg.criteria[0].bankKeep[0])) === -1, 'ולא לנקודות לשיפור');
+    await p.waitForFunction(() => KEEPEX && KEEPEX !== 'loading', null, { timeout: 5000 });
+    await p.waitForTimeout(200);
+    ok(await p.locator('.bank .opt').count() >= 42 && /מתוך תצפיות מצטיינות/.test(await txt(p, '.dlg')), 'בנק לשימור: 7 ניסוחים לכל קריטריון, ודוגמאות מתצפיות אמיתיות');
+    const exT = await p.locator('.bank .opt.ex >> nth=0').innerText();
+    await p.click('.bank .opt.ex >> nth=0');
+    ok((await p.inputValue('#fKeep')).indexOf(exT.split('\n')[0]) !== -1, 'לחיצה על דוגמה מתצפית מוסיפה אותה');
+    await p.click('.dlg [data-act="dlgClose"]'); await settle(p);
+    const saved = await p.evaluate(() => { const b = D.cfg.criteria.map(c => c.bankKeep); D.cfg.criteria.forEach(c => { c.bankKeep = []; }); KEEPEX = { crit: [], general: [] }; return b; });
+    await p.click('[data-act="bankOpen"][data-f="keep"]'); await settle(p);
+    ok(/הבנק עדיין ריק/.test(await txt(p, '.dlg')) && /WebApp/.test(await txt(p, '.dlg')), 'בנק ריק (שרת ישן): הודעה ברורה מה לעשות, ולא חלון ריק');
+    await p.evaluate(b => { D.cfg.criteria.forEach((c, i) => { c.bankKeep = b[i]; }); }, saved);
     await p.click('.dlg [data-act="dlgClose"]'); await settle(p);
     // מניפת צבעים
     const cols = await p.evaluate(() => [1, 2, 3, 4, 5].map(k => getComputedStyle(document.querySelector('.rub[data-rub="1"] .rv' + k)).backgroundColor));

@@ -460,28 +460,53 @@ ACT.fRub = function (el) { FORM.rub = FORM.rub || {}; var i = el.dataset.i; FORM
 /* ---------- בנק המלצות ----------
    המלצות מוכנות לנקודות לשיפור, לפי קריטריון. הקריטריונים עם הציון הנמוך
    מוצגים ראשונים. לחיצה מוסיפה את ההמלצה לסוף הטקסט. */
+var KEEPEX = null;   // דוגמאות מהתצפיות, נטען פעם אחת בכל טעינת דף
 ACT.bankOpen = function (el) {
   var fld = (el && el.dataset && el.dataset.f) === 'keep' ? 'keep' : 'improve', bk = fld === 'keep' ? 'bankKeep' : 'bank';
   var cr = D.cfg.criteria, sc = FORM.f.scores;
-  var order = cr.map(function (c, i) { return i; }).filter(function (i) { return (cr[i][bk] || []).length; });
+  if (fld === 'keep' && !KEEPEX) {
+    KEEPEX = 'loading';
+    call('apiKeepExamples').then(function (r) { KEEPEX = r; }).catch(function () { KEEPEX = { crit: [], general: [] }; })
+      .then(function () { if (_dlg && $('.bank.keep')) ACT.bankOpen({ dataset: { f: 'keep' } }); });
+  }
+  var ex = fld === 'keep' && KEEPEX && KEEPEX !== 'loading' ? KEEPEX : null;
+  var order = cr.map(function (c, i) { return i; }).filter(function (i) { return (cr[i][bk] || []).length || (ex && (ex.crit[i] || []).length); });
   // לשיפור: הציון הנמוך קודם. לשימור: הציון הגבוה קודם.
   order.sort(function (a, b) {
     var x = typeof sc[a] === 'number' ? sc[a] : (fld === 'keep' ? -9 : 9), y = typeof sc[b] === 'number' ? sc[b] : (fld === 'keep' ? -9 : 9);
     return (fld === 'keep' ? y - x : x - y) || a - b;
   });
-  var h = '<div class="db bank">';
+  var h = '<div class="db bank' + (fld === 'keep' ? ' keep' : '') + '">';
+  if (!order.length) h += '<div class="callout warn"><div class="x"><b>הבנק עדיין ריק</b><br>' +
+    (fld === 'keep' ? 'הניסוחים לשימור מגיעים מהשרת. כנראה שהקובץ WebApp בעורך לא עודכן לגרסה ' + esc(UI_VERSION) + ' (או שלא נוצרה גרסה חדשה בפריסה).' : 'אין המלצות מוגדרות.') + '</div></div>';
+  if (fld === 'keep') h += '<p class="sub bank-lead">ניסוחים מוכנים לכל קריטריון, ודוגמאות אמיתיות שמתצפתים כתבו בתוכנית על ציונים גבוהים. לחיצה מוסיפה לטקסט, ואפשר לערוך אחר כך.' +
+    (KEEPEX === 'loading' ? ' <span class="muted">טוען דוגמאות מהתצפיות…</span>' : '') + '</p>';
   order.forEach(function (i) {
     var c = cr[i], v = sc[i];
     h += '<h3>' + esc(c.label) + (typeof v === 'number' ? ' <span class="chip ' + (v <= 2 ? 'red' : v === 3 ? 'yellow' : v >= 4 ? 'green' : 'plain') + '">ציון ' + v + '</span>' : '') + '</h3><div class="opts">' +
-      c[bk].map(function (t, k) { var used = String(FORM.f[fld] || '').indexOf(t) !== -1; return '<button type="button" class="opt' + (used ? ' used' : '') + '" data-act="bankAdd" data-f="' + fld + '" data-i="' + i + '" data-k="' + k + '"' + (used ? ' disabled' : '') + '><b>' + esc(t) + '</b></button>'; }).join('') + '</div>';
+      (c[bk] || []).map(function (t, k) { var used = String(FORM.f[fld] || '').indexOf(t) !== -1; return '<button type="button" class="opt' + (used ? ' used' : '') + '" data-act="bankAdd" data-f="' + fld + '" data-i="' + i + '" data-k="' + k + '"' + (used ? ' disabled' : '') + '><b>' + esc(t) + '</b></button>'; }).join('') + '</div>';
+    if (ex && (ex.crit[i] || []).length) {
+      h += '<details class="bank-ex"' + ((c[bk] || []).length ? '' : ' open') + '><summary>' + ex.crit[i].length + ' דוגמאות מתצפיות בתוכנית</summary><div class="opts">' +
+        ex.crit[i].map(function (t, k) { var used = String(FORM.f.keep || '').indexOf(t) !== -1; return '<button type="button" class="opt ex' + (used ? ' used' : '') + '" data-act="bankAdd" data-f="keep" data-x="' + i + '" data-k="' + k + '"' + (used ? ' disabled' : '') + '><b>' + esc(t) + '</b><span>מתוך תצפית</span></button>'; }).join('') + '</div></details>';
+    }
     if (fld === 'improve' && (c.materials || []).length) h += '<div class="mat">חומרי הדרכה: ' + c.materials.map(function (m) { return '<a href="' + esc(m[1]) + '" target="_blank" rel="noopener">' + esc(m[0]) + '</a>'; }).join(' · ') + '</div>';
   });
+  if (ex && (ex.general || []).length) {
+    h += '<h3>מתוך תצפיות מצטיינות (85 ומעלה)</h3><div class="opts">' + ex.general.map(function (t, k) {
+      var used = String(FORM.f.keep || '').indexOf(t) !== -1;
+      return '<button type="button" class="opt ex' + (used ? ' used' : '') + '" data-act="bankAdd" data-f="keep" data-x="g" data-k="' + k + '"' + (used ? ' disabled' : '') + '><b>' + esc(t) + '</b><span>מתוך תצפית</span></button>';
+    }).join('') + '</div>';
+  }
   h += '</div><div class="df"><button type="button" class="btn" data-act="dlgClose">סגור</button></div>';
+  var keepScroll = _dlg && $('.dlg .bank') ? $('.dlg .bank').scrollTop : 0;
+  if (_dlg) closeDlg(null);
   openDlg({ title: fld === 'keep' ? 'בנק ניסוחים לנקודות לשימור' : 'בנק המלצות לנקודות לשיפור', html: h });
+  if (keepScroll) { var b = $('.dlg .bank'); if (b) b.scrollTop = keepScroll; }
 };
 ACT.bankAdd = function (el) {
-  var fld = el.dataset.f === 'keep' ? 'keep' : 'improve';
-  var t = D.cfg.criteria[+el.dataset.i][fld === 'keep' ? 'bankKeep' : 'bank'][+el.dataset.k];
+  var fld = el.dataset.f === 'keep' ? 'keep' : 'improve', t;
+  if (el.dataset.x !== undefined) t = el.dataset.x === 'g' ? KEEPEX.general[+el.dataset.k] : KEEPEX.crit[+el.dataset.x][+el.dataset.k];
+  else t = D.cfg.criteria[+el.dataset.i][fld === 'keep' ? 'bankKeep' : 'bank'][+el.dataset.k];
   var cur = String(FORM.f[fld] || '').replace(/\s+$/, '');
   if (cur.indexOf(t) === -1) FORM.f[fld] = (cur ? cur + '\n' : '') + '• ' + t;
   formTouch();

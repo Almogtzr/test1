@@ -531,7 +531,20 @@ section('מחוון, ושליחת משוב למש"קית');
   const S8 = new Server(T8.wb, [MAIN, WEBGS]);
   const a8 = S8.call(ADMIN, 'apiInit');
   ok(a8.cfg.criteria.every(c => Array.isArray(c.rubric) && c.rubric.length === 3 && c.rubric.every(t => t.length > 10)), 'לכל קריטריון מחוון של 1, 3 ו-5');
-  ok(a8.cfg.criteria.every(c => c.bank.length >= 3 && c.bankKeep.length >= 3 && c.bankKeep.every(t => c.bank.indexOf(t) === -1)), 'לכל קריטריון בנק המלצות לשיפור ובנק ניסוחים לשימור, נפרדים');
+  ok(a8.cfg.criteria.every(c => c.bank.length >= 3 && c.bankKeep.length >= 7 && c.bankKeep.every(t => c.bank.indexOf(t) === -1)), 'לכל קריטריון בנק המלצות לשיפור ובנק של 7 ניסוחים לשימור, נפרדים');
+  {
+    const hi = a8.obs.filter(o => o.dn && o.c[0] >= 4)[0], lo = a8.obs.filter(o => o.dn && o.r !== hi.r && typeof o.c[1] === 'number')[0];
+    const loSc = lo.c.slice(); loSc[1] = 2;
+    S8.call(ADMIN, 'apiSave', [{ row: lo.r, fp: lo.m + '|' + lo.d, f: { mashakit: lo.m, date: lo.d, scores: loSc } }]);
+    const det = (o, i, t) => { const d = S8.call(ADMIN, 'apiObservation', [o.r, o.m + '|' + o.d]).x.details.slice(); d[i] = t; return d; };
+    S8.call(ADMIN, 'apiSave', [{ row: hi.r, fp: hi.m + '|' + hi.d, f: { mashakit: hi.m, date: hi.d, scores: hi.c, details: det(hi, 0, 'הסבירה את מושג הסייבר בעזרת סיפור מהחדשות') } }]);
+    S8.call(ADMIN, 'apiSave', [{ row: lo.r, fp: lo.m + '|' + lo.d, f: { mashakit: lo.m, date: lo.d, scores: loSc, details: det(lo, 1, 'לא חיברה בכלל בין התוכן למיומנות') } }]);
+    const ex = S8.call(OBS, 'apiKeepExamples');
+    ok(ex.crit[0].indexOf('הסבירה את מושג הסייבר בעזרת סיפור מהחדשות') !== -1, 'דוגמאות לשימור: פירוט של קריטריון שקיבל 4–5 נכנס');
+    ok(!ex.crit.some(l => l.indexOf('לא חיברה בכלל בין התוכן למיומנות') !== -1), 'פירוט של ציון נמוך לא נכנס');
+    ok(ex.crit.every(l => l.every(t => !/^הערה על /.test(t) && t.length >= 12)) && ex.general.length > 0, 'בלי טקסטים קצרים או גנריים, ויש גם נקודות לשימור מתצפיות מצטיינות');
+    ok(new Set(ex.general).size === ex.general.length, 'בלי כפילויות');
+  }
   const d8 = a8.obs.filter(o => o.dn && o.fb !== 'כן')[0];
   const fp8 = d8.m + '|' + d8.d;
   const m8 = T8.wb.mail.length;

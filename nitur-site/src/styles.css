@@ -755,3 +755,9 @@ body.stale .busy::after{content:"";position:absolute;inset-block:0;width:40%;bac
   --c3:rgba(245,192,74,.14);--b3:rgba(245,192,74,.45);--t3:#FFD98A;
   --c4:rgba(155,212,111,.14);--b4:rgba(155,212,111,.45);--t4:#C4EAA3;
   --c5:rgba(108,211,108,.14);--b5:rgba(108,211,108,.45);--t5:#9EE79E}
+
+/* בנק ניסוחים: דוגמאות מהתצפיות */
+.bank-lead{margin:0 0 10px}
+.bank-ex{margin:6px 0 4px}
+.bank-ex summary{cursor:pointer;color:var(--g-cyan-ink);font-size:13px;font-weight:600;padding:4px 0}
+.bank .opt.ex span{display:block;font-size:11.5px;color:var(--ink-3);margin-top:2px}
