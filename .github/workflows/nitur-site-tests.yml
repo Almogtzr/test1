@@ -1,4 +1,5 @@
 # בדיקות אוטומטיות לאתר ניטור תצפיות: רצות בכל שינוי בתיקייה nitur-site.
+# אם כל הבדיקות עברו, בענף העבודה — האתר מתעדכן אוטומטית ב-Apps Script (job deploy).
 name: nitur-site tests
 
 on:
@@ -38,3 +39,25 @@ jobs:
           name: shots
           path: nitur-site/shots/
           retention-days: 14
+
+  deploy:
+    # עדכון האתר החי: רק אחרי שכל הבדיקות עברו, רק בדחיפה לענף העבודה, ורק אם הוגדר הסוד CLASPRC_JSON
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/claude/affectionate-maxwell-lyf33a'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency: { group: nitur-site-deploy, cancel-in-progress: false }
+    defaults:
+      run:
+        working-directory: nitur-site
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Deploy to Apps Script
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          GAS_SCRIPT_ID: ${{ vars.GAS_SCRIPT_ID }}
+          GAS_DEPLOYMENT_ID: ${{ vars.GAS_DEPLOYMENT_ID || 'AKfycbzoCcw4E5zGcDG1-geuo979jxJEF8e51PDkkv4v-9hTtpZHVP4yqPpAFYPpYcNCWmAZ_w' }}
+        run: node tools/deploy-gas.js
