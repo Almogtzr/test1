@@ -58,6 +58,6 @@ jobs:
       - name: Deploy to Apps Script
         env:
           CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
-          GAS_SCRIPT_ID: ${{ vars.GAS_SCRIPT_ID }}
+          GAS_SCRIPT_ID: ${{ vars.GAS_SCRIPT_ID || '1LlR9cVOSPlWnBZ3zYJ34Cb7rVPIaphVEI_b1bu-makx1EUBef4Xe5IEv' }}
           GAS_DEPLOYMENT_ID: ${{ vars.GAS_DEPLOYMENT_ID || 'AKfycbzoCcw4E5zGcDG1-geuo979jxJEF8e51PDkkv4v-9hTtpZHVP4yqPpAFYPpYcNCWmAZ_w' }}
         run: node tools/deploy-gas.js
