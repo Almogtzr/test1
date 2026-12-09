@@ -1024,6 +1024,40 @@ async function rateAll(p, vals) {
     allErrors.push(...sa.errors); await sa.ctx.close();
   }
 
+  sec('מה לבדוק היום, ו-3 תובנות השבוע');
+  {
+    const T39 = build(), S39 = new Server(T39.wb, [OUT + 'gas/SheetCode.gs', OUT + 'gas/WebApp.gs']);
+    const s39 = await open({ browser, T: T39, S: S39 }); const p = s39.page;
+    // תובנות במסך הבית
+    const ins = await p.locator('.insights .ins').count();
+    ok(ins >= 1 && ins <= 3, 'מסך הבית: עד 3 תובנות (' + ins + ')');
+    ok(await p.locator('.insights .ins .btn').count() === ins, 'לכל תובנה קישור לפירוט');
+    const kinds = await p.evaluate(() => insights().map(x => x.kind));
+    ok(new Set(kinds).size === kinds.length || kinds.length === 3, 'קודם תובנה אחת מכל סוג: ' + kinds.join(','));
+    const lowNo = await p.evaluate(() => insights().filter(x => /לא נצפ/.test(x.t)).length);
+    await p.locator('.insights .ins .btn').first().click(); await settle(p);
+    ok(await p.evaluate(() => ['care', 'rep', 'card'].indexOf(ST.view) !== -1), 'לחיצה על תובנה פותחת את הפירוט');
+    // מה לבדוק היום: יעדים מהתצפית הקודמת וקריטריונים חלשים
+    const o = await p.evaluate(() => { const l = X.valid.filter(o => o.dn && o.d); return l.sort((a, b) => a.d < b.d ? 1 : -1).find(o => o.c.some(v => typeof v === 'number' && v <= 2)); });
+    const sc = o.c.slice(); const wi = sc.findIndex(v => typeof v === 'number' && v <= 2);
+    S39.call('almogt@cyber.org.il', 'apiSaveTalk', [o.r, o.m + '|' + o.d, '1. לפתוח במטרה כתובה\n2. לסכם עם התלמידים', false]);
+    await p.evaluate(() => reloadData(true)); await settle(p);
+    await p.evaluate(() => go('form', {})); await settle(p);
+    await pickOpt(p, 'pkMash', o.m, o.m);
+    await p.waitForSelector('.focus .fc-goals', { timeout: 8000 });
+    ok(/מה לבדוק היום/.test(await txt(p, '.focus .hd')) && await p.locator('.fc-goals li').count() === 2 && /לפתוח במטרה כתובה/.test(await txt(p, '.fc-goals')), 'בראש הטופס: היעדים שסוכמו, כרשימה');
+    ok(await p.locator('.fc-chip').count() >= 1 && await p.locator('.rub.in-focus .focus-tag').count() === await p.locator('.fc-chip').count(), 'הקריטריונים החלשים מוצגים, ומסומנים 🎯 גם בשלב הציונים');
+    const expect = await p.evaluate(nm => {
+      const l = X.valid.filter(o => o.m === nm && o.dn).sort((a, b) => a.d < b.d ? 1 : -1).slice(0, 3);
+      return D.cfg.criteria.map((c, i) => { const v = l.map(o => o.c[i]).filter(x => typeof x === 'number'); if (!v.length) return null; const a = v.reduce((x, y) => x + y, 0) / v.length, last = l[0].c[i]; return (a <= 3 || (typeof last === 'number' && last <= 2)) ? { i, a } : null; })
+        .filter(Boolean).sort((x, y) => x.a - y.a || x.i - y.i).slice(0, 2).map(x => x.i);
+    }, o.m);
+    ok(JSON.stringify(await p.evaluate(() => FORM.focus)) === JSON.stringify(expect) && expect.length >= 1, 'במעקב: עד 2 הקריטריונים החלשים בתצפיות האחרונות שלה (' + expect.join(',') + ')');
+    await p.locator('.fc-chip').first().click(); await p.waitForTimeout(700);
+    ok(await p.evaluate(() => { const i = FORM.focus[0], r = document.querySelector('.rub[data-rub="' + i + '"]').getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; }), 'לחיצה על קריטריון במעקב קופצת אליו');
+    allErrors.push(...s39.errors); await s39.ctx.close();
+  }
+
   sec('הזרקת קוד');
   const T2 = build({ obs: 4, edge: false });
   T2.wb.getSheetByName('ניטור תצפיות').getRange(5, 3).setValue('<img src=x onerror="window.__xss=1">');

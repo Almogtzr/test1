@@ -170,7 +170,8 @@ VIEWS.form = function () {
   cfg.criteria.forEach(function (c, i) {
     var v = f.scores[i];
     var t = c.title || c.label, par = t.indexOf('('), main = par > 0 ? t.slice(0, par).trim() : t, sub = par > 0 ? t.slice(par).replace(/^\(|\)$/g, '').trim() : '';
-    h += '<div class="rub' + (M.scores && v === null ? ' miss' : '') + '" data-rub="' + i + '"><div class="q">' + esc(main) + '</div>' +
+    var isFocus = (FORM.focus || []).indexOf(i) !== -1;
+    h += '<div class="rub' + (M.scores && v === null ? ' miss' : '') + (isFocus ? ' in-focus' : '') + '" data-rub="' + i + '"><div class="q">' + esc(main) + (isFocus ? ' <span class="focus-tag">🎯 במעקב</span>' : '') + '</div>' +
       '<div class="w">' + (sub ? esc(sub) + ' · ' : '') + 'משקל ' + Math.round(c.weight * 100) + '%' +
       (prevScore(i) !== null ? ' · <span class="prev-sc" title="הציון בתצפית הקודמת">בפעם הקודמת: <b>' + prevScore(i) + '</b></span>' : '') + '</div>' +
       '<div class="rate" role="group" aria-label="' + esc(c.label) + '">';
@@ -414,21 +415,27 @@ function prevScore(i) {
 }
 function followPanel(f) {
   var p = prevObs(f);
-  if (!p) return '';
+  if (!p) { FORM.focus = []; return ''; }
   var x = DETAIL[p.r];
   if (!x) { FORM.prevR = p.r; loadDetail(p.r); }
-  var h = '<div class="sheet follow"><div class="hd"><h2>מעקב מהתצפית הקודמת</h2>' +
-    '<span class="note">' + fmtD(p.d) + ' · ' + esc(ago(p.d)) + (p.ob ? ' · ' + esc(p.ob) : '') + '</span><span class="sp"></span>' +
+  var focus = focusCrit(f.mashakit);
+  FORM.focus = focus.map(function (x) { return x.i; });
+  var h = '<div class="sheet follow focus"><div class="hd"><h2>🎯 מה לבדוק היום</h2>' +
+    '<span class="note">לפי התצפית הקודמת: ' + fmtD(p.d) + ' · ' + esc(ago(p.d)) + (p.ob ? ' · ' + esc(p.ob) : '') + '</span><span class="sp"></span>' +
     scHtml(p.s, { miss: p.sm }) + '</div><div class="bd">';
   if (!x) h += '<div class="spin">טוען את המשוב מהתצפית הקודמת…</div>';
   else if (x.err) h += '<div class="muted">' + esc(x.err) + '</div>';
   else {
     var imp = x.improve && x.improve !== '-' ? x.improve : '', goals = x.goals || '';
-    if (imp) h += '<div class="txt-b"><h3>נקודות לשיפור שהוגדרו</h3><div class="txt">' + esc(imp) + '</div></div>';
-    if (goals) h += '<div class="txt-b"><h3>יעדים שסוכמו</h3><div class="txt">' + esc(goals) + '</div></div>';
-    if (!imp && !goals) h += '<div class="muted">בתצפית הקודמת לא נכתבו נקודות לשיפור או יעדים.</div>';
+    var lines = function (t) { return String(t).split(/\n+/).map(function (l) { return l.replace(/^[\s•\-–*·\d.)]+/, '').trim(); }).filter(function (l) { return l; }); };
+    if (goals) h += '<div class="fc-goals"><h3>היעדים שסוכמו איתה</h3><ul>' + lines(goals).map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul></div>';
+    if (focus.length) h += '<div class="fc-crit"><h3>קריטריונים במעקב</h3><div class="fc-chips">' + focus.map(function (c) {
+      return '<button type="button" class="fc-chip" data-act="fJumpCrit" data-i="' + c.i + '">' + esc(D.cfg.criteria[c.i].label) + ' <span>' + esc(c.why) + '</span></button>';
+    }).join('') + '</div><p class="sub">מסומנים 🎯 גם בשלב הציונים.</p></div>';
+    if (imp) h += '<details class="fc-imp"' + (goals ? '' : ' open') + '><summary>נקודות לשיפור מהתצפית הקודמת</summary><div class="txt">' + esc(imp) + '</div></details>';
+    if (!imp && !goals && !focus.length) h += '<div class="muted">בתצפית הקודמת לא נכתבו נקודות לשיפור או יעדים.</div>';
   }
-  h += '<div class="fld" style="margin-top:12px"><span class="lb">האם ניכר שיפור בנקודות האלה?</span><div class="seg" role="group">' +
+  h += '<div class="fld" style="margin-top:12px"><span class="lb">בסוף השיעור: האם ניכר שיפור בנקודות האלה?</span><div class="seg" role="group">' +
     D.cfg.follow.map(function (v) { return '<button type="button" class="' + (f.follow === v ? 'on' : '') + '" data-act="fSeg" data-k="follow" data-val="' + esc(v) + '" aria-pressed="' + (f.follow === v) + '">' + esc(v) + '</button>'; }).join('') +
     '</div></div>' +
     '<div class="fld"><label for="fFollowNote">במה ראית שיפור, ומה עדיין דורש עבודה? <span class="opt">רשות</span></label>' +
@@ -613,3 +620,24 @@ function autoSave() {
   });
 }
 setInterval(autoSave, AUTO_MS);
+
+
+/* ---------- מה לבדוק היום: הקריטריונים החלשים שלה ----------
+   עד 2 קריטריונים: ממוצע 3 התצפיות האחרונות שהסתיימו (או הציון בתצפית הקודמת) 3 ומטה. */
+function focusCrit(name) {
+  var list = X.valid.filter(function (o) { return o.m === name && o.dn && (!FORM || o.r !== FORM.row); })
+    .sort(function (a, b) { return a.d < b.d ? 1 : -1; }).slice(0, 3);
+  if (!list.length) return [];
+  return D.cfg.criteria.map(function (c, i) {
+    var v = list.map(function (o) { return o.c[i]; }).filter(function (x) { return typeof x === 'number'; });
+    if (!v.length) return null;
+    var avg = v.reduce(function (a, b) { return a + b; }, 0) / v.length, last = typeof list[0].c[i] === 'number' ? list[0].c[i] : null;
+    var why = v.length >= 2 ? 'ממוצע ' + (Math.round(avg * 10) / 10) + ' ב-' + v.length + ' תצפיות' : 'קיבלה ' + last + ' בפעם הקודמת';
+    return { i: i, avg: avg, last: last, why: why };
+  }).filter(function (x) { return x && (x.avg <= 3 || (x.last !== null && x.last <= 2)); })
+    .sort(function (a, b) { return a.avg - b.avg || a.i - b.i; }).slice(0, 2);
+}
+ACT.fJumpCrit = function (el) {
+  var r = $('.rub[data-rub="' + el.dataset.i + '"]');
+  if (r) { r.scrollIntoView({ block: 'center', behavior: 'smooth' }); r.classList.add('flash'); setTimeout(function () { r.classList.remove('flash'); }, 1600); }
+};

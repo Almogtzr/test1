@@ -16,7 +16,7 @@ var ST = {
 };
 var ACT = {}, VIEWS = {}, CH = {}, INP = {};
 /* גרסת הממשק — חייבת להיות זהה ל-WEB.VERSION בשרת. BUILD נכתב בזמן הבנייה. */
-var UI_VERSION = '3.7', BUILD = '%%BUILD%%';
+var UI_VERSION = '3.8', BUILD = '%%BUILD%%';
 
 function $(s, el) { return (el || document).querySelector(s); }
 function $$(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }
@@ -354,8 +354,9 @@ document.addEventListener('input', function (ev) {
 (function () {
   var tip = null;
   var owner = null;
+  var shownAt = 0;
   function show(el) {
-    owner = el;
+    owner = el; shownAt = Date.now();
     if (!tip) { tip = document.createElement('div'); tip.className = 'tip'; document.body.appendChild(tip); }
     var parts = String(el.getAttribute('data-tip')).split('|');
     tip.textContent = '';
@@ -372,7 +373,7 @@ document.addEventListener('input', function (ev) {
   document.addEventListener('focusin', function (ev) { var el = ev.target.closest && ev.target.closest('[data-tip]'); if (el) show(el); });
   document.addEventListener('focusout', hide);
   // גלילה: אם הרמז שייך לפריט שבמיקוד (מקלדת) — הוא זז איתו; אחרת נסגר
-  window.addEventListener('scroll', function () { if (owner && owner === document.activeElement && document.contains(owner)) show(owner); else hide(); }, true);
+  window.addEventListener('scroll', function () { if (owner && document.contains(owner) && (owner === document.activeElement || Date.now() - shownAt < 250)) show(owner); else hide(); }, true);
 })();
 
 /* ---------- אחסון מקומי ---------- */

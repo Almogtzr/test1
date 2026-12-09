@@ -65,6 +65,7 @@ VIEWS.home = function () {
   var first = (D.user.name || (D.user.email ? D.user.email.split('@')[0] : '')).split(' ')[0];
   h += hero(first);
   h += appTipHtml();
+  if (D.obs.length) h += insightsHtml();
 
   if (!D.obs.length) {
     return h + '<div class="sheet"><div class="empty"><b>עוד אין כאן תצפיות</b>' +
@@ -510,3 +511,73 @@ ACT.talkSave = function (el) {
     toast(mark ? 'היעדים נשמרו והמשוב סומן כהועבר' : 'היעדים נשמרו');
   }).catch(function (e) { el.disabled = false; fail(e); });
 };
+
+
+/* ---------- 3 תובנות השבוע ----------
+   משפטים פשוטים במקום טבלאות: מה דורש פעולה, מה השתנה, ומה הולך טוב.
+   נבחרות עד 3, אחת מכל סוג אם אפשר, לפי עוצמה. כל תובנה מקשרת לפירוט. */
+function insights() {
+  var cr = D.cfg.criteria, low = D.cfg.low, v = X.valid.filter(function (o) { return o.dn && o.d; });
+  var age = function (o) { return daysAgo(o.d); };
+  var out = [];
+  // א. ציון נמוך בלי תצפית חוזרת
+  var lastBy = {};
+  v.forEach(function (o) { if (!lastBy[o.m] || o.d > lastBy[o.m].d) lastBy[o.m] = o; });
+  var lowNoFu = Object.keys(lastBy).map(function (m) { return lastBy[m]; })
+    .filter(function (o) { return o.s !== null && o.s < low && age(o) >= 14 && age(o) <= 75; });
+  if (lowNoFu.length) out.push({ kind: 'act', w: 3 + lowNoFu.length, icon: '⚠️',
+    t: lowNoFu.length === 1 ? lowNoFu[0].m + ' קיבלה ציון נמוך (' + f1(lowNoFu[0].s) + ') לפני ' + age(lowNoFu[0]) + ' ימים, ועדיין לא נצפתה שוב.'
+      : lowNoFu.length + ' מש"קיות קיבלו ציון נמוך לפני יותר משבועיים, ועדיין לא נצפו שוב.',
+    a: 'data-act="careTab" data-t="reco"', l: 'למי לצפות' });
+  // ב. משובים שמחכים
+  var late = v.filter(function (o) { return o.fb !== 'כן' && age(o) > D.cfg.feedbackDays; });
+  if (late.length >= 3) out.push({ kind: 'act', w: 2 + late.length / 3, icon: '💬',
+    t: late.length + ' משובים עוד לא סומנו כהועברו, יותר מ-' + D.cfg.feedbackDays + ' ימים אחרי התצפית.',
+    a: 'data-act="careTab" data-t="alerts"', l: 'לרשימה' });
+  // ג+ד. שינוי בקריטריון: 30 הימים האחרונים מול 30 שלפניהם — כללי ולפי רשות
+  var A = v.filter(function (o) { return age(o) < 30; }), B = v.filter(function (o) { return age(o) >= 30 && age(o) < 60; });
+  var avgC = function (l, i) { var x = l.map(function (o) { return o.c[i]; }).filter(function (y) { return typeof y === 'number'; }); return x.length ? { v: x.reduce(function (a, b) { return a + b; }, 0) / x.length, n: x.length } : null; };
+  var moves = [];
+  cr.forEach(function (c, i) {
+    var a = avgC(A, i), b = avgC(B, i);
+    if (a && b && a.n >= 5 && b.n >= 5) moves.push({ where: '', i: i, a: a.v, b: b.v, d: a.v - b.v });
+    var ras = {};
+    A.concat(B).forEach(function (o) { if (o.ra) ras[o.ra] = 1; });
+    Object.keys(ras).forEach(function (ra) {
+      var x = avgC(A.filter(function (o) { return o.ra === ra; }), i), y = avgC(B.filter(function (o) { return o.ra === ra; }), i);
+      if (x && y && x.n >= 3 && y.n >= 3) moves.push({ where: ra, i: i, a: x.v, b: y.v, d: x.v - y.v });
+    });
+  });
+  var r2 = function (x) { return (Math.round(x * 10) / 10).toFixed(1); };
+  var say = function (m, up) {
+    return (m.where ? 'ב' + m.where + ', ' : 'בכל התוכנית, ') + 'הממוצע ב"' + cr[m.i].label + '" ' + (up ? 'עלה' : 'ירד') + ' מ-' + r2(m.b) + ' ל-' + r2(m.a) + ' בחודש האחרון.';
+  };
+  var down = moves.filter(function (m) { return m.d <= (m.where ? -0.5 : -0.2); }).sort(function (a, b) { return a.d - b.d; })[0];
+  if (down) out.push({ kind: 'trend', w: 2 + Math.abs(down.d) * 4, icon: '📉', t: say(down, false), a: 'data-act="repTab" data-t="crit"', l: 'לדוח הקריטריונים' });
+  var up = moves.filter(function (m) { return m.d >= (m.where ? 0.5 : 0.2); }).sort(function (a, b) { return b.d - a.d; })[0];
+  if (up) out.push({ kind: 'good', w: 1.5 + up.d * 3, icon: '📈', t: say(up, true), a: 'data-act="repTab" data-t="crit"', l: 'לפירוט' });
+  // ה. מי השתפרה הכי הרבה
+  var best = null;
+  Object.keys(X.byMash).forEach(function (m) {
+    var l = X.byMash[m].filter(function (o) { return o.dn && o.s !== null; });
+    if (l.length < 2) return;
+    var a = l[l.length - 1], b = l[l.length - 2];
+    if (age(a) < 30 && a.s - b.s >= 10 && (!best || a.s - b.s > best.d)) best = { m: m, d: a.s - b.s, a: a.s, b: b.s };
+  });
+  if (best) out.push({ kind: 'good', w: 1 + best.d / 10, icon: '🌱', t: best.m + ' השתפרה ב-' + Math.round(best.d) + ' נקודות מהתצפית הקודמת (' + f1(best.b) + ' ← ' + f1(best.a) + ').', a: 'data-act="go" data-v="card" data-n="' + esc(best.m) + '"', l: 'לכרטיס' });
+  // בחירה: עד 3, קודם אחת מכל סוג, אחר כך לפי עוצמה
+  out.sort(function (a, b) { return b.w - a.w; });
+  var pick = [], kinds = {};
+  out.forEach(function (x) { if (!kinds[x.kind] && pick.length < 3) { pick.push(x); kinds[x.kind] = 1; } });
+  out.forEach(function (x) { if (pick.indexOf(x) === -1 && pick.length < 3) pick.push(x); });
+  return pick;
+}
+function insightsHtml() {
+  var l = insights();
+  if (!l.length) return '';
+  return '<div class="sheet insights"><div class="hd"><h2>מה כדאי לדעת השבוע</h2><span class="note">מחושב אוטומטית מהתצפיות</span></div><ul class="ins-l">' +
+    l.map(function (x) {
+      return '<li class="ins ' + x.kind + '"><span class="ins-i" aria-hidden="true">' + x.icon + '</span><span class="ins-t">' + esc(x.t) + '</span>' +
+        '<button type="button" class="btn ghost sm" ' + x.a + '>' + esc(x.l) + '</button></li>';
+    }).join('') + '</ul></div>';
+}

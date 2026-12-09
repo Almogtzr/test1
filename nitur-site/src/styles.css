@@ -761,3 +761,28 @@ body.stale .busy::after{content:"";position:absolute;inset-block:0;width:40%;bac
 .bank-ex{margin:6px 0 4px}
 .bank-ex summary{cursor:pointer;color:var(--g-cyan-ink);font-size:13px;font-weight:600;padding:4px 0}
 .bank .opt.ex span{display:block;font-size:11.5px;color:var(--ink-3);margin-top:2px}
+
+/* מה לבדוק היום */
+.focus .hd h2{font-size:18px}
+.fc-goals h3,.fc-crit h3{font-size:13px;color:var(--ink-2);margin:2px 0 6px}
+.fc-goals ul{margin:0 0 12px;padding-inline-start:20px;font-size:15.5px;font-weight:600;line-height:1.6}
+.fc-chips{display:flex;flex-wrap:wrap;gap:8px}
+.fc-chip{border:1.5px solid #EDB9B9;background:#FBE7E7;color:#7E2222;border-radius:99px;padding:5px 12px;font-weight:600;font-size:14px}
+.fc-chip span{font-weight:400;font-size:12px;color:#7E2222}
+.fc-crit .sub{margin:6px 0 0}
+.fc-imp{margin-top:10px}
+.fc-imp summary{cursor:pointer;color:var(--ink-2);font-size:13.5px;font-weight:600}
+.focus-tag{display:inline-block;font-size:12px;font-weight:600;color:#7E2222;background:#FBE7E7;border-radius:99px;padding:1px 8px;margin-inline-start:6px;vertical-align:middle}
+.rub.in-focus{box-shadow:inset 3px 0 0 #EE9F9F;padding-inline-start:10px}
+.rub.flash{animation:fcflash 1.6s ease}
+@keyframes fcflash{0%,60%{background:var(--g-cyan-wash)}100%{background:transparent}}
+[data-theme="dark"] .fc-chip,[data-theme="dark"] .focus-tag{background:rgba(242,139,139,.14);border-color:rgba(242,139,139,.45);color:#FFB4B4}
+[data-theme="dark"] .fc-chip span{color:#FFB4B4}
+/* תובנות השבוע */
+.insights .ins-l{list-style:none;margin:0;padding:4px 16px 10px}
+.ins{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--rule-2)}
+.ins:first-child{border-top:0}
+.ins-i{font-size:20px;flex:0 0 auto}
+.ins-t{flex:1;font-size:15px;line-height:1.5}
+.ins .btn{flex:0 0 auto}
+@media(max-width:600px){.ins{flex-wrap:wrap}.ins .btn{margin-inline-start:32px}}
