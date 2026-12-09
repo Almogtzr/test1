@@ -102,7 +102,7 @@ async function rateAll(p, vals) {
   await rateAll(p, [5, 4, 3, 4, 5, 4]);
   const expect = Math.round((5 / 5 * .1 + 4 / 5 * .15 + 3 / 5 * .15 + 4 / 5 * .15 + 5 / 5 * .15 + 4 / 5 * .3) * 100);
   ok((await txt(p, '#fScore b')).trim() === String(expect), 'הציון המשוקלל מחושב תוך כדי מילוי: ' + expect);
-  await p.click('.rub[data-rub="0"] [data-act="fOpen"]');
+  ok(await p.locator('.rub textarea[data-d]').count() === 6 && await p.locator('[data-act="fOpen"]').count() === 0, 'שדה הפירוט פתוח מראש בכל קריטריון, בלי כפתור "הוסף פירוט"');
   await p.fill('[data-d="0"]', 'שולטת בחומר, ענתה על כל שאלה');
   await p.fill('#fKeep', 'פתיחה חזקה\nשאלות פתוחות');
   await p.fill('#fImp', 'לסיים בזמן ולהשאיר דקה לסיכום');
@@ -214,7 +214,7 @@ async function rateAll(p, vals) {
   await p.evaluate(r => go('obs', { r }), newRow); await settle(p);
   await p.click('[data-act="editObs"]'); await settle(p);
   ok((await p.inputValue('#fKeep')) === 'פתיחה חזקה\nשאלות פתוחות' && await p.locator('.rub[data-rub="0"] .rate .on').count() === 1, 'הטופס נטען עם הערכים הקיימים');
-  ok(await p.isVisible('[data-d="0"]') && (await p.inputValue('[data-d="0"]')).includes('שולטת'), 'הפירוט הקיים פתוח');
+  ok(await p.isVisible('[data-d="0"]') && (await p.inputValue('[data-d="0"]')).includes('שולטת'), 'הפירוט הקיים נטען');
   ok(await p.locator('[data-act="fSave"]').count() === 1 && /שמור שינויים/.test(await txt(p, '.savebar')), 'תצפית שהסתיימה: כפתור אחד');
   await p.click('.rub[data-rub="1"] .rate button[data-val="5"]');
   await p.click('[data-act="fSave"]'); await settle(p);
@@ -657,13 +657,26 @@ async function rateAll(p, vals) {
     await p.evaluate(() => go('form', {})); await settle(p);
     await rateAll(p, [5, 5, 5, 5, 2, 5]);
     await p.fill('#fImp', 'משהו שכבר כתבתי');
-    await p.click('[data-act="bankOpen"]'); await settle(p);
+    await p.click('[data-act="bankOpen"][data-f="improve"]'); await settle(p);
     ok(/ניהול קשב/.test(await p.innerText('.bank h3 >> nth=0')), 'הקריטריון עם הציון הנמוך מוצג ראשון');
     await p.click('.bank [data-act="bankAdd"] >> nth=0');
     const v = await p.inputValue('#fImp');
     ok(/^משהו שכבר כתבתי\n• /.test(v) && v.indexOf(await p.evaluate(() => D.cfg.criteria[4].bank[0])) !== -1, 'לחיצה על המלצה מוסיפה אותה לנקודות לשיפור, בלי למחוק את מה שנכתב');
     ok(await p.isDisabled('.bank [data-act="bankAdd"] >> nth=0'), 'המלצה שנוספה מסומנת ולא אפשר להוסיף אותה פעמיים');
     await (await p.$('.dlg')).screenshot({ path: OUT + 'shots/bank.png' }).catch(() => {});
+    await p.click('.dlg [data-act="dlgClose"]'); await settle(p);
+    await p.fill('#fKeep', '');
+    await p.click('[data-act="bankOpen"][data-f="keep"]'); await settle(p);
+    ok(/לשימור/.test(await txt(p, '.dlg')) && !/ניהול קשב/.test(await p.innerText('.bank h3 >> nth=0')), 'בנק ניסוחים לשימור: הקריטריונים החזקים קודם');
+    await p.click('.bank [data-act="bankAdd"] >> nth=0');
+    ok((await p.inputValue('#fKeep')).indexOf(await p.evaluate(() => D.cfg.criteria[0].bankKeep[0])) !== -1, 'לחיצה על ניסוח מוסיפה אותו לנקודות לשימור');
+    ok((await p.inputValue('#fImp')).indexOf(await p.evaluate(() => D.cfg.criteria[0].bankKeep[0])) === -1, 'ולא לנקודות לשיפור');
+    await p.click('.dlg [data-act="dlgClose"]'); await settle(p);
+    // מניפת צבעים
+    const cols = await p.evaluate(() => [1, 2, 3, 4, 5].map(k => getComputedStyle(document.querySelector('.rub[data-rub="1"] .rv' + k)).backgroundColor));
+    ok(new Set(cols).size === 5, 'לכל מספר בסולם צבע משלו: ' + cols.join(' '));
+    const r = await p.evaluate(() => { const b = document.querySelector('.rub[data-rub="0"] .rv5'); return { on: b.classList.contains('on'), bg: getComputedStyle(b).backgroundColor, fg: getComputedStyle(b).color }; });
+    ok(r.on && r.fg === 'rgb(23, 37, 47)', 'הציון שנבחר מודגש, בטקסט כהה');
     allErrors.push(...s22.errors); await s22.ctx.close();
   }
 

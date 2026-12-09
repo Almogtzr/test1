@@ -531,6 +531,7 @@ section('מחוון, ושליחת משוב למש"קית');
   const S8 = new Server(T8.wb, [MAIN, WEBGS]);
   const a8 = S8.call(ADMIN, 'apiInit');
   ok(a8.cfg.criteria.every(c => Array.isArray(c.rubric) && c.rubric.length === 3 && c.rubric.every(t => t.length > 10)), 'לכל קריטריון מחוון של 1, 3 ו-5');
+  ok(a8.cfg.criteria.every(c => c.bank.length >= 3 && c.bankKeep.length >= 3 && c.bankKeep.every(t => c.bank.indexOf(t) === -1)), 'לכל קריטריון בנק המלצות לשיפור ובנק ניסוחים לשימור, נפרדים');
   const d8 = a8.obs.filter(o => o.dn && o.fb !== 'כן')[0];
   const fp8 = d8.m + '|' + d8.d;
   const m8 = T8.wb.mail.length;

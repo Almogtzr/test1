@@ -33,7 +33,10 @@ async function check(p, where) {
     for (const t of ['alerts', 'reco', 'risk', 'quality', 'log']) { await nav('care', { care: t }); await p.waitForTimeout(150); await check(p, dev + ': טיפול/' + t); }
     for (const t of ['users', 'reports', 'lists', 'usage', 'sys']) { await nav('adm', { adm: t }); await p.waitForTimeout(300); await check(p, dev + ': ניהול/' + t); }
     await nav('form'); await check(p, dev + ': טופס');
+    await p.evaluate(() => { [1, 2, 3, 4, 5, 3].forEach((v, i) => { FORM.f.scores[i] = v; }); render(); }); await settle(p); await check(p, dev + ': טופס עם ציונים');
     await p.evaluate(() => ACT.bankOpen()); await settle(p); await check(p, dev + ': בנק המלצות');
+    await p.evaluate(() => closeDlg(null));
+    await p.evaluate(() => ACT.bankOpen({ dataset: { f: 'keep' } })); await settle(p); await check(p, dev + ': בנק ניסוחים לשימור');
     await p.evaluate(() => closeDlg(null));
     await p.evaluate(() => { FORM.dirty = false; go('a11y'); }); await settle(p); await check(p, dev + ': הצהרת נגישות');
     await p.evaluate(() => ACT.appHow()); await settle(p); await check(p, dev + ': התקנה כאפליקציה');

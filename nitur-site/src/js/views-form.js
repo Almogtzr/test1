@@ -168,26 +168,26 @@ VIEWS.form = function () {
   /* 4 — ציונים */
   h += '<div class="sheet" id="st4"><span class="step" aria-hidden="true">4</span><div class="hd"><h2>ציונים</h2><span class="note">1 הנמוך, 5 הגבוה. "מה כל ציון אומר?" מתחת לכל קריטריון</span><span class="st-state" id="ss4"></span></div><div class="bd">';
   cfg.criteria.forEach(function (c, i) {
-    var v = f.scores[i], open = FORM.open[i] || f.details[i];
+    var v = f.scores[i];
     var t = c.title || c.label, par = t.indexOf('('), main = par > 0 ? t.slice(0, par).trim() : t, sub = par > 0 ? t.slice(par).replace(/^\(|\)$/g, '').trim() : '';
     h += '<div class="rub' + (M.scores && v === null ? ' miss' : '') + '" data-rub="' + i + '"><div class="q">' + esc(main) + '</div>' +
       '<div class="w">' + (sub ? esc(sub) + ' · ' : '') + 'משקל ' + Math.round(c.weight * 100) + '%' +
       (prevScore(i) !== null ? ' · <span class="prev-sc" title="הציון בתצפית הקודמת">בפעם הקודמת: <b>' + prevScore(i) + '</b></span>' : '') + '</div>' +
       '<div class="rate" role="group" aria-label="' + esc(c.label) + '">';
-    for (var k = 1; k <= 5; k++) h += '<button type="button" class="' + (v === k ? 'on r' + k : '') + '" data-act="fRate" data-i="' + i + '" data-val="' + k + '" aria-pressed="' + (v === k) + '">' + k + '</button>';
+    for (var k = 1; k <= 5; k++) h += '<button type="button" class="rv' + k + (v === k ? ' on' : '') + '" data-act="fRate" data-i="' + i + '" data-val="' + k + '" aria-pressed="' + (v === k) + '">' + k + '</button>';
     h += '<button type="button" class="na' + (v === '-' ? ' on' : '') + '" data-act="fRate" data-i="' + i + '" data-val="-" aria-pressed="' + (v === '-') + '">לא נצפה</button></div>';
     h += '<div class="rate-ends" aria-hidden="true"><span>1 · חלש</span><span>5 · מצוין</span></div>';
     h += rubricHtml(c, i, v);
-    h += open ? '<textarea class="in" data-d="' + i + '" placeholder="מה ראית? דוגמה מהשיעור" aria-label="פירוט: ' + esc(c.label) + '">' + esc(f.details[i]) + '</textarea>'
-      : '<div class="more-d"><button type="button" data-act="fOpen" data-i="' + i + '">הוסף פירוט</button></div>';
+    h += '<label class="det-l" for="fDet' + i + '">פירוט <span class="opt">מה ראית בשיעור? דוגמה אחת מספיקה</span></label>' +
+      '<textarea class="in det" id="fDet' + i + '" data-d="' + i + '" rows="2" placeholder="מה בדיוק ראית? רגע או דוגמה מהשיעור">' + esc(f.details[i]) + '</textarea>';
     h += '</div>';
   });
   h += '</div></div>';
 
   /* 5 — סיכום */
   h += '<div class="sheet" id="st5"><span class="step" aria-hidden="true">5</span><div class="hd"><h2>סיכום ומשוב</h2><span class="st-state" id="ss5"></span></div><div class="bd">';
-  h += '<div class="fld"><label for="fKeep">נקודות לשימור</label><textarea id="fKeep" class="in' + (M.keep ? ' err' : '') + '" data-f="keep" placeholder="מה עבד טוב ושווה שתמשיך לעשות">' + esc(f.keep) + '</textarea></div>';
-  h += '<div class="fld"><div class="lbl-row"><label for="fImp">נקודות לשיפור</label><button type="button" class="btn ghost sm" data-act="bankOpen">' + ic('list') + 'בנק המלצות</button></div><textarea id="fImp" class="in' + (M.improve ? ' err' : '') + '" data-f="improve" placeholder="מה כדאי לעשות אחרת בשיעור הבא">' + esc(f.improve) + '</textarea></div>';
+  h += '<div class="fld"><div class="lbl-row"><label for="fKeep">נקודות לשימור</label><button type="button" class="btn ghost sm" data-act="bankOpen" data-f="keep">' + ic('list') + 'בנק ניסוחים</button></div><textarea id="fKeep" class="in' + (M.keep ? ' err' : '') + '" data-f="keep" placeholder="מה עבד טוב ושווה שתמשיך לעשות">' + esc(f.keep) + '</textarea></div>';
+  h += '<div class="fld"><div class="lbl-row"><label for="fImp">נקודות לשיפור</label><button type="button" class="btn ghost sm" data-act="bankOpen" data-f="improve">' + ic('list') + 'בנק המלצות</button></div><textarea id="fImp" class="in' + (M.improve ? ' err' : '') + '" data-f="improve" placeholder="מה כדאי לעשות אחרת בשיעור הבא">' + esc(f.improve) + '</textarea></div>';
   h += '<div class="fld"><label for="fPers">התייחסות אישית <span class="opt">רשות</span></label><textarea id="fPers" class="in" data-f="personal">' + esc(f.personal) + '</textarea></div>';
   h += '<div class="fld"><span class="lb">המשוב הועבר למש"קית?</span><div class="seg" role="group">' +
     cfg.feedback.map(function (x) { return '<button type="button" class="' + (f.feedback === x ? 'on' : '') + '" data-act="fSeg" data-k="feedback" data-val="' + esc(x) + '" aria-pressed="' + (f.feedback === x) + '">' + esc(x) + '</button>'; }).join('') + '</div></div>';
@@ -235,7 +235,7 @@ ACT.fRate = function (el) {
   var box = el.closest('.rub'), cur = FORM.f.scores[i];
   $$('.rate button', box).forEach(function (b) {
     var bv = b.dataset.val === '-' ? '-' : +b.dataset.val, on = cur === bv;
-    b.className = (b.dataset.val === '-' ? 'na' : '') + (on ? ' on' + (bv === '-' ? '' : ' r' + bv) : '');
+    b.className = (b.dataset.val === '-' ? 'na' : 'rv' + bv) + (on ? ' on' : '');
     b.setAttribute('aria-pressed', on);
   });
   if (cur !== null) box.classList.remove('miss');
@@ -460,32 +460,35 @@ ACT.fRub = function (el) { FORM.rub = FORM.rub || {}; var i = el.dataset.i; FORM
 /* ---------- בנק המלצות ----------
    המלצות מוכנות לנקודות לשיפור, לפי קריטריון. הקריטריונים עם הציון הנמוך
    מוצגים ראשונים. לחיצה מוסיפה את ההמלצה לסוף הטקסט. */
-ACT.bankOpen = function () {
+ACT.bankOpen = function (el) {
+  var fld = (el && el.dataset && el.dataset.f) === 'keep' ? 'keep' : 'improve', bk = fld === 'keep' ? 'bankKeep' : 'bank';
   var cr = D.cfg.criteria, sc = FORM.f.scores;
-  var order = cr.map(function (c, i) { return i; }).filter(function (i) { return (cr[i].bank || []).length; });
+  var order = cr.map(function (c, i) { return i; }).filter(function (i) { return (cr[i][bk] || []).length; });
+  // לשיפור: הציון הנמוך קודם. לשימור: הציון הגבוה קודם.
   order.sort(function (a, b) {
-    var x = typeof sc[a] === 'number' ? sc[a] : 9, y = typeof sc[b] === 'number' ? sc[b] : 9;
-    return x - y || a - b;
+    var x = typeof sc[a] === 'number' ? sc[a] : (fld === 'keep' ? -9 : 9), y = typeof sc[b] === 'number' ? sc[b] : (fld === 'keep' ? -9 : 9);
+    return (fld === 'keep' ? y - x : x - y) || a - b;
   });
   var h = '<div class="db bank">';
   order.forEach(function (i) {
     var c = cr[i], v = sc[i];
-    h += '<h3>' + esc(c.label) + (typeof v === 'number' ? ' <span class="chip ' + (v <= 2 ? 'red' : v === 3 ? 'yellow' : 'plain') + '">ציון ' + v + '</span>' : '') + '</h3><div class="opts">' +
-      c.bank.map(function (t, k) { return '<button type="button" class="opt" data-act="bankAdd" data-i="' + i + '" data-k="' + k + '"><b>' + esc(t) + '</b></button>'; }).join('') + '</div>';
-    if ((c.materials || []).length) h += '<div class="mat">חומרי הדרכה: ' + c.materials.map(function (m) { return '<a href="' + esc(m[1]) + '" target="_blank" rel="noopener">' + esc(m[0]) + '</a>'; }).join(' · ') + '</div>';
+    h += '<h3>' + esc(c.label) + (typeof v === 'number' ? ' <span class="chip ' + (v <= 2 ? 'red' : v === 3 ? 'yellow' : v >= 4 ? 'green' : 'plain') + '">ציון ' + v + '</span>' : '') + '</h3><div class="opts">' +
+      c[bk].map(function (t, k) { var used = String(FORM.f[fld] || '').indexOf(t) !== -1; return '<button type="button" class="opt' + (used ? ' used' : '') + '" data-act="bankAdd" data-f="' + fld + '" data-i="' + i + '" data-k="' + k + '"' + (used ? ' disabled' : '') + '><b>' + esc(t) + '</b></button>'; }).join('') + '</div>';
+    if (fld === 'improve' && (c.materials || []).length) h += '<div class="mat">חומרי הדרכה: ' + c.materials.map(function (m) { return '<a href="' + esc(m[1]) + '" target="_blank" rel="noopener">' + esc(m[0]) + '</a>'; }).join(' · ') + '</div>';
   });
   h += '</div><div class="df"><button type="button" class="btn" data-act="dlgClose">סגור</button></div>';
-  openDlg({ title: 'בנק המלצות לנקודות לשיפור', html: h });
+  openDlg({ title: fld === 'keep' ? 'בנק ניסוחים לנקודות לשימור' : 'בנק המלצות לנקודות לשיפור', html: h });
 };
 ACT.bankAdd = function (el) {
-  var t = D.cfg.criteria[+el.dataset.i].bank[+el.dataset.k];
-  var cur = String(FORM.f.improve || '').replace(/\s+$/, '');
-  if (cur.indexOf(t) === -1) FORM.f.improve = (cur ? cur + '\n' : '') + '• ' + t;
+  var fld = el.dataset.f === 'keep' ? 'keep' : 'improve';
+  var t = D.cfg.criteria[+el.dataset.i][fld === 'keep' ? 'bankKeep' : 'bank'][+el.dataset.k];
+  var cur = String(FORM.f[fld] || '').replace(/\s+$/, '');
+  if (cur.indexOf(t) === -1) FORM.f[fld] = (cur ? cur + '\n' : '') + '• ' + t;
   formTouch();
-  var ta = $('#fImp'); if (ta) { ta.value = FORM.f.improve; ta.classList.remove('err'); }
-  delete FORM.miss.improve;
+  var ta = $(fld === 'keep' ? '#fKeep' : '#fImp'); if (ta) { ta.value = FORM.f[fld]; ta.classList.remove('err'); }
+  delete FORM.miss[fld];
   el.classList.add('used'); el.disabled = true;
-  toast('נוסף לנקודות לשיפור');
+  toast(fld === 'keep' ? 'נוסף לנקודות לשימור' : 'נוסף לנקודות לשיפור');
 };
 
 
