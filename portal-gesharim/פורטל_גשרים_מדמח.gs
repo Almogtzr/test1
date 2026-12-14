@@ -27,7 +27,8 @@
  *   בלי צבע, הפורטל בוחר צבע לבד.
  * סריקה יומית של הדרייב (6:00): כל קובץ בתיקיית גשרים מדמ"ח (הגדרות B6) שעוד לא בגיליון נוסף כטיוטה,
  *   עם התיקייה שממנה הגיע (עמודה T), ונשלח אליך מייל. תיקיות שלא נסרקות: הגדרות, עמודה G.
- *   לא למחוק שורה של מסמך לא רצוי: אחרת הסריקה תחזיר אותו. משאירים אותה טיוטה (אפורה).
+ *   מסמך מוצע פעם אחת בלבד: מה שלא רוצים, מוחקים את השורה שלו, והסריקה לא תחזיר אותו.
+ *   הזיכרון נשמר בלשונית המוסתרת "נסרקו". כדי שמסמך יוצע שוב, מוחקים את השורה שלו משם.
  * גיבוי שבועי: עותק של הגיליון כל שישי לתיקייה "פורטל גשרים - גיבויים" (נשמרים 8 אחרונים).
  * אין צורך לפרוס מחדש, אלא אם משנים את הקוד.
  */
@@ -36,6 +37,7 @@ var SHEET_LINKS = 'קישורים';
 var SHEET_MSGS = 'הודעות';
 var SHEET_SET = 'הגדרות';
 var SHEET_REQ = 'בקשות';
+var SHEET_SEEN = 'נסרקו';
 
 // ---------------------------------------------------------------- setup
 var SCAN_ROOT_DEFAULT = 'https://drive.google.com/drive/folders/1_PhnrpO-lQ4CjILZUFJ55hcRJKRyRAJK';
@@ -238,7 +240,7 @@ function importFolder() {
   }
   if (!rows.length) { ui.alert('לא נמצאו קבצים חדשים בתיקייה (כל הקבצים כבר בגיליון).'); return; }
   rows.sort(function (a, b) { return String(a[0]).localeCompare(String(b[0]), 'he'); });
-  L.getRange(L.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
+  L.getRange(nextLinkRow_(L), 1, rows.length, rows[0].length).setValues(rows);
   clearPortalCache_();
   ui.alert('נוספו ' + rows.length + ' פריטים כטיוטה (אפורים).\nכדי לפרסם: סמנו וי למש"קיות ו/או למנה"דים.');
 }
@@ -611,7 +613,7 @@ function approveRequest_(R, r) {
   var forM = v[5] !== 'מנה"דים', forN = v[5] !== 'מש"קיות';
   // הגיליון מחזיר את הטקסט בלי סימן ההגנה ('), אז מגינים שוב לפני ההעתקה
   var desc = clean_(String(v[6] || '') + (v[1] ? (v[6] ? ' · ' : '') + 'הוצע ע"י ' + v[1] : ''), 400);
-  L.getRange(L.getLastRow() + 1, 1, 1, 13).setValues([[clean_(v[2], 120), v[3], v[4] || 'כללי', forM, forN, desc, false, new Date(), 0, '', 0, 0, v[9] instanceof Date ? v[9] : '']]);
+  L.getRange(nextLinkRow_(L), 1, 1, 13).setValues([[clean_(v[2], 120), v[3], v[4] || 'כללי', forM, forN, desc, false, new Date(), 0, '', 0, 0, v[9] instanceof Date ? v[9] : '']]);
 
   var note = '';
   var id = driveId_(v[3]);
@@ -642,7 +644,8 @@ function authorize() {
 
 // ---------------------------------------------------------------- סריקה יומית של הדרייב
 // עוברת על כל תיקיית גשרים מדמ"ח (ותתי-התיקיות), ומוסיפה כטיוטה כל קובץ שעוד לא בגיליון.
-// קיצור דרך נספר לפי הקובץ שהוא מפנה אליו. תיקיות עצמן לא נוספות. מסמך שיש לו כבר שורה (גם טיוטה) לא נוסף שוב.
+// קיצור דרך נספר לפי הקובץ שהוא מפנה אליו. תיקיות עצמן לא נוספות.
+// מסמך מוצע פעם אחת בלבד: כל מסמך שהיה פעם בגיליון נרשם בלשונית "נסרקו", ולא נוסף שוב גם אם מחקו את השורה שלו.
 var SCAN_HOUR = 6, SCAN_BUDGET_MS = 300000; // גוגל מגבילה ריצה ל-6 דקות. מה שלא הספיק ייסרק בריצה הבאה
 function installScanTrigger_() {
   var has = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'dailyScan'; });
@@ -651,6 +654,7 @@ function installScanTrigger_() {
 
 function dailyScan() {
   var res = scanDrive_();
+  console.log(res.error || ('נוספו ' + res.added.length + ' · ' + res.folders + ' תיקיות' + (res.partial ? ' · חלקי, להריץ שוב' : ' · הושלם')));
   if (res.added.length) notifyScan_(res);
   return res;
 }
@@ -659,7 +663,7 @@ function scanNow() {
   var res = dailyScan(), ui = SpreadsheetApp.getUi();
   if (res.error) { ui.alert('⚠️ ' + res.error); return; }
   ui.alert(res.added.length
-    ? '✅ נוספו ' + res.added.length + ' מסמכים חדשים כטיוטה (אפורים) בלשונית "קישורים".\nכדי לפרסם: מסמנים וי למש"קיות ו/או למנה"דים.' + (res.partial ? '\n\nהסריקה לא הספיקה לעבור על הכל. השאר ייסרק בריצה הבאה.' : '')
+    ? '✅ נוספו ' + res.added.length + ' מסמכים חדשים כטיוטה (אפורים) בלשונית "קישורים".\nכדי לפרסם: מסמנים וי למש"קיות ו/או למנה"דים.\nמסמך שלא רוצים: מוחקים את השורה. הוא לא יוצע שוב.' + (res.partial ? '\n\nהסריקה לא הספיקה לעבור על הכל. השאר ייסרק בריצה הבאה.' : '')
     : '✅ אין מסמכים חדשים. כל מה שבדרייב כבר נמצא בגיליון.' + (res.partial ? '\n(הסריקה לא הספיקה לעבור על הכל.)' : ''));
 }
 
@@ -670,10 +674,17 @@ function scanDrive_() {
   try { root = DriveApp.getFolderById(rootId); } catch (err) { return { added: [], error: 'לא הצלחתי לפתוח את תיקיית הסריקה (הגדרות, B6).' }; }
   var excl = {};
   if (S.getLastRow() > 1) S.getRange(2, 7, S.getLastRow() - 1, 1).getValues().forEach(function (r) { var id = driveId_(r[0]); if (id) excl[id] = 1; });
+  var seenSh = seenSheet_(ss), seen = {}, now = new Date(), seenNew = [];
+  if (seenSh.getLastRow() > 1) seenSh.getRange(2, 1, seenSh.getLastRow() - 1, 1).getValues().forEach(function (r) { if (r[0]) seen[r[0]] = 1; });
   var have = {};
-  if (L.getLastRow() > 1) L.getRange(2, 2, L.getLastRow() - 1, 1).getValues().forEach(function (r) { var id = driveId_(r[0]); if (id) have[id] = 1; });
+  if (L.getLastRow() > 1) L.getRange(2, 1, L.getLastRow() - 1, 2).getValues().forEach(function (r) {
+    var id = driveId_(r[1]);
+    if (!id) return;
+    have[id] = 1;
+    if (!seen[id]) { seen[id] = 1; seenNew.push([id, clean_(String(r[0]), 200), now, '(היה בגיליון)']); }
+  });
 
-  var start = Date.now(), now = new Date(), added = [], queue = [{ f: root, path: '' }], seenFolders = {}, partial = false, folders = 0;
+  var start = Date.now(), added = [], queue = [{ f: root, path: '' }], seenFolders = {}, partial = false, folders = 0;
   seenFolders[root.getId()] = 1;
   while (queue.length) {
     if (Date.now() - start > SCAN_BUDGET_MS) { partial = true; break; }
@@ -697,17 +708,58 @@ function scanDrive_() {
         if (!t || t.isTrashed()) continue;
         id = tid; name = t.getName(); url = t.getUrl();
       }
-      if (have[id]) continue;
-      have[id] = 1;
+      if (have[id] || seen[id]) continue;
+      have[id] = 1; seen[id] = 1;
+      seenNew.push([id, clean_(name, 200), now, cur.path || '(תיקייה ראשית)']);
       added.push([clean_(name, 200), url, '', false, false, '', false, now, 0, '', 0, 0, '', '', '', '', '', '', false, cur.path || '(תיקייה ראשית)']);
     }
   }
   if (added.length) {
-    L.getRange(L.getLastRow() + 1, 1, added.length, 20).setValues(added);
+    L.getRange(nextLinkRow_(L), 1, added.length, 20).setValues(added);
     clearPortalCache_();
   }
+  if (seenNew.length) seenSh.getRange(seenSh.getLastRow() + 1, 1, seenNew.length, 4).setValues(seenNew);
   PropertiesService.getScriptProperties().setProperty('lastScan', fmt_(now, 'dd/MM HH:mm') + ' · ' + folders + ' תיקיות · ' + added.length + ' חדשים' + (partial ? ' · חלקי' : ''));
   return { added: added, partial: partial, folders: folders };
+}
+
+// זיכרון הסריקה: כל מסמך שהוצע או היה בגיליון. מוסתרת, כדי שלא יערכו אותה בטעות
+function seenSheet_(ss) {
+  var sh = ss.getSheetByName(SHEET_SEEN);
+  if (sh) return sh;
+  sh = ss.insertSheet(SHEET_SEEN);
+  sh.getRange(1, 1, 1, 4).setValues([['מזהה בדרייב', 'שם', 'נרשם', 'תיקייה']]);
+  sh.hideSheet();
+  return sh;
+}
+
+// השורה הפנויה הבאה בקישורים. getLastRow לא מתאים: תיבות סימון ריקות (FALSE) נספרות בו כשורות מלאות
+function nextLinkRow_(L) {
+  var n = L.getLastRow();
+  if (n < 2) return 2;
+  var v = L.getRange(2, 1, n - 1, 2).getValues();
+  for (var i = v.length - 1; i >= 0; i--) if (v[i][0] !== '' || v[i][1] !== '') return i + 3;
+  return 2;
+}
+
+// מוחקת שורות ריקות לגמרי (רק תיבות סימון לא מסומנות) שנמצאות בין שורות עם נתונים
+function removeEmptyLinkRows_() {
+  var L = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_LINKS), last = nextLinkRow_(L) - 1;
+  if (last < 3) return 0;
+  var v = L.getRange(2, 1, last - 1, L.getLastColumn()).getValues(), removed = 0, end = -1;
+  var blank = function (row) { return row.every(function (x) { return x === '' || x === false; }); };
+  for (var i = v.length - 1; i >= -1; i--) {
+    if (i >= 0 && blank(v[i])) { if (end < 0) end = i; continue; }
+    if (end >= 0) { L.deleteRows(i + 3, end - i); removed += end - i; end = -1; }
+  }
+  return removed;
+}
+
+// לחיצה אחת אחרי העדכון: הרשאות, טריגרים, ניקוי שורות ריקות, זיכרון הסריקה וסריקה מלאה
+function updateAndScan() {
+  authorize();
+  console.log('שורות ריקות שנמחקו: ' + removeEmptyLinkRows_());
+  return dailyScan();
 }
 
 // מייל אליך בלבד, ורק כשנמצאו מסמכים חדשים
@@ -728,6 +780,7 @@ function notifyScan_(res) {
       htmlBody: '<div dir="rtl" style="font-family:Arial;font-size:15px;line-height:1.6">' +
         'הסריקה היומית מצאה <b>' + res.added.length + '</b> מסמכים שעוד לא היו בפורטל. הם נוספו לגיליון כטיוטה (אפורים), ולא פורסמו.' +
         html + '<br><br>כדי לפרסם מסמך: בלשונית "קישורים" מסמנים לו וי למש"קיות ו/או למנה"דים.<br>' +
+        'מסמך שלא רוצים: מוחקים את השורה שלו. הוא לא יוצע שוב.<br>' +
         '<a href="' + SpreadsheetApp.getActiveSpreadsheet().getUrl() + '">פתיחת הגיליון</a></div>'
     });
   } catch (err) {}
