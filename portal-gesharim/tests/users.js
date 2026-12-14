@@ -28,14 +28,17 @@ let seed=12345;const rnd=n=>{seed=(seed*1103515245+12345)&0x7fffffff;return seed
   const file='p_'+(id%7===0?'big':role)+'.html';
   await p.goto('file://'+process.cwd()+'/'+file);await p.waitForTimeout(150);
   const mobile=dev.viewport.width<=700;
+  // סרגל הסינון מוצג רק בלשונית "כל המסמכים"
+  const toAll=async()=>{if(await p.evaluate(()=>document.querySelector('.tools').hidden)){await p.click('[data-tab=all]');await p.waitForTimeout(100)}};
   const acts=[
+   async()=>{await p.click('[data-tab='+(rnd(2)?'home':'all')+']');await p.waitForTimeout(100)},
    async()=>{const w=WORDS[rnd(WORDS.length)];await p.fill('#q',w);await p.waitForTimeout(200)},
    async()=>{await p.fill('#q','');await p.waitForTimeout(160)},
    async()=>{const n=await p.$$eval('.pill',x=>x.length);if(n){await p.locator('.pill').nth(rnd(n)).click({force:true})}},
    async()=>{const n=await p.$$eval('[data-act=fav]',x=>x.length);if(n)await p.locator('[data-act=fav]').nth(rnd(n)).click({force:true})},
-   async()=>{const o=await p.$$eval('#ftype option',x=>x.map(e=>e.value));await p.selectOption('#ftype',o[rnd(o.length)])},
-   async()=>{await p.selectOption('#fsort',['sheet','az','new','top'][rnd(4)])},
-   async()=>{await p.click('[data-view='+(rnd(2)?'list':'grid')+']',{force:true})},
+   async()=>{await toAll();const o=await p.$$eval('#ftype option',x=>x.map(e=>e.value));await p.selectOption('#ftype',o[rnd(o.length)])},
+   async()=>{await toAll();await p.selectOption('#fsort',['sheet','az','new','top'][rnd(4)])},
+   async()=>{await toAll();await p.click('[data-view='+(rnd(2)?'list':'grid')+']',{force:true})},
    async()=>{await p.evaluate(y=>window.scrollTo({top:y,behavior:'instant'}),rnd(6000));await p.waitForTimeout(60)},
    async()=>{const n=await p.$$eval('[data-act=report]',x=>x.length);if(!n)return;await p.locator('[data-act=report]').nth(rnd(n)).click({force:true});
      if(rnd(2))await p.click('#rquick button:nth-child('+(1+rnd(4))+')');else await p.fill('#rf textarea','בדיקה '+id);
