@@ -18,7 +18,7 @@ const edge=[
 edge.forEach((e,i)=>D.links.push(Object.assign({a:i%2?'m':'all',p:false,type:'link',isNew:true,isUpd:false,when:Date.now(),v:0,o:'',s:'',x:false,due:'',dueTs:0,dueT:'',rec:''},e)));
 D.cm={'תוכן ושיעורים':{e:'📚',c:''},'אקזיט טיקט':{e:'🎯',c:'#f4cccc'},'זה"ת והכשרות':{e:'🎓',c:'#000000'},'תצפיות ומשוב':{e:'👀',c:'#674ea7'},'נהלים ותפקיד':{e:'',c:'#ffff00'}};
 D.msgs.push({date:'28/10',t:'<b>הודעה</b> חשובה',b:'שורה 1\nשורה 2 <i>x</i>',a:'n',lvl:'important',ts:0});
-const page=(DD,r)=>PAGE.replace('__DATA__',()=>JSON.stringify(DD).replace(/</g,'\\u003c')).replace('__ROLE__',r).replace(/__TITLE__/g,'פורטל גשרים מדמ"ח');
+const page=(DD,r)=>PAGE.replace('__DATA__',()=>JSON.stringify(DD).replace(/</g,'\\u003c')).replace('__ROLE__',r).replace('__ADM__','').replace('__BASE__','https://script.google.com/x/exec').replace(/__TITLE__/g,'פורטל גשרים מדמ"ח');
 for(const r of ['m','n','all'])fs.writeFileSync('p_'+r+'.html',page(D,r));
 // 300 מסמכים
 const B=JSON.parse(JSON.stringify(D));const types=['doc','slides','sheet','form','folder','file','link'];const cats=D.cats.concat(['כללי']);
