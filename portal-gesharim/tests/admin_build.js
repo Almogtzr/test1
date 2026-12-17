@@ -16,6 +16,7 @@ items[2].due=new Date(now-3*day).toISOString().slice(0,10);items[3].rec='כל ש
 const folders=['ניהול הדרכה / תצפיות','ניהול הדרכה / תצפיות','שיחות אישיות','נשר','תוכן / שנה א / מפגשים','תוכן / שנה ב','אקזיט טיקט','(תיקייה ראשית)'];
 const names=['טופס תצפית מש"קית','ניטור תצפיות תשפ"ז','טבלת שיחות אישיות','מעקב מניעת נשר','מפגש 3 - מבוא לאלגוריתמים','מפגש 4 - מבוא לאלגוריתמים','מחוון אקזיט טיקט שנה ב','סיכום ישיבת צוות','רשימת בתי ספר תשפ"ז','מצגת פתיחת שנה','דף עזר למורה','לוח זמנים שנתי'];
 for(let i=0;i<34;i++)add({t:names[i%names.length]+(i>=names.length?' ('+Math.floor(i/names.length)+')':''),type:['doc','sheet','slides','doc','slides','slides','doc','doc','sheet','slides','doc','sheet'][i%12],f:folders[i%folders.length],add:now-(i%10)*day-i*36e5,upd:now-i*day});
+items.forEach(it=>{if(!it.m&&!it.n)it.sg=it.f==='נשר'?{rec:'m',c:'שיחות אישיות ומניעת נשירה',s:'',a:'n',why:'חלק כבר בפורטל, לבדוק כפילויות',def:false}:it.f==='אקזיט טיקט'?{rec:'n',c:'',s:'',a:'',why:'תיקיית בית ספר משנה שעברה',def:false}:{rec:'m',c:'כללי',s:'',a:'all',why:'',def:true}});
 // כפילויות
 add({t:'עותק של טופס תצפית מש"קית',type:'doc',f:'ניהול הדרכה / תצפיות',add:now-2*day});
 add({t:'ניטור תצפיות תשפ"ו',type:'sheet',f:'ארכיון ישן',add:now-200*day,upd:now-300*day});

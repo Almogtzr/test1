@@ -25,7 +25,7 @@ function setupEnv(user){
   env.g.Utilities.getUuid=()=>{uu++;return ('0123abcd-'+uu+'-4fe5-a6b7-89'+uu).padEnd(36,'f')};
   env.g.Session.getActiveUser=()=>({getEmail:()=>user||''});
   const names=Object.keys(env.g);
-  const A=new Function(...names,src+';return {adminData,adminApply,adminDupOk,adminScan,adminKey_,isAdmin_,doGet,showAdminLink,resetAdminKey,lastLinkRow_,safeUrl_}')(...names.map(n=>env.g[n]));
+  const A=new Function(...names,src+';return {adminData,adminApply,adminDupOk,adminScan,adminKey_,isAdmin_,doGet,showAdminLink,resetAdminKey,nextLinkRow_,safeUrl_}')(...names.map(n=>env.g[n]));
   return {env,A,L:env.sheets['קישורים']};
 }
 
@@ -57,6 +57,10 @@ ok(d.items.find(x=>x.t==='לא רלוונטי').ig===true,'"לא לפורטל" �
 ok(d.items.find(x=>x.t==='מפורסם').lv>0&&d.items[0].o==='אלמוג'&&d.items[0].s==="שנה א'",'צפייה אחרונה, אחראי ותת-קטגוריה');
 ok(d.cats.join()==='תוכן,נהלים'&&d.owners.join()==='אלמוג,דנה','קטגוריות ואחראים מההגדרות',[d.cats,d.owners]);
 ok(JSON.stringify(d).indexOf(key)<0,'המפתח לא חוזר בנתונים');
+ok(B.sg&&B.sg.def===true&&d.items.find(x=>x.t==='מפורסם').sg===null,'הצעת מיון לטיוטה (ברירת מחדל), ולא למפורסם',B.sg);
+{const L0=env.sheets['קישורים'];L0.push(row({0:'ערכת שיח למשקית',1:U('F'),3:false,4:false,19:'איתור ומיון / כלים'}));
+ const f=A.adminData(key).items.find(x=>x.t==='ערכת שיח למשקית');
+ ok(f.sg&&f.sg.rec==='y'&&f.sg.c==='איתור ומיון'&&f.sg.a==='all'&&!f.sg.def,'כללי המיון: איתור ומיון למש"קית = מומלץ, לשניהם',f.sg);L0.pop();}
 
 // ---- פעולות
 let r=A.adminApply(key,[{k:'pub',r:3,u:U('B'),a:'m',c:'נהלים',s:'אקזיט'}]);
@@ -139,6 +143,6 @@ ok(A.safeUrl_("https://x/'+alert(1)+'")===''&&A.safeUrl_('https://script.google.
 
 // ---- הוספה אחרי השורה האחרונה האמיתית (לא אחרי תיבות סימון ריקות)
 ({env,A,L}=setupEnv(''));
-ok(A.lastLinkRow_({getLastRow:()=>L.length,getRange:(r,c,n,m)=>({getValues:()=>L.slice(r-1,r-1+n).map(x=>x.slice(c-1,c-1+m))})})===6,'השורה האחרונה עם מסמך (6), לא 8');
+ok(A.nextLinkRow_({getLastRow:()=>L.length,getRange:(r,c,n,m)=>({getValues:()=>L.slice(r-1,r-1+n).map(x=>x.slice(c-1,c-1+m))})})===7,'השורה הפנויה אחרי המסמך האחרון (7), לא 9');
 
 console.log('\nניהול: '+pass+' עברו, '+fail+' נכשלו');process.exit(fail?1:0);

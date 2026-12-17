@@ -19,7 +19,7 @@ const mkFolder=f=>({getId:()=>f.id,getName:()=>f.name,isTrashed:()=>f.trashed,ge
 const mkFile=x=>({getId:()=>x.id,getName:()=>x.name,getUrl:()=>'https://docs.google.com/document/d/'+x.id+'/edit',getMimeType:()=>x.mime,isTrashed:()=>x.trashed,getTargetId:()=>x.target});
 const H=['כותרת','קישור','קטגוריה','m','n','תיאור','pin','הוספה','צפיות','אחרונה','צm','צn','תגב','שגרה','יום','שעה','אחראי','תת','ארכיון'];
 const env=makeEnv({
- 'קישורים':[H,['ישן','https://docs.google.com/document/d/'+id('DOCOLD')+'/edit','כללי',true,true]],
+ 'קישורים':[H,['ישן','https://docs.google.com/document/d/'+id('DOCOLD')+'/edit','כללי',true,true],...Array.from({length:5},()=>['','','',false,false,'',false])],
  'הגדרות':[['a','b'],['שם','פורטל'],['ימים',14],['דרייב',true],['קישור',''],['תיקייה','https://drive.google.com/drive/folders/'+id('ROOTROOTROOT')],[],[]],
  'בקשות':[['h']]
 });
@@ -27,9 +27,10 @@ env.sheets['הגדרות'][0][6]='🚫';env.sheets['הגדרות'][1][6]='https:
 env.g.MimeType={SHORTCUT:'shortcut'};
 env.g.DriveApp=Object.assign({},env.g.DriveApp,{getFolderById:i=>{const f=all[i];if(!f||!f.subs)throw new Error('no');return mkFolder(f)},getFileById:i=>{const x=all[i];if(!x||x.subs)throw new Error('no');return mkFile(x)}});
 const names=Object.keys(env.g);
-const A=new Function(...names,src+';return {scanDrive_,dailyScan}')(...names.map(n=>env.g[n]));
+const A=new Function(...names,src+';return {scanDrive_,dailyScan,removeEmptyLinkRows_,nextLinkRow_}')(...names.map(n=>env.g[n]));
 let r=A.dailyScan();
-const L=env.sheets['קישורים'],added=L.slice(2).map(x=>x[0]);
+const L=env.sheets['קישורים'],added=L.slice(2).map(x=>x[0]).filter(Boolean);
+ok(L[2][0]!=='','החדשים נכתבים מיד אחרי השורה האחרונה, לא אחרי תיבות סימון ריקות',L.slice(0,4).map(x=>x[0]));
 ok(r.added.length===6,'נוספו 6 מסמכים',added);
 ok(added.includes('DOCROOT')&&added.includes('DOCMANAGE')&&added.includes('DOCEXIT1')&&added.includes('DOCTALK'),'מסמכים מכל התיקיות, כולל שיחות אישיות');
 ok(!added.includes('DOCSECRET'),'תיקייה מוחרגת (פ"ע) לא נסרקת');
@@ -46,6 +47,23 @@ ok(!('pd_n' in env.cache),'הזיכרון הזמני של הפורטל נוקה'
 r=A.dailyScan();
 ok(r.added.length===0&&env.mails.length===1,'ריצה שנייה: אין חדשים ואין מייל');
 ok(/תיקיות/.test(env.props.lastScan),'נרשם זמן הסריקה האחרונה',env.props.lastScan);
+const seen=env.sheets['נסרקו'];
+ok(seen&&seen.length===8,'זיכרון הסריקה: כותרת + 6 שנוספו + 1 שהיה בגיליון',seen&&seen.length);
+// מוחקים שורה של טיוטה שנדחתה ושל מסמך ישן: לא חוזרים בסריקה הבאה
+const del=n=>{const i=L.findIndex(x=>x[0]===n);L.splice(i,1)};
+del('DOCTALK');del('ישן');
+r=A.dailyScan();
+ok(r.added.length===0&&!L.some(x=>x[0]==='DOCTALK'||x[0]==='DOCOLD'),'מסמך שנמחקה השורה שלו לא מוצע שוב',r.added.map(x=>x[0]));
+ok(env.sheets['נסרקו'].length===8,'בלי כפילויות בזיכרון הסריקה');
+// מוחקים מהזיכרון: המסמך מוצע שוב
+seen.splice(seen.findIndex(x=>x[1]==='DOCTALK'),1);
+r=A.dailyScan();
+ok(r.added.length===1&&r.added[0][0]==='DOCTALK','אחרי מחיקה מ"נסרקו" המסמך מוצע שוב');
 env.sheets['הגדרות'][5][1]='https://drive.google.com/drive/folders/'+id('NOPE');
 ok(!!A.scanDrive_().error,'תיקיית סריקה לא תקינה מחזירה הודעת שגיאה');
+// שורות ריקות באמצע (רק תיבות סימון) נמחקות, והנתונים נשארים
+const L2=env.sheets['קישורים'],before=L2.filter(x=>x&&x[1]).length;
+L2.splice(3,0,['','','',false,false,'',false],['','','',false,false,'',false]);
+const rm=A.removeEmptyLinkRows_();
+ok(rm===2&&L2.filter(x=>x&&x[1]).length===before&&L2.slice(1).every(x=>x[1]),'ניקוי שורות ריקות: נמחקו 2 והנתונים נשמרו',rm);
 console.log('\nסריקה: '+pass+' עברו, '+fail+' נכשלו');process.exit(fail?1:0);

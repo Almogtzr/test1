@@ -27,7 +27,9 @@
  *   בלי צבע, הפורטל בוחר צבע לבד.
  * סריקה יומית של הדרייב (6:00): כל קובץ בתיקיית גשרים מדמ"ח (הגדרות B6) שעוד לא בגיליון נוסף כטיוטה,
  *   עם התיקייה שממנה הגיע (עמודה T), ונשלח אליך מייל. תיקיות שלא נסרקות: הגדרות, עמודה G.
- *   לא למחוק שורה של מסמך לא רצוי: אחרת הסריקה תחזיר אותו. משאירים אותה טיוטה (אפורה).
+ *   מסמך מוצע פעם אחת בלבד: מה שלא רוצים, מוחקים את השורה שלו, והסריקה לא תחזיר אותו.
+ *   הזיכרון נשמר בלשונית המוסתרת "נסרקו". כדי שמסמך יוצע שוב, מוחקים את השורה שלו משם.
+ *   ממסך הניהול: "לא לפורטל" משאיר את השורה מסומנת (עמודה U), כדי שאפשר יהיה להחזיר אותה.
  * מסך ניהול (רק לך): תפריט "🔐 מסך ניהול (קישור אישי)". מיון מסמכים, כפילויות, ועריכה, בלי לפתוח את הגיליון.
  * גיבוי שבועי: עותק של הגיליון כל שישי לתיקייה "פורטל גשרים - גיבויים" (נשמרים 8 אחרונים).
  * אין צורך לפרוס מחדש, אלא אם משנים את הקוד.
@@ -37,6 +39,7 @@ var SHEET_LINKS = 'קישורים';
 var SHEET_MSGS = 'הודעות';
 var SHEET_SET = 'הגדרות';
 var SHEET_REQ = 'בקשות';
+var SHEET_SEEN = 'נסרקו';
 
 // ---------------------------------------------------------------- setup
 var SCAN_ROOT_DEFAULT = 'https://drive.google.com/drive/folders/1_PhnrpO-lQ4CjILZUFJ55hcRJKRyRAJK';
@@ -195,16 +198,6 @@ function fillLinkRows_(sh, rg) {
   if (changed) sh.getRange(r0, 8, n, 5).setValues(HL);
 }
 
-// השורה האחרונה עם כותרת או קישור. getLastRow לא מתאים: עמודות הווי (תיבות סימון) ממשיכות עד סוף הגיליון,
-// וגוגל סופרת אותן כשורות מלאות. בלי זה, מסמכים חדשים היו נכתבים מתחת לאלף שורות ריקות.
-function lastLinkRow_(L) {
-  var n = L.getLastRow();
-  if (n < 2) return n;
-  var v = L.getRange(2, 1, n - 1, 2).getValues();
-  for (var i = v.length - 1; i >= 0; i--) if (String(v[i][0]) !== '' || String(v[i][1]) !== '') return i + 2;
-  return 1;
-}
-
 function driveId_(url) {
   var m = String(url).match(/\/d\/([a-zA-Z0-9_-]{20,})/) || String(url).match(/folders\/([a-zA-Z0-9_-]{20,})/) || String(url).match(/[?&]id=([a-zA-Z0-9_-]{20,})/);
   return m ? m[1] : null;
@@ -249,7 +242,7 @@ function importFolder() {
   }
   if (!rows.length) { ui.alert('לא נמצאו קבצים חדשים בתיקייה (כל הקבצים כבר בגיליון).'); return; }
   rows.sort(function (a, b) { return String(a[0]).localeCompare(String(b[0]), 'he'); });
-  L.getRange(lastLinkRow_(L) + 1, 1, rows.length, rows[0].length).setValues(rows);
+  L.getRange(nextLinkRow_(L), 1, rows.length, rows[0].length).setValues(rows);
   clearPortalCache_();
   ui.alert('נוספו ' + rows.length + ' פריטים כטיוטה (אפורים).\nכדי לפרסם: סמנו וי למש"קיות ו/או למנה"דים.');
 }
@@ -375,6 +368,7 @@ function onOpen() {
     .addItem('פתיחת הפורטל', 'openPortal')
     .addItem('📨 בקשות ממתינות' + (pending ? ' (' + pending + ')' : ''), 'openRequests')
     .addItem('🛠️ דיווחים על טעויות' + (issues ? ' (' + issues + ')' : ''), 'openIssues')
+    .addItem('🗂️ מיון טיוטות', 'openReview')
     .addItem('🔎 סריקת הדרייב עכשיו', 'scanNow')
     .addItem('📥 ייבוא קבצים מתיקייה בדרייב', 'importFolder')
     .addItem('📊 דוח צפיות', 'viewsReport')
@@ -633,7 +627,7 @@ function approveRequest_(R, r) {
   var forM = v[5] !== 'מנה"דים', forN = v[5] !== 'מש"קיות';
   // הגיליון מחזיר את הטקסט בלי סימן ההגנה ('), אז מגינים שוב לפני ההעתקה
   var desc = clean_(String(v[6] || '') + (v[1] ? (v[6] ? ' · ' : '') + 'הוצע ע"י ' + v[1] : ''), 400);
-  L.getRange(lastLinkRow_(L) + 1, 1, 1, 13).setValues([[clean_(v[2], 120), v[3], v[4] || 'כללי', forM, forN, desc, false, new Date(), 0, '', 0, 0, v[9] instanceof Date ? v[9] : '']]);
+  L.getRange(nextLinkRow_(L), 1, 1, 13).setValues([[clean_(v[2], 120), v[3], v[4] || 'כללי', forM, forN, desc, false, new Date(), 0, '', 0, 0, v[9] instanceof Date ? v[9] : '']]);
 
   var note = '';
   var id = driveId_(v[3]);
@@ -664,7 +658,8 @@ function authorize() {
 
 // ---------------------------------------------------------------- סריקה יומית של הדרייב
 // עוברת על כל תיקיית גשרים מדמ"ח (ותתי-התיקיות), ומוסיפה כטיוטה כל קובץ שעוד לא בגיליון.
-// קיצור דרך נספר לפי הקובץ שהוא מפנה אליו. תיקיות עצמן לא נוספות. מסמך שיש לו כבר שורה (גם טיוטה) לא נוסף שוב.
+// קיצור דרך נספר לפי הקובץ שהוא מפנה אליו. תיקיות עצמן לא נוספות.
+// מסמך מוצע פעם אחת בלבד: כל מסמך שהיה פעם בגיליון נרשם בלשונית "נסרקו", ולא נוסף שוב גם אם מחקו את השורה שלו.
 var SCAN_HOUR = 6, SCAN_BUDGET_MS = 300000; // גוגל מגבילה ריצה ל-6 דקות. מה שלא הספיק ייסרק בריצה הבאה
 function installScanTrigger_() {
   var has = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'dailyScan'; });
@@ -673,6 +668,7 @@ function installScanTrigger_() {
 
 function dailyScan() {
   var res = scanDrive_();
+  console.log(res.error || ('נוספו ' + res.added.length + ' · ' + res.folders + ' תיקיות' + (res.partial ? ' · חלקי, להריץ שוב' : ' · הושלם')));
   if (res.added.length) notifyScan_(res);
   return res;
 }
@@ -681,7 +677,7 @@ function scanNow() {
   var res = dailyScan(), ui = SpreadsheetApp.getUi();
   if (res.error) { ui.alert('⚠️ ' + res.error); return; }
   ui.alert(res.added.length
-    ? '✅ נוספו ' + res.added.length + ' מסמכים חדשים כטיוטה (אפורים) בלשונית "קישורים".\nכדי לפרסם: מסמנים וי למש"קיות ו/או למנה"דים.' + (res.partial ? '\n\nהסריקה לא הספיקה לעבור על הכל. השאר ייסרק בריצה הבאה.' : '')
+    ? '✅ נוספו ' + res.added.length + ' מסמכים חדשים כטיוטה (אפורים) בלשונית "קישורים".\nכדי לפרסם: מסמנים וי למש"קיות ו/או למנה"דים.\nמסמך שלא רוצים: מוחקים את השורה. הוא לא יוצע שוב.' + (res.partial ? '\n\nהסריקה לא הספיקה לעבור על הכל. השאר ייסרק בריצה הבאה.' : '')
     : '✅ אין מסמכים חדשים. כל מה שבדרייב כבר נמצא בגיליון.' + (res.partial ? '\n(הסריקה לא הספיקה לעבור על הכל.)' : ''));
 }
 
@@ -692,10 +688,17 @@ function scanDrive_() {
   try { root = DriveApp.getFolderById(rootId); } catch (err) { return { added: [], error: 'לא הצלחתי לפתוח את תיקיית הסריקה (הגדרות, B6).' }; }
   var excl = {};
   if (S.getLastRow() > 1) S.getRange(2, 7, S.getLastRow() - 1, 1).getValues().forEach(function (r) { var id = driveId_(r[0]); if (id) excl[id] = 1; });
+  var seenSh = seenSheet_(ss), seen = {}, now = new Date(), seenNew = [];
+  if (seenSh.getLastRow() > 1) seenSh.getRange(2, 1, seenSh.getLastRow() - 1, 1).getValues().forEach(function (r) { if (r[0]) seen[r[0]] = 1; });
   var have = {};
-  if (L.getLastRow() > 1) L.getRange(2, 2, L.getLastRow() - 1, 1).getValues().forEach(function (r) { var id = driveId_(r[0]); if (id) have[id] = 1; });
+  if (L.getLastRow() > 1) L.getRange(2, 1, L.getLastRow() - 1, 2).getValues().forEach(function (r) {
+    var id = driveId_(r[1]);
+    if (!id) return;
+    have[id] = 1;
+    if (!seen[id]) { seen[id] = 1; seenNew.push([id, clean_(String(r[0]), 200), now, '(היה בגיליון)']); }
+  });
 
-  var start = Date.now(), now = new Date(), added = [], queue = [{ f: root, path: '' }], seenFolders = {}, partial = false, folders = 0;
+  var start = Date.now(), added = [], queue = [{ f: root, path: '' }], seenFolders = {}, partial = false, folders = 0;
   seenFolders[root.getId()] = 1;
   while (queue.length) {
     if (Date.now() - start > SCAN_BUDGET_MS) { partial = true; break; }
@@ -719,17 +722,58 @@ function scanDrive_() {
         if (!t || t.isTrashed()) continue;
         id = tid; name = t.getName(); url = t.getUrl();
       }
-      if (have[id]) continue;
-      have[id] = 1;
+      if (have[id] || seen[id]) continue;
+      have[id] = 1; seen[id] = 1;
+      seenNew.push([id, clean_(name, 200), now, cur.path || '(תיקייה ראשית)']);
       added.push([clean_(name, 200), url, '', false, false, '', false, now, 0, '', 0, 0, '', '', '', '', '', '', false, cur.path || '(תיקייה ראשית)']);
     }
   }
   if (added.length) {
-    L.getRange(lastLinkRow_(L) + 1, 1, added.length, 20).setValues(added);
+    L.getRange(nextLinkRow_(L), 1, added.length, 20).setValues(added);
     clearPortalCache_();
   }
+  if (seenNew.length) seenSh.getRange(seenSh.getLastRow() + 1, 1, seenNew.length, 4).setValues(seenNew);
   PropertiesService.getScriptProperties().setProperty('lastScan', fmt_(now, 'dd/MM HH:mm') + ' · ' + folders + ' תיקיות · ' + added.length + ' חדשים' + (partial ? ' · חלקי' : ''));
   return { added: added, partial: partial, folders: folders };
+}
+
+// זיכרון הסריקה: כל מסמך שהוצע או היה בגיליון. מוסתרת, כדי שלא יערכו אותה בטעות
+function seenSheet_(ss) {
+  var sh = ss.getSheetByName(SHEET_SEEN);
+  if (sh) return sh;
+  sh = ss.insertSheet(SHEET_SEEN);
+  sh.getRange(1, 1, 1, 4).setValues([['מזהה בדרייב', 'שם', 'נרשם', 'תיקייה']]);
+  sh.hideSheet();
+  return sh;
+}
+
+// השורה הפנויה הבאה בקישורים. getLastRow לא מתאים: תיבות סימון ריקות (FALSE) נספרות בו כשורות מלאות
+function nextLinkRow_(L) {
+  var n = L.getLastRow();
+  if (n < 2) return 2;
+  var v = L.getRange(2, 1, n - 1, 2).getValues();
+  for (var i = v.length - 1; i >= 0; i--) if (v[i][0] !== '' || v[i][1] !== '') return i + 3;
+  return 2;
+}
+
+// מוחקת שורות ריקות לגמרי (רק תיבות סימון לא מסומנות) שנמצאות בין שורות עם נתונים
+function removeEmptyLinkRows_() {
+  var L = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_LINKS), last = nextLinkRow_(L) - 1;
+  if (last < 3) return 0;
+  var v = L.getRange(2, 1, last - 1, L.getLastColumn()).getValues(), removed = 0, end = -1;
+  var blank = function (row) { return row.every(function (x) { return x === '' || x === false; }); };
+  for (var i = v.length - 1; i >= -1; i--) {
+    if (i >= 0 && blank(v[i])) { if (end < 0) end = i; continue; }
+    if (end >= 0) { L.deleteRows(i + 3, end - i); removed += end - i; end = -1; }
+  }
+  return removed;
+}
+
+// לחיצה אחת אחרי העדכון: הרשאות, טריגרים, ניקוי שורות ריקות, זיכרון הסריקה וסריקה מלאה
+function updateAndScan() {
+  authorize();
+  console.log('שורות ריקות שנמחקו: ' + removeEmptyLinkRows_());
+  return dailyScan();
 }
 
 // מייל אליך בלבד, ורק כשנמצאו מסמכים חדשים
@@ -750,6 +794,7 @@ function notifyScan_(res) {
       htmlBody: '<div dir="rtl" style="font-family:Arial;font-size:15px;line-height:1.6">' +
         'הסריקה היומית מצאה <b>' + res.added.length + '</b> מסמכים שעוד לא היו בפורטל. הם נוספו לגיליון כטיוטה (אפורים), ולא פורסמו.' +
         html + '<br><br>כדי לפרסם מסמך: בלשונית "קישורים" מסמנים לו וי למש"קיות ו/או למנה"דים.<br>' +
+        'מסמך שלא רוצים: מוחקים את השורה שלו. הוא לא יוצע שוב.<br>' +
         '<a href="' + SpreadsheetApp.getActiveSpreadsheet().getUrl() + '">פתיחת הגיליון</a></div>'
     });
   } catch (err) {}
@@ -1133,7 +1178,7 @@ function adminSnapshot_() {
       add: ts(r[7]), v: Number(r[8]) || 0, lv: ts(r[9]), vm: Number(r[10]) || 0, vn: Number(r[11]) || 0,
       due: r[12] instanceof Date ? fmt_(r[12], 'yyyy-MM-dd') : '', rec: String(r[13] || ''), day: String(r[14] || ''), time: String((times[i] || [''])[0] || ''),
       o: String(r[16] || '').trim(), s: String(r[17] || '').trim(), x: r[18] === true, f: String(r[19] || ''), ig: r[20] === true,
-      upd: upd[u] || 0
+      upd: upd[u] || 0, sg: r[3] === true || r[4] === true ? null : reviewSg_(r[19], r[0])
     });
   });
   var cats = [], cm = {}, owners = [];
@@ -1184,6 +1229,13 @@ function adminApply(key, ops) {
   snap.res = res;
   return snap;
 }
+// הצעה לפי כללי המיון (REVIEW_RULES_): המלצה, קטגוריה, תת-קטגוריה וקהל. def = רק כלל ברירת המחדל התאים
+function reviewSg_(folder, title) {
+  var x = reviewSuggest_(folder, title);
+  if (!x) return null;
+  return { rec: x.rec, c: x.cat, s: x.sub, a: x.aud === 'b' ? 'all' : x.aud, why: x.why, def: !x.why && x.cat === 'כללי' && x.rec === 'm' && !x.sub };
+}
+
 function adminRow_(B, r, u) {
   u = String(u || '').trim();
   if (!u) return 0;
@@ -2460,7 +2512,7 @@ function toast(msg,undo){
 
 // ---- מצב
 var TAB=(function(){var h=String(location.hash||'').slice(1);return ['ov','pend','dup','live'].indexOf(h)>-1?h:'ov'})();
-var F={q:'',folder:'',type:'',per:'',sort:'new',view:'wait'};
+var F={q:'',folder:'',type:'',per:'',sort:'new',view:'wait',rec:''};
 var LF={q:'',cat:'',aud:'',flag:'',sort:'sheet',arch:false};
 var DQ='';
 var SEL={},CH={},LIMIT=60,SHOWDISMISSED=false;
@@ -2490,12 +2542,15 @@ function prep(){
 }
 function setN(id,n,hot){var b=$(id);b.textContent=n;b.classList.toggle('hot',!!hot)}
 function sugFor(it){
+  var g=it.sg;
+  if(g&&!g.def&&g.c)return {c:g.c,s:g.s,n:0,rule:1,a:g.a};
   if(SUG[it.f])return SUG[it.f];
   var f=norm(it.f||'');if(!f)return null;
   for(var i=0;i<S.cats.length;i++){var c=norm(S.cats[i]);if(c&&f.indexOf(c)>-1)return {c:S.cats[i],s:'',n:0}}
   return null;
 }
-function choice(it){var k=it.u;if(!CH[k]){var g=sugFor(it);CH[k]={a:'',c:g?g.c:'',s:g?g.s:''}}return CH[k]}
+function choice(it){var k=it.u;if(!CH[k]){var g=sugFor(it);CH[k]={a:(g&&g.a)||'',c:it.c||(g?g.c:''),s:it.s||(g?g.s:'')}}return CH[k]}
+var RECN={y:'✅ מומלץ',m:'🤔 לבדוק',n:'❌ לא מומלץ'},RECC={y:'t-live',m:'t-warn',n:'t-ign'};
 
 // ---- כפילויות: אותו קובץ, עותקים, גרסאות, שמות דומים
 function hsh(s){var h=5381;s=String(s);for(var i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return (h>>>0).toString(36).slice(0,7)}
@@ -2612,6 +2667,7 @@ function pendList(){
   var L=src.filter(function(it){
     if(F.folder&&(it.f||'(בלי תיקייה)')!==F.folder)return false;
     if(F.type&&it.type!==F.type)return false;
+    if(F.rec&&!(it.sg&&!it.sg.def?it.sg.rec===F.rec:F.rec==='m'))return false;
     if(F.per&&!(it.add&&now-it.add<=Number(F.per)*DAY))return false;
     if(q&&norm(it.t+' '+it.f+' '+it.d).indexOf(q)<0)return false;return true});
   var srt={new:function(a,b){return b.add-a.add||a.r-b.r},old:function(a,b){return a.add-b.add||a.r-b.r},az:function(a,b){return a.t.localeCompare(b.t,'he')},
@@ -2620,8 +2676,8 @@ function pendList(){
 }
 function opt(v,l,cur){return '<option value="'+att(v)+'"'+(String(v)===String(cur)?' selected':'')+'>'+esc(l)+'</option>'}
 function rPend(){
-  var src=F.view==='ign'?IGN:PEND,fc={},tc={};
-  src.forEach(function(it){var k=it.f||'(בלי תיקייה)';fc[k]=(fc[k]||0)+1;tc[it.type]=(tc[it.type]||0)+1});
+  var src=F.view==='ign'?IGN:PEND,fc={},tc={},rcn={y:0,m:0,n:0};
+  src.forEach(function(it){var k=it.f||'(בלי תיקייה)';fc[k]=(fc[k]||0)+1;tc[it.type]=(tc[it.type]||0)+1;rcn[it.sg&&!it.sg.def?it.sg.rec:'m']++});
   if(F.folder&&!fc[F.folder])F.folder='';
   var L=pendList();
   var h='<h2>'+(F.view==='ign'?'🚫 הוחלט לא לפרסם':'📥 מחכים למיון')+'</h2><p class="lead">'+(F.view==='ign'
@@ -2631,6 +2687,7 @@ function rPend(){
   h+='<div class="fbar"><label class="q"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="pq" type="search" placeholder="חיפוש לפי שם או תיקייה..." value="'+att(F.q)+'" aria-label="חיפוש"></label>'+
     '<select class="sel" id="pf" aria-label="תיקייה">'+opt('','📁 כל התיקיות',F.folder)+Object.keys(fc).sort(function(a,b){return fc[b]-fc[a]}).map(function(k){return opt(k,k+' ('+fc[k]+')',F.folder)}).join('')+'</select>'+
     '<select class="sel" id="pt" aria-label="סוג">'+opt('','כל הסוגים',F.type)+Object.keys(tc).map(function(k){return opt(k,(TICON[k]||'')+' '+(TNAME[k]||k)+' ('+tc[k]+')',F.type)}).join('')+'</select>'+
+    '<select class="sel" id="pr" aria-label="המלצה">'+opt('','כל ההמלצות',F.rec)+['y','m','n'].map(function(k){return opt(k,RECN[k]+' ('+rcn[k]+')',F.rec)}).join('')+'</select>'+
     '<select class="sel" id="pp" aria-label="מתי נוסף">'+opt('','כל הזמנים',F.per)+opt('1','נוספו היום',F.per)+opt('7','בשבוע האחרון',F.per)+opt('30','בחודש האחרון',F.per)+'</select>'+
     '<select class="sel" id="ps" aria-label="מיון">'+opt('new','חדש קודם',F.sort)+opt('old','ישן קודם',F.sort)+opt('folder','לפי תיקייה',F.sort)+opt('az','א-ב',F.sort)+'</select></div>';
   if(!src.length)return h+'<div class="empty"><div class="e">'+(F.view==='ign'?'🗂️':'🎉')+'</div><p>'+(F.view==='ign'?'אין מסמכים שסומנו "לא לפורטל".':'אין מסמכים שמחכים למיון. הכל מסודר!')+'</p></div>';
@@ -2655,7 +2712,9 @@ function pendItem(it){
     '<select class="sel" data-cat aria-label="קטגוריה">'+catOpts(c.c,'קטגוריה...')+'</select>'+
     '<input class="in" data-sub list="subs" placeholder="תת-קטגוריה" value="'+att(c.s)+'" aria-label="תת-קטגוריה">'+
     '<span class="push"><button type="button" class="b pri" data-op="pub">✓ פרסום</button><button type="button" class="b ghost" data-op="ign">🚫 לא לפורטל</button></span></div>';
-  if(g&&g.c)h+='<div class="sug">💡 הוצע לפי '+(g.n?g.n+' מסמכים מפורסמים מאותה תיקייה':'שם התיקייה')+': <b>'+esc(g.c+(g.s?' › '+g.s:''))+'</b></div>';
+  var rc=it.sg&&!it.sg.def?it.sg:null;
+  if(rc||(g&&g.c))h+='<div class="sug">'+(rc?'<span class="tag '+RECC[rc.rec]+'">'+RECN[rc.rec]+'</span> '+(rc.why?esc(rc.why)+' · ':''):'')+
+    (g&&g.c?'💡 '+(g.rule?'הצעה לפי התיקייה':'הוצע לפי '+(g.n?g.n+' מסמכים מפורסמים מאותה תיקייה':'שם התיקייה'))+': <b>'+esc(g.c+(g.s?' › '+g.s:'')+(g.a?' · '+AUDN[g.a]:''))+'</b>':'')+'</div>';
   return h+'</div></article>';
 }
 
@@ -2720,7 +2779,7 @@ function bulkBar(){
   if(!sel.length){b.hidden=true;document.body.classList.remove('hasbulk');return}
   b.hidden=false;document.body.classList.add('hasbulk');
   if(F.view==='ign'){b.innerHTML='<b>נבחרו '+sel.length+'</b><span class="push"><button type="button" class="b pri" data-bulk="unign">↩️ החזרה למיון</button><button type="button" class="b" data-bulk="clear">ניקוי בחירה</button></span>';return}
-  b.innerHTML='<b>נבחרו '+sel.length+'</b><div class="seg3" role="group" aria-label="למי לפרסם את הנבחרים">'+['m','n','all'].map(function(a){return '<button type="button" data-baud="'+a+'" aria-pressed="'+(BULK.a===a)+'">'+AUDN[a]+'</button>'}).join('')+'</div>'+
+  b.innerHTML='<b>נבחרו '+sel.length+'</b><div class="seg3" role="group" aria-label="למי לפרסם את הנבחרים (בלי בחירה: לפי ההצעה)">'+['m','n','all'].map(function(a){return '<button type="button" data-baud="'+a+'" aria-pressed="'+(BULK.a===a)+'">'+AUDN[a]+'</button>'}).join('')+'</div>'+
     '<select class="sel" id="bc" aria-label="קטגוריה לנבחרים">'+catOpts(BULK.c,'קטגוריה (לפי ההצעה)')+'</select><input class="in" id="bs" list="subs" placeholder="תת-קטגוריה" value="'+att(BULK.s)+'" aria-label="תת-קטגוריה לנבחרים">'+
     '<span class="push"><button type="button" class="b pri" data-bulk="pub">✓ פרסום '+sel.length+'</button><button type="button" class="b" data-bulk="ign">🚫 לא לפורטל</button><button type="button" class="b" data-bulk="clear" aria-label="ניקוי בחירה">✕</button></span>';
 }
@@ -2812,7 +2871,7 @@ main.addEventListener('click',function(e){
 main.addEventListener('change',function(e){
   var t=e.target,id=t.id;
   if(id==='pf'){F.folder=t.value;LIMIT=60;return render()}if(id==='pt'){F.type=t.value;LIMIT=60;return render()}
-  if(id==='pp'){F.per=t.value;LIMIT=60;return render()}if(id==='ps'){F.sort=t.value;return render()}
+  if(id==='pp'){F.per=t.value;LIMIT=60;return render()}if(id==='pr'){F.rec=t.value;LIMIT=60;return render()}if(id==='ps'){F.sort=t.value;return render()}
   if(id==='lc'){LF.cat=t.value;return render()}if(id==='la'){LF.aud=t.value;return render()}if(id==='lfl'){LF.flag=t.value;return render()}
   if(id==='ls'){LF.sort=t.value;return render()}if(id==='larch'){LF.arch=t.checked;return render()}
   if(id==='selall'){pendList().forEach(function(it){if(t.checked)SEL[it.u]=1;else delete SEL[it.u]});return render()}
@@ -2830,17 +2889,17 @@ main.addEventListener('input',function(e){
 });
 $('bulk').addEventListener('click',function(e){
   var b=e.target.closest('button');if(!b)return;
-  if(b.hasAttribute('data-baud')){BULK.a=b.getAttribute('data-baud');return bulkBar()}
+  if(b.hasAttribute('data-baud')){var na=b.getAttribute('data-baud');BULK.a=BULK.a===na?'':na;return bulkBar()}
   var k=b.getAttribute('data-bulk'),sel=pendList().filter(function(it){return SEL[it.u]});
   if(k==='clear'){SEL={};return render()}
   if(!sel.length)return;
   if(k==='unign')return run(sel.map(function(it){return opOf('unign',it)}),'↩️ '+sel.length+' הוחזרו למיון',sel.map(function(it){return opOf('ign',it)}));
   if(k==='ign')return run(sel.map(function(it){return opOf('ign',it)}),'🚫 '+sel.length+' הועברו ל"לא לפורטל"',sel.map(function(it){return opOf('unign',it)}));
   if(k==='pub'){
-    if(!BULK.a)return toast('בחרו למי לפרסם: מש"קיות, מנה"דים או שניהם');
-    var miss=0,ops=sel.map(function(it){var c=BULK.c||choice(it).c;if(!c)miss++;return opOf('pub',it,{a:BULK.a,c:c,s:BULK.s||choice(it).s})});
+    var miss=0,noa=0,ops=sel.map(function(it){var ch=choice(it),c=BULK.c||ch.c,a=BULK.a||ch.a;if(!c)miss++;if(!a)noa++;return opOf('pub',it,{a:a,c:c,s:BULK.s||ch.s})});
+    if(noa)return toast('ל-'+noa+' מסמכים אין קהל. בחרו למי לפרסם בסרגל');
     if(miss)return toast('ל-'+miss+' מסמכים אין קטגוריה. בחרו קטגוריה לכולם בסרגל');
-    run(ops,'✓ '+ops.length+' פורסמו ל'+AUDN[BULK.a],sel.map(function(it){return opOf('draft',it)}));
+    run(ops,'✓ '+ops.length+' פורסמו'+(BULK.a?' ל'+AUDN[BULK.a]:' לפי ההצעות'),sel.map(function(it){return opOf('draft',it)}));
   }
 });
 $('bulk').addEventListener('change',function(e){if(e.target.id==='bc')BULK.c=e.target.value;if(e.target.id==='bs')BULK.s=e.target.value.trim()});
@@ -2849,3 +2908,172 @@ window.addEventListener('hashchange',function(){var h=String(location.hash).slic
 render();
 reload();
 </script></body></html>`;
+
+// ---------------------------------------------------------------- מיון טיוטות
+// מסך בתפריט שמציג את כל הטיוטות מקובצות לפי המלצה, קטגוריה ותת-קטגוריה, עם החלטה לקבוצה שלמה בלחיצה.
+// ההמלצה מחושבת מהתיקייה בדרייב (עמודה T) ומהשם, לפי REVIEW_RULES_ (הכלל הראשון שמתאים קובע).
+// rec: y = מומלץ, m = לבדוק, n = לא מומלץ. aud: b = שניהם, m = מש"קיות, n = מנה"דים.
+var REVIEW_RULES_ = [
+  // לפי השם: כמעט אף פעם לא רלוונטי לפורטל
+  ['', /\(תגובות\)|^מסמך ללא שם|תמלול|^טופס תיעוד|-\d{8}T\d{6}Z/, 'n', '', '', '', 'תגובות לטופס, תמלול או קובץ זמני'],
+  // לפי התיקייה
+  [/תשפ"ו \/ (צפון|דרום)/, null, 'n', '', '', '', 'תיקיית בית ספר משנה שעברה'],
+  [/תובנות - מנהדים/, null, 'n', '', '', '', 'טפסי תיעוד ותוצרים אישיים של מנה"דים מההכשרה'],
+  [/(^| \/ )ארכיון( \/ |$)/, null, 'n', '', '', '', 'ארכיון'],
+  [/מצגות זהת כל השיעורים תשפ"ו/, null, 'n', '', '', '', 'מצגות זה"ת של תשפ"ו (יש גרסאות תשפ"ז)'],
+  [/קבוצות מיקוד ח'|תובנות קבוצות מיקוד|תובנות מתצפיות|תוצרי מנהדים/, null, 'n', '', '', '', 'חומר גלם פנימי'],
+  [/^(קיט שיווק|תמונת עתיד)/, null, 'n', '', '', '', 'כבר בפורטל דרך התיקייה כולה'],
+  [/^(סטטוס גשרים מדמח|פגישות עם המנהדים|מערכת דיגיטלית ודשבורד|שותפים|רשויות)/, null, 'n', '', '', '', 'מסמך ניהול פנימי'],
+  [/^ניהול התוכנית/, null, 'n', '', '', '', 'מסמך ניהול פנימי'],
+  [/^בוטקאמפ 2026 \/ הערכה ומדידה/, null, 'n', '', '', '', 'שאלוני בוטקאמפ שהסתיים'],
+  [/^בוטקאמפ 2026/, /תובנות/, 'n', '', '', '', 'תובנות פנימיות'],
+  [/^בוטקאמפ 2026/, null, 'm', 'זה"ת והכשרות', 'בוטקאמפ', 'n', ''],
+  [/מסמכי לינקים לתלמידים/, null, 'y', 'תוכן ושיעורים', 'קישורים לכל שיעור', 'b', ''],
+  [/מדריכים לקלאסרום|כיתה לדוגמה/, null, 'y', 'נהלים ותפקיד', 'קלאסרום', 'b', ''],
+  [/ספריית ידע/, null, 'y', 'תוכן ושיעורים', 'ספריית ידע', 'b', ''],
+  [/התאמות לזום/, null, 'y', 'תוכן ושיעורים', 'שיעורים מותאמים לזום', 'b', ''],
+  [/זה"ת תשפ"ז \/ שנה א/, /השתבצות|שיבוץ/, 'n', '', '', '', 'שיבוץ פנימי'],
+  [/זה"ת תשפ"ז \/ שנה א/, null, 'y', 'זה"ת והכשרות', 'זה"ת שנה א\'', 'n', ''],
+  [/זה"ת תשפ"ז \/ שנה ב/, null, 'y', 'זה"ת והכשרות', 'זה"ת שנה ב\'', 'n', ''],
+  [/זה"ת תשפ"ז|מצגות לזה"ת תשפ"ז|מחברות קולאבים זהתים/, /שיבוצים|איושי/, 'n', '', '', '', 'שיבוץ פנימי'],
+  [/זה"ת תשפ"ז|מצגות לזה"ת תשפ"ז|מחברות קולאבים זהתים/, null, 'm', 'זה"ת והכשרות', 'זה"ת - כללי', 'n', ''],
+  [/תיקיית מנהדים חנוכה/, null, 'y', 'זה"ת והכשרות', 'יום משימות חנוכה', 'n', ''],
+  [/פריסת שיעורים/, null, 'y', 'תוכן ושיעורים', 'פריסת שיעורים', 'n', ''],
+  [/גאנט מדמ"ח למפקדות/, null, 'm', 'ניהול התוכנית', '', 'n', ''],
+  [/^ניהול הדרכה$/, /בנק שאלות|מילון מושגים/, 'y', 'תוכן ושיעורים', '', 'b', ''],
+  [/^ניהול הדרכה$/, /שיחות אישיות/, 'y', 'שיחות אישיות ומניעת נשירה', '', 'b', ''],
+  [/^הכשרות/, null, 'm', 'זה"ת והכשרות', 'הכשרות', 'n', ''],
+  [/^גשרים מדמח - שטח \/ תשפ"ז/, /גאנט הכשרות/, 'y', 'זה"ת והכשרות', 'הכשרות', 'n', ''],
+  [/^איתור ומיון/, /למשקית|סימולציות|ערכת שיח/, 'y', 'איתור ומיון', '', 'b', ''],
+  [/^איתור ומיון/, null, 'y', 'איתור ומיון', '', 'n', ''],
+  [/^נשר תלמידים/, null, 'm', 'שיחות אישיות ומניעת נשירה', '', 'n', 'חלק כבר בפורטל, לבדוק כפילויות'],
+  [/^סדנאות נוספות \/ נערות/, null, 'y', 'תוכן ושיעורים', 'פדגוגיה מותאמת מגדר', 'b', ''],
+  [/^סדנאות נוספות/, null, 'y', 'תוכן ושיעורים', 'סדנאות נוספות', 'b', ''],
+  [/^יום שיא/, null, 'y', 'תוכן ושיעורים', 'יום שיא', 'b', ''],
+  [/^מדידה והערכה \/ מדידה והערכה של התלמידים/, null, 'y', 'טפסים ושאלונים', 'שאלונים לתלמידים', 'n', ''],
+  [/^מדידה והערכה/, null, 'm', 'טפסים ושאלונים', 'מדידה והערכה', 'n', ''],
+  [/^(חסימות ודרישות מבית ספר|גשרים מדמח תשפ"ז|גשרים מדמח - שטח \/ הכשרת דרייב)/, null, 'y', 'נהלים ותפקיד', '', 'b', ''],
+  [/^מודל מנהד מלמד/, null, 'm', 'נהלים ותפקיד', '', 'n', 'יש כבר "מודל מנה"ד מלמד" בפורטל'],
+  [/^פתיחת שנה מול ביה"ס/, null, 'm', 'שיווק והורים', 'פתיחת שנה', 'n', 'חלק כבר בפורטל'],
+  [/מעקב על פרויקט פיצריה|מסמכי יישום הפיילוט/, null, 'm', 'טפסים ושאלונים', '', 'b', ''],
+  ['', null, 'm', 'כללי', '', 'b', '']
+];
+
+function reviewSuggest_(folder, title) {
+  var f = String(folder || '').replace(/\s+/g, ' ').replace(/ ?\/ ?/g, ' / ').trim(), t = String(title || '');
+  for (var i = 0; i < REVIEW_RULES_.length; i++) {
+    var r = REVIEW_RULES_[i];
+    if (r[0] && !r[0].test(f)) continue;
+    if (r[1] && !r[1].test(t)) continue;
+    return { rec: r[2], cat: r[3], sub: r[4], aud: r[5], why: r[6] };
+  }
+}
+
+// המסך נפתח רק מתפריט הגיליון, ומקבל קוד חד-פעמי לשעתיים. כך אי אפשר לקרוא לפונקציות האלה מאתר הפורטל
+function reviewAllowed_(key) {
+  return !!key && CacheService.getScriptCache().get('rv_' + key) === '1';
+}
+
+function reviewData(key) {
+  if (!reviewAllowed_(key)) throw new Error('המסך פג תוקף. סגרו ופתחו שוב מהתפריט.');
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), L = ss.getSheetByName(SHEET_LINKS), S = ss.getSheetByName(SHEET_SET);
+  var last = nextLinkRow_(L) - 1, items = [];
+  if (last >= 2) L.getRange(2, 1, last - 1, 20).getValues().forEach(function (v) {
+    if (!v[1] || v[3] === true || v[4] === true || v[18] === true) return;
+    var s = reviewSuggest_(v[19], v[0]);
+    items.push({ id: driveId_(v[1]) || String(v[1]), t: String(v[0]), u: String(v[1]), f: String(v[19] || ''),
+      rec: s.rec, cat: v[2] || s.cat, sub: v[17] || s.sub, aud: s.aud, why: s.why });
+  });
+  var cats = S.getLastRow() > 1 ? S.getRange(2, 4, S.getLastRow() - 1, 1).getValues().map(function (x) { return String(x[0]); }).filter(String) : [];
+  return { items: items, cats: cats };
+}
+
+// d: [{id, act:'in'|'out', cat, sub, m, n}]. מאתרים שורה לפי הקישור, כי השורות יכולות לזוז בזמן המיון
+function applyReview(d, key) {
+  if (!reviewAllowed_(key)) throw new Error('המסך פג תוקף. סגרו ופתחו שוב מהתפריט.');
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error('הגיליון עסוק, נסו שוב בעוד רגע');
+  try {
+    var L = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_LINKS), last = nextLinkRow_(L) - 1;
+    if (last < 2) return { inn: 0, out: 0 };
+    var n = last - 1, B = L.getRange(2, 2, n, 1).getValues(), CDE = L.getRange(2, 3, n, 3).getValues(), R = L.getRange(2, 18, n, 1).getValues();
+    var row = {};
+    B.forEach(function (x, i) { var id = driveId_(x[0]) || String(x[0]); if (id && !(id in row)) row[id] = i; });
+    var inn = 0, del = [];
+    (d || []).forEach(function (x) {
+      var i = row[x.id];
+      if (i === undefined) return;
+      if (x.act === 'in' && (x.m || x.n)) {
+        CDE[i] = [clean_(x.cat, 80) || 'כללי', !!x.m, !!x.n];
+        R[i] = [clean_(x.sub, 80)];
+        inn++;
+      } else if (x.act === 'out') del.push(i + 2);
+    });
+    L.getRange(2, 3, n, 3).setValues(CDE);
+    L.getRange(2, 18, n, 1).setValues(R);
+    // מחיקה מלמטה למעלה, ברצפים, כדי שמספרי השורות לא יזוזו באמצע
+    del.sort(function (a, b) { return b - a; });
+    for (var k = 0; k < del.length;) {
+      var top = del[k], cnt = 1;
+      while (k + cnt < del.length && del[k + cnt] === top - cnt) cnt++;
+      L.deleteRows(top - cnt + 1, cnt);
+      k += cnt;
+    }
+    clearPortalCache_();
+    return { inn: inn, out: del.length };
+  } finally { lock.releaseLock(); }
+}
+
+function openReview() {
+  var key = Utilities.getUuid();
+  CacheService.getScriptCache().put('rv_' + key, '1', 7200);
+  SpreadsheetApp.getUi().showModalDialog(HtmlService.createHtmlOutput(REVIEW_PAGE_.replace('__KEY__', key)).setWidth(1100).setHeight(760), '🗂️ מיון טיוטות');
+}
+
+var REVIEW_PAGE_ = '<!DOCTYPE html><html dir="rtl"><head><meta charset="utf-8"><style>' +
+  'body{font-family:Arial,sans-serif;font-size:14px;margin:0;color:#1e293b;background:#f8fafc}' +
+  '#top{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid #e2e8f0;padding:10px 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}' +
+  '.tab{border:1px solid #cbd5e1;background:#fff;border-radius:16px;padding:5px 12px;cursor:pointer;font-size:13px}.tab.on{background:#0f766e;color:#fff;border-color:#0f766e}' +
+  '#save{margin-inline-start:auto;background:#0f766e;color:#fff;border:0;border-radius:8px;padding:8px 16px;font-size:14px;cursor:pointer}#save:disabled{opacity:.5;cursor:default}' +
+  '#sum{font-size:13px;color:#475569}#help{padding:8px 14px;font-size:13px;color:#475569;background:#f1f5f9;line-height:1.6}' +
+  '.g{background:#fff;margin:10px 14px;border:1px solid #e2e8f0;border-radius:10px}' +
+  '.gh{display:flex;gap:8px;align-items:center;padding:9px 12px;cursor:pointer;flex-wrap:wrap}.gh b{font-size:14px}.gh .c{color:#64748b;font-size:12px}' +
+  '.gh .why{color:#94a3b8;font-size:12px}.gb{margin-inline-start:auto;display:flex;gap:6px}' +
+  '.btn{border:1px solid #cbd5e1;background:#fff;border-radius:6px;padding:3px 9px;cursor:pointer;font-size:12px}' +
+  '.btn.in.on{background:#16a34a;color:#fff;border-color:#16a34a}.btn.out.on{background:#dc2626;color:#fff;border-color:#dc2626}.btn.later.on{background:#64748b;color:#fff;border-color:#64748b}' +
+  '.btn.a.on{background:#2563eb;color:#fff;border-color:#2563eb}' +
+  '.it{display:none;border-top:1px solid #f1f5f9;padding:6px 12px;gap:8px;align-items:center;flex-wrap:wrap}.g.open .it{display:flex}' +
+  '.it a{color:#0f172a;text-decoration:none;flex:1 1 260px;min-width:200px}.it a:hover{text-decoration:underline}.it .f{color:#94a3b8;font-size:11px;display:block}' +
+  '.it select,.it input{font-size:12px;padding:3px;border:1px solid #cbd5e1;border-radius:5px}.it input{width:130px}' +
+  '.it.d-out{background:#fef2f2}.it.d-in{background:#f0fdf4}#msg{padding:30px;text-align:center;color:#64748b}' +
+  '</style></head><body><div id="top"><span class="tab on" data-r="y">✅ מומלצים</span><span class="tab" data-r="m">🤔 לבדוק</span><span class="tab" data-r="n">❌ לא מומלצים</span>' +
+  '<span id="sum"></span><button id="save" disabled>שמירה</button></div>' +
+  '<div id="help">בכל קבוצה: <b>✓ הכל נכנס</b> / <b>✗ הכל לא נכנס</b>, או החלטה לכל מסמך. לחיצה על שם פותחת את המסמך בלשונית חדשה. ' +
+  '"נכנס" מפרסם עם הקטגוריה והקהל שבחרתם. "לא נכנס" מוחק את השורה, והסריקה לא תציע אותו שוב. "אח״כ" משאיר טיוטה. אפשר לשמור בכל שלב ולהמשיך אחר כך.</div>' +
+  '<div id="list"><div id="msg">טוען...</div></div><script>' +
+  'var KEY="__KEY__",D,CATS,cur="y",dec={};var REC={y:"✅",m:"🤔",n:"❌"};' +
+  'function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",\'"\':"&quot;"}[c]})}' +
+  'function load(){document.getElementById("list").innerHTML="<div id=msg>טוען...</div>";google.script.run.withSuccessHandler(function(r){D=r.items;CATS=r.cats;dec={};' +
+  'D.forEach(function(x){dec[x.id]={act:x.rec=="y"?"in":x.rec=="n"?"out":"later",cat:x.cat,sub:x.sub,m:x.aud!="n",n:x.aud!="m"}});render()}).withFailureHandler(fail).reviewData(KEY)}' +
+  'function fail(e){document.getElementById("list").innerHTML="<div id=msg>⚠️ "+esc(e.message||e)+"</div>";document.getElementById("save").disabled=false}' +
+  'function groups(){var g={},o=[];D.forEach(function(x){if(x.rec!=cur)return;var k=(x.cat||"")+"|"+(x.sub||"")+"|"+(x.why||"");if(!g[k]){g[k]=[];o.push(k)}g[k].push(x)});return o.map(function(k){return[k,g[k]]})}' +
+  'function opt(v){var c=CATS.slice();if(v&&c.indexOf(v)<0)c.push(v);return c.map(function(x){return"<option"+(x==v?" selected":"")+">"+esc(x)+"</option>"}).join("")}' +
+  'function item(x){var d=dec[x.id];return"<div class=\\"it d-"+d.act+"\\" data-id=\\""+esc(x.id)+"\\"><a href=\\""+esc(x.u)+"\\" target=_blank>"+esc(x.t)+"<span class=f>📁 "+esc(x.f)+"</span></a>"+' +
+  '"<select data-k=cat>"+opt(d.cat)+"</select><input data-k=sub placeholder=\\"תת-קטגוריה\\" value=\\""+esc(d.sub)+"\\">"+' +
+  '"<span class=\\"btn a"+(d.m?" on":"")+"\\" data-k=m>מש״ק</span><span class=\\"btn a"+(d.n?" on":"")+"\\" data-k=n>מנה״ד</span>"+' +
+  '"<span class=\\"btn in"+(d.act=="in"?" on":"")+"\\" data-a=in>✓ נכנס</span><span class=\\"btn out"+(d.act=="out"?" on":"")+"\\" data-a=out>✗ לא</span><span class=\\"btn later"+(d.act=="later"?" on":"")+"\\" data-a=later>אח״כ</span></div>"}' +
+  'function render(){var h=groups().map(function(p,i){var k=p[0].split("|"),xs=p[1];return"<div class=\\"g"+(cur=="n"?"":" open")+"\\" data-g="+i+"><div class=gh><b>"+REC[cur]+" "+esc(k[0]||k[2]||"בלי קטגוריה")+(k[1]?" › "+esc(k[1]):"")+"</b>"+' +
+  '"<span class=c>"+xs.length+" מסמכים</span>"+(k[0]&&k[2]?"<span class=why>"+esc(k[2])+"</span>":"")+"<span class=gb><span class=btn data-ga=in>✓ הכל נכנס</span><span class=btn data-ga=out>✗ הכל לא נכנס</span><span class=btn data-ga=later>אח״כ</span></span></div>"+xs.map(item).join("")+"</div>"}).join("");' +
+  'document.getElementById("list").innerHTML=h||"<div id=msg>אין כאן מסמכים 🎉</div>";sum()}' +
+  'function sum(){var a=0,b=0,c={y:0,m:0,n:0};D.forEach(function(x){c[x.rec]++;var d=dec[x.id];if(d.act=="in"&&(d.m||d.n))a++;if(d.act=="out")b++});' +
+  'document.querySelectorAll(".tab").forEach(function(t){t.innerHTML=t.innerHTML.replace(/ \\(\\d+\\)$/,"")+" ("+c[t.dataset.r]+")";t.classList.toggle("on",t.dataset.r==cur)});' +
+  'document.getElementById("sum").textContent="ייכנסו לפורטל: "+a+" · יימחקו: "+b+" · נשארים טיוטה: "+(D.length-a-b);document.getElementById("save").disabled=!(a||b)}' +
+  'document.getElementById("top").addEventListener("click",function(e){var t=e.target.closest(".tab");if(t){cur=t.dataset.r;render()}});' +
+  'document.getElementById("list").addEventListener("click",function(e){var b=e.target.closest("[data-ga]");if(b){var g=b.closest(".g");g.querySelectorAll(".it").forEach(function(it){dec[it.dataset.id].act=b.dataset.ga});render();return}' +
+  'if(e.target.closest(".gh")){e.target.closest(".g").classList.toggle("open");return}var it=e.target.closest(".it");if(!it)return;var d=dec[it.dataset.id];' +
+  'var a=e.target.closest("[data-a]");if(a){d.act=a.dataset.a;it.outerHTML=item(D.filter(function(x){return x.id==it.dataset.id})[0]);sum();return}' +
+  'var k=e.target.closest("[data-k=m],[data-k=n]");if(k){d[k.dataset.k]=!d[k.dataset.k];k.classList.toggle("on",d[k.dataset.k]);sum()}});' +
+  'document.getElementById("list").addEventListener("change",function(e){var it=e.target.closest(".it");if(it)dec[it.dataset.id][e.target.dataset.k]=e.target.value});' +
+  'document.getElementById("save").onclick=function(){var out=[];D.forEach(function(x){var d=dec[x.id];if(d.act=="out"||(d.act=="in"&&(d.m||d.n)))out.push({id:x.id,act:d.act,cat:d.cat,sub:d.sub,m:d.m,n:d.n})});' +
+  'this.disabled=true;this.textContent="שומר...";var btn=this;google.script.run.withSuccessHandler(function(r){btn.textContent="שמירה";alert("✅ נכנסו לפורטל: "+r.inn+"\\nנמחקו: "+r.out);load()}).withFailureHandler(function(e){btn.textContent="שמירה";fail(e)}).applyReview(out,KEY)};' +
+  'load();</script></body></html>';

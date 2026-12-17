@@ -15,7 +15,7 @@ function makeEnv(init){
     let px;
     px=new Proxy(self,{get:(t,k,rc)=>k in t?t[k]:(()=>rc)});return px}
   function sheet(name){return new Proxy({getName:()=>name,getLastRow:()=>{const d=sheets[name];let n=d.length;while(n>0&&(!d[n-1]||d[n-1].every(x=>x===''||x==null)))n--;return n},
-    getRange:(a,b,c,dd)=>typeof a==='string'?rng(name,2,1,1,1):rng(name,a,b,c,dd),clear(){sheets[name].length=0}},{get:(t,k)=>k in t?t[k]:(()=>chain)})}
+    getRange:(a,b,c,dd)=>typeof a==='string'?rng(name,2,1,1,1):rng(name,a,b,c,dd),clear(){sheets[name].length=0},deleteRows(r,n){sheets[name].splice(r-1,n)},getLastColumn:()=>Math.max(0,...sheets[name].map(x=>(x||[]).length))},{get:(t,k)=>k in t?t[k]:(()=>chain)})}
   const ss={getSheetByName:n=>sheets[n]?sheet(n):null,insertSheet:n=>{sheets[n]=[];return sheet(n)},getUrl:()=>'SHEETURL',setActiveSheet(){},getName:()=>'פורטל',getId:()=>'SSID'};
   const cache={},props={},mails=[],calls={drive:0,cacheGetAll:0};
   const g={
