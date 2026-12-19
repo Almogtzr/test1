@@ -769,10 +769,40 @@ function removeEmptyLinkRows_() {
   return removed;
 }
 
-// לחיצה אחת אחרי העדכון: הרשאות, טריגרים, ניקוי שורות ריקות, זיכרון הסריקה וסריקה מלאה
+// מסמכים שנסרקו ושהשורה שלהם נמחקה (נדחו לפני שהיה "לא לפורטל") חוזרים לגיליון מסומנים "לא לפורטל",
+// כדי שיופיעו במסך הניהול ואפשר יהיה להחזיר אותם. קובץ שנמחק מהדרייב או שאין אליו גישה לא חוזר.
+function restoreRejected_() {
+  ensureColumns_();
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), L = ss.getSheetByName(SHEET_LINKS), seenSh = seenSheet_(ss);
+  if (seenSh.getLastRow() < 2) return { added: 0, gone: 0, partial: false };
+  var have = {}, last = nextLinkRow_(L) - 1;
+  if (last >= 2) L.getRange(2, 2, last - 1, 1).getValues().forEach(function (r) { var id = driveId_(r[0]); if (id) have[id] = 1; });
+  var start = Date.now(), rows = [], gone = 0, partial = false;
+  seenSh.getRange(2, 1, seenSh.getLastRow() - 1, 4).getValues().forEach(function (s) {
+    var id = String(s[0] || '').trim();
+    if (!id || have[id] || partial) return;
+    if (Date.now() - start > SCAN_BUDGET_MS) { partial = true; return; }
+    var f = null;
+    try { f = DriveApp.getFileById(id); if (f.isTrashed()) f = null; } catch (err) { f = null; }
+    if (!f) { gone++; return; }
+    have[id] = 1;
+    var folder = String(s[3] || '') === '(היה בגיליון)' ? '' : String(s[3] || '');
+    var r = [clean_(f.getName(), 200), f.getUrl(), '', false, false, '', false, s[2] instanceof Date ? s[2] : new Date(), 0, '', 0, 0, '', '', '', '', '', '', false, folder, true];
+    rows.push(r);
+  });
+  if (rows.length) {
+    L.getRange(nextLinkRow_(L), 1, rows.length, COL_IGNORE).setValues(rows);
+    clearPortalCache_();
+  }
+  return { added: rows.length, gone: gone, partial: partial };
+}
+
+// לחיצה אחת אחרי העדכון: הרשאות, טריגרים, ניקוי שורות ריקות, החזרת הנדחים ל"לא לפורטל" וסריקה מלאה
 function updateAndScan() {
   authorize();
   console.log('שורות ריקות שנמחקו: ' + removeEmptyLinkRows_());
+  var rr = restoreRejected_();
+  console.log('הוחזרו כ"לא לפורטל": ' + rr.added + ' · נמחקו מהדרייב או בלי גישה: ' + rr.gone + (rr.partial ? ' · חלקי, להריץ שוב' : ''));
   return dailyScan();
 }
 
@@ -2978,8 +3008,8 @@ function reviewData(key) {
   if (!reviewAllowed_(key)) throw new Error('המסך פג תוקף. סגרו ופתחו שוב מהתפריט.');
   var ss = SpreadsheetApp.getActiveSpreadsheet(), L = ss.getSheetByName(SHEET_LINKS), S = ss.getSheetByName(SHEET_SET);
   var last = nextLinkRow_(L) - 1, items = [];
-  if (last >= 2) L.getRange(2, 1, last - 1, 20).getValues().forEach(function (v) {
-    if (!v[1] || v[3] === true || v[4] === true || v[18] === true) return;
+  if (last >= 2) L.getRange(2, 1, last - 1, COL_IGNORE).getValues().forEach(function (v) {
+    if (!v[1] || v[3] === true || v[4] === true || v[18] === true || v[20] === true) return;
     var s = reviewSuggest_(v[19], v[0]);
     items.push({ id: driveId_(v[1]) || String(v[1]), t: String(v[0]), u: String(v[1]), f: String(v[19] || ''),
       rec: s.rec, cat: v[2] || s.cat, sub: v[17] || s.sub, aud: s.aud, why: s.why });
@@ -2988,7 +3018,8 @@ function reviewData(key) {
   return { items: items, cats: cats };
 }
 
-// d: [{id, act:'in'|'out', cat, sub, m, n}]. מאתרים שורה לפי הקישור, כי השורות יכולות לזוז בזמן המיון
+// d: [{id, act:'in'|'out', cat, sub, m, n}]. מאתרים שורה לפי הקישור, כי השורות יכולות לזוז בזמן המיון.
+// 'out' לא מוחק: מסמן "לא לפורטל" (עמודה U), כדי שאפשר יהיה לראות ולהחזיר ממסך הניהול
 function applyReview(d, key) {
   if (!reviewAllowed_(key)) throw new Error('המסך פג תוקף. סגרו ופתחו שוב מהתפריט.');
   var lock = LockService.getScriptLock();
@@ -2997,30 +3028,29 @@ function applyReview(d, key) {
     var L = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_LINKS), last = nextLinkRow_(L) - 1;
     if (last < 2) return { inn: 0, out: 0 };
     var n = last - 1, B = L.getRange(2, 2, n, 1).getValues(), CDE = L.getRange(2, 3, n, 3).getValues(), R = L.getRange(2, 18, n, 1).getValues();
+    var U = L.getRange(2, COL_IGNORE, n, 1).getValues();
     var row = {};
     B.forEach(function (x, i) { var id = driveId_(x[0]) || String(x[0]); if (id && !(id in row)) row[id] = i; });
-    var inn = 0, del = [];
+    var inn = 0, out = 0;
     (d || []).forEach(function (x) {
       var i = row[x.id];
       if (i === undefined) return;
       if (x.act === 'in' && (x.m || x.n)) {
         CDE[i] = [clean_(x.cat, 80) || 'כללי', !!x.m, !!x.n];
         R[i] = [clean_(x.sub, 80)];
+        U[i] = [false];
         inn++;
-      } else if (x.act === 'out') del.push(i + 2);
+      } else if (x.act === 'out') {
+        CDE[i][1] = false; CDE[i][2] = false;
+        U[i] = [true];
+        out++;
+      }
     });
     L.getRange(2, 3, n, 3).setValues(CDE);
     L.getRange(2, 18, n, 1).setValues(R);
-    // מחיקה מלמטה למעלה, ברצפים, כדי שמספרי השורות לא יזוזו באמצע
-    del.sort(function (a, b) { return b - a; });
-    for (var k = 0; k < del.length;) {
-      var top = del[k], cnt = 1;
-      while (k + cnt < del.length && del[k + cnt] === top - cnt) cnt++;
-      L.deleteRows(top - cnt + 1, cnt);
-      k += cnt;
-    }
+    L.getRange(2, COL_IGNORE, n, 1).setValues(U);
     clearPortalCache_();
-    return { inn: inn, out: del.length };
+    return { inn: inn, out: out };
   } finally { lock.releaseLock(); }
 }
 
@@ -3049,7 +3079,7 @@ var REVIEW_PAGE_ = '<!DOCTYPE html><html dir="rtl"><head><meta charset="utf-8"><
   '</style></head><body><div id="top"><span class="tab on" data-r="y">✅ מומלצים</span><span class="tab" data-r="m">🤔 לבדוק</span><span class="tab" data-r="n">❌ לא מומלצים</span>' +
   '<span id="sum"></span><button id="save" disabled>שמירה</button></div>' +
   '<div id="help">בכל קבוצה: <b>✓ הכל נכנס</b> / <b>✗ הכל לא נכנס</b>, או החלטה לכל מסמך. לחיצה על שם פותחת את המסמך בלשונית חדשה. ' +
-  '"נכנס" מפרסם עם הקטגוריה והקהל שבחרתם. "לא נכנס" מוחק את השורה, והסריקה לא תציע אותו שוב. "אח״כ" משאיר טיוטה. אפשר לשמור בכל שלב ולהמשיך אחר כך.</div>' +
+  '"נכנס" מפרסם עם הקטגוריה והקהל שבחרתם. "לא נכנס" מעביר ל"לא לפורטל" (רואים ומחזירים במסך הניהול), והסריקה לא תציע אותו שוב. "אח״כ" משאיר טיוטה. אפשר לשמור בכל שלב ולהמשיך אחר כך.</div>' +
   '<div id="list"><div id="msg">טוען...</div></div><script>' +
   'var KEY="__KEY__",D,CATS,cur="y",dec={};var REC={y:"✅",m:"🤔",n:"❌"};' +
   'function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",\'"\':"&quot;"}[c]})}' +
@@ -3067,7 +3097,7 @@ var REVIEW_PAGE_ = '<!DOCTYPE html><html dir="rtl"><head><meta charset="utf-8"><
   'document.getElementById("list").innerHTML=h||"<div id=msg>אין כאן מסמכים 🎉</div>";sum()}' +
   'function sum(){var a=0,b=0,c={y:0,m:0,n:0};D.forEach(function(x){c[x.rec]++;var d=dec[x.id];if(d.act=="in"&&(d.m||d.n))a++;if(d.act=="out")b++});' +
   'document.querySelectorAll(".tab").forEach(function(t){t.innerHTML=t.innerHTML.replace(/ \\(\\d+\\)$/,"")+" ("+c[t.dataset.r]+")";t.classList.toggle("on",t.dataset.r==cur)});' +
-  'document.getElementById("sum").textContent="ייכנסו לפורטל: "+a+" · יימחקו: "+b+" · נשארים טיוטה: "+(D.length-a-b);document.getElementById("save").disabled=!(a||b)}' +
+  'document.getElementById("sum").textContent="ייכנסו לפורטל: "+a+" · לא לפורטל: "+b+" · נשארים טיוטה: "+(D.length-a-b);document.getElementById("save").disabled=!(a||b)}' +
   'document.getElementById("top").addEventListener("click",function(e){var t=e.target.closest(".tab");if(t){cur=t.dataset.r;render()}});' +
   'document.getElementById("list").addEventListener("click",function(e){var b=e.target.closest("[data-ga]");if(b){var g=b.closest(".g");g.querySelectorAll(".it").forEach(function(it){dec[it.dataset.id].act=b.dataset.ga});render();return}' +
   'if(e.target.closest(".gh")){e.target.closest(".g").classList.toggle("open");return}var it=e.target.closest(".it");if(!it)return;var d=dec[it.dataset.id];' +
@@ -3075,5 +3105,5 @@ var REVIEW_PAGE_ = '<!DOCTYPE html><html dir="rtl"><head><meta charset="utf-8"><
   'var k=e.target.closest("[data-k=m],[data-k=n]");if(k){d[k.dataset.k]=!d[k.dataset.k];k.classList.toggle("on",d[k.dataset.k]);sum()}});' +
   'document.getElementById("list").addEventListener("change",function(e){var it=e.target.closest(".it");if(it)dec[it.dataset.id][e.target.dataset.k]=e.target.value});' +
   'document.getElementById("save").onclick=function(){var out=[];D.forEach(function(x){var d=dec[x.id];if(d.act=="out"||(d.act=="in"&&(d.m||d.n)))out.push({id:x.id,act:d.act,cat:d.cat,sub:d.sub,m:d.m,n:d.n})});' +
-  'this.disabled=true;this.textContent="שומר...";var btn=this;google.script.run.withSuccessHandler(function(r){btn.textContent="שמירה";alert("✅ נכנסו לפורטל: "+r.inn+"\\nנמחקו: "+r.out);load()}).withFailureHandler(function(e){btn.textContent="שמירה";fail(e)}).applyReview(out,KEY)};' +
+  'this.disabled=true;this.textContent="שומר...";var btn=this;google.script.run.withSuccessHandler(function(r){btn.textContent="שמירה";alert("✅ נכנסו לפורטל: "+r.inn+"\\nלא לפורטל: "+r.out);load()}).withFailureHandler(function(e){btn.textContent="שמירה";fail(e)}).applyReview(out,KEY)};' +
   'load();</script></body></html>';
