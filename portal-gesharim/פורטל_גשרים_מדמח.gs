@@ -2483,6 +2483,7 @@ body.hasbulk #toast{bottom:96px}
 <nav class="tabs" aria-label="לשוניות ניהול"><div class="wrap" id="tabs">
   <button type="button" class="tab" data-tab="ov">📊 סקירה</button>
   <button type="button" class="tab" data-tab="pend">📥 מחכים למיון <b id="n-pend">·</b></button>
+  <button type="button" class="tab" data-tab="ign">🚫 נדחו <b id="n-ign">·</b></button>
   <button type="button" class="tab" data-tab="dup">🔁 כפילויות ודומים <b id="n-dup">·</b></button>
   <button type="button" class="tab" data-tab="live">📄 בפורטל עכשיו <b id="n-live">·</b></button>
 </div></nav>
@@ -2541,7 +2542,7 @@ function toast(msg,undo){
 }
 
 // ---- מצב
-var TAB=(function(){var h=String(location.hash||'').slice(1);return ['ov','pend','dup','live'].indexOf(h)>-1?h:'ov'})();
+var TAB=(function(){var h=String(location.hash||'').slice(1);return ['ov','pend','ign','dup','live'].indexOf(h)>-1?h:'ov'})();
 var F={q:'',folder:'',type:'',per:'',sort:'new',view:'wait',rec:''};
 var LF={q:'',cat:'',aud:'',flag:'',sort:'sheet',arch:false};
 var DQ='';
@@ -2566,7 +2567,7 @@ function prep(){
   $('subs').innerHTML=SUBS.map(function(s){return '<option value="'+att(s)+'">'}).join('');
   GROUPS=dupGroups();
   var nd=GROUPS.filter(function(g){return !g.hid}).length;
-  setN('n-pend',PEND.length,PEND.length>0);setN('n-dup',nd,nd>0);setN('n-live',LIVE.filter(function(it){return !it.x}).length,false);
+  setN('n-pend',PEND.length,PEND.length>0);setN('n-ign',IGN.length,false);setN('n-dup',nd,nd>0);setN('n-live',LIVE.filter(function(it){return !it.x}).length,false);
   $('lsheet').href=S.sheet+(S.gid.links?'#gid='+S.gid.links:'');$('lportal').href=S.portal||BASE;
   $('sub').textContent=S.title+(S.lastScan?' · סריקה אחרונה: '+S.lastScan:'');
 }
@@ -2642,11 +2643,12 @@ function stTag(it){var s=stat(it);
   return (it.x?'<span class="tag t-arch">🗄️ ארכיון</span>':'')+'<span class="tag t-live">✓ בפורטל · '+AUDN[audOf(it)]+'</span>'}
 function catOpts(sel,ph){var cs=S.cats.slice();if(sel&&cs.indexOf(sel)<0)cs.push(sel);
   return (ph?'<option value="">'+esc(ph)+'</option>':'')+cs.map(function(c){var e=(S.cm[c]||{}).e;return '<option value="'+att(c)+'"'+(c===sel?' selected':'')+'>'+esc((e?e+' ':'')+c)+'</option>'}).join('')}
-function setTab(t){TAB=t;try{history.replaceState(null,'','#'+t)}catch(e){}render();window.scrollTo({top:0})}
+function setTab(t){if(t!==TAB&&(t==='ign'||TAB==='ign')){SEL={};LIMIT=60}TAB=t;try{history.replaceState(null,'','#'+t)}catch(e){}render();window.scrollTo({top:0})}
 function render(){
   [].forEach.call(document.querySelectorAll('.tab'),function(b){if(b.getAttribute('data-tab')===TAB)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
   if(!S)return;
-  var h=TAB==='pend'?rPend():TAB==='dup'?rDup():TAB==='live'?rLive():rOv();
+  F.view=TAB==='ign'?'ign':'wait';
+  var h=TAB==='pend'||TAB==='ign'?rPend():TAB==='dup'?rDup():TAB==='live'?rLive():rOv();
   $('main').innerHTML=h;
   bulkBar();
 }
@@ -2668,6 +2670,7 @@ function rOv(){
   function klink(n,l,s,href,col){return '<a class="kpi" href="'+att(href)+'" target="_blank" rel="noopener" style="--k:'+col+'"><span class="n">'+n+'</span><span class="l">'+l+'</span><small>'+s+'</small></a>'}
   var h='<div class="kpis">'+
     kpi(PEND.length,'📥 מחכים למיון',wk?wk+' נוספו השבוע':'אין חדשים השבוע','data-go="pend"','#2563eb')+
+    kpi(IGN.length,'🚫 נדחו','נסרקו והוחלט לא לפרסם. אפשר להחזיר','data-go="ign"','#64748b')+
     kpi(live.length,'📄 בפורטל עכשיו','מש"קיות '+m+' · מנה"דים '+n,'data-go="live"','#14b8a6')+
     kpi(nd,'🔁 כפילויות ודומים',nd?'קבוצות לבדיקה':'הכל נקי','data-go="dup"','#d97706')+
     kpi(nflag,'🩺 דורשים טיפול','בתוך מה שבפורטל','data-go="live" data-flag="any"','#7c3aed')+
@@ -2710,17 +2713,16 @@ function rPend(){
   src.forEach(function(it){var k=it.f||'(בלי תיקייה)';fc[k]=(fc[k]||0)+1;tc[it.type]=(tc[it.type]||0)+1;rcn[it.sg&&!it.sg.def?it.sg.rec:'m']++});
   if(F.folder&&!fc[F.folder])F.folder='';
   var L=pendList();
-  var h='<h2>'+(F.view==='ign'?'🚫 הוחלט לא לפרסם':'📥 מחכים למיון')+'</h2><p class="lead">'+(F.view==='ign'
-    ?'מסמכים שסימנת "לא לפורטל". הם נשארים בגיליון כדי שהסריקה לא תחזיר אותם. אפשר להחזיר כל אחד למיון.'
+  var h='<h2>'+(F.view==='ign'?'🚫 נדחו':'📥 מחכים למיון')+'</h2><p class="lead">'+(F.view==='ign'
+    ?'מסמכים שנסרקו והוחלט לא להכניס לפורטל. הסריקה לא תציע אותם שוב. אפשר להחזיר כל מסמך למיון, או לבחור קהל וקטגוריה ולפרסם אותו ישר מכאן.'
     :'כל מה שבדרייב ועוד לא בפורטל. בוחרים למי, קטגוריה, ולוחצים "פרסום". מה שלא רלוונטי: "לא לפורטל", והסריקה לא תציע אותו שוב.')+'</p>';
-  h+='<div class="subt"><div class="seg3" role="group" aria-label="תצוגה"><button type="button" data-view="wait" aria-pressed="'+(F.view==='wait')+'">מחכים ('+PEND.length+')</button><button type="button" data-view="ign" aria-pressed="'+(F.view==='ign')+'">לא לפורטל ('+IGN.length+')</button></div></div>';
   h+='<div class="fbar"><label class="q"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="pq" type="search" placeholder="חיפוש לפי שם או תיקייה..." value="'+att(F.q)+'" aria-label="חיפוש"></label>'+
     '<select class="sel" id="pf" aria-label="תיקייה">'+opt('','📁 כל התיקיות',F.folder)+Object.keys(fc).sort(function(a,b){return fc[b]-fc[a]}).map(function(k){return opt(k,k+' ('+fc[k]+')',F.folder)}).join('')+'</select>'+
     '<select class="sel" id="pt" aria-label="סוג">'+opt('','כל הסוגים',F.type)+Object.keys(tc).map(function(k){return opt(k,(TICON[k]||'')+' '+(TNAME[k]||k)+' ('+tc[k]+')',F.type)}).join('')+'</select>'+
     '<select class="sel" id="pr" aria-label="המלצה">'+opt('','כל ההמלצות',F.rec)+['y','m','n'].map(function(k){return opt(k,RECN[k]+' ('+rcn[k]+')',F.rec)}).join('')+'</select>'+
     '<select class="sel" id="pp" aria-label="מתי נוסף">'+opt('','כל הזמנים',F.per)+opt('1','נוספו היום',F.per)+opt('7','בשבוע האחרון',F.per)+opt('30','בחודש האחרון',F.per)+'</select>'+
     '<select class="sel" id="ps" aria-label="מיון">'+opt('new','חדש קודם',F.sort)+opt('old','ישן קודם',F.sort)+opt('folder','לפי תיקייה',F.sort)+opt('az','א-ב',F.sort)+'</select></div>';
-  if(!src.length)return h+'<div class="empty"><div class="e">'+(F.view==='ign'?'🗂️':'🎉')+'</div><p>'+(F.view==='ign'?'אין מסמכים שסומנו "לא לפורטל".':'אין מסמכים שמחכים למיון. הכל מסודר!')+'</p></div>';
+  if(!src.length)return h+'<div class="empty"><div class="e">'+(F.view==='ign'?'🗂️':'🎉')+'</div><p>'+(F.view==='ign'?'אין מסמכים שנדחו.':'אין מסמכים שמחכים למיון. הכל מסודר!')+'</p></div>';
   if(!L.length)return h+'<div class="empty"><div class="e">🔍</div><p>אין תוצאות לסינון הזה.</p></div>';
   var nsel=L.filter(function(it){return SEL[it.u]}).length;
   h+='<div class="subt"><label class="allck"><input type="checkbox" id="selall"'+(nsel&&nsel===L.length?' checked':'')+'> בחירת כל '+L.length+' המוצגים</label><span class="cnt">'+L.length+' מתוך '+src.length+'</span></div>';
@@ -2736,12 +2738,11 @@ function rPend(){
 function pendItem(it){
   var on=!!SEL[it.u],k=att(it.r+'|'+it.u),meta='<div class="meta"><span>📁 '+esc(it.f||'(בלי תיקייה)')+'</span><span>'+(TICON[it.type]||'')+' '+(TNAME[it.type]||'')+'</span>'+(it.add?'<span>נוסף '+esc(ago(it.add))+'</span>':'')+(it.upd?'<span>עודכן בדרייב '+esc(ago(it.upd))+'</span>':'')+(it.ok?'':'<span class="tag t-ign">⚠️ קישור לא תקין</span>')+'</div>';
   var h='<article class="it'+(on?' on':'')+'" data-k="'+k+'"><label class="ck"><input type="checkbox" data-sel'+(on?' checked':'')+' aria-label="בחירה: '+att(it.t)+'"></label>'+thumb(it)+'<div>'+link(it)+meta;
-  if(F.view==='ign')return h+'<div class="ctl"><button type="button" class="b" data-op="unign">↩️ החזרה למיון</button></div></div></article>';
   var c=choice(it),g=sugFor(it);
   h+='<div class="ctl"><div class="seg3" role="group" aria-label="למי לפרסם">'+['m','n','all'].map(function(a){return '<button type="button" data-aud="'+a+'" aria-pressed="'+(c.a===a)+'">'+AUDN[a]+'</button>'}).join('')+'</div>'+
     '<select class="sel" data-cat aria-label="קטגוריה">'+catOpts(c.c,'קטגוריה...')+'</select>'+
     '<input class="in" data-sub list="subs" placeholder="תת-קטגוריה" value="'+att(c.s)+'" aria-label="תת-קטגוריה">'+
-    '<span class="push"><button type="button" class="b pri" data-op="pub">✓ פרסום</button><button type="button" class="b ghost" data-op="ign">🚫 לא לפורטל</button></span></div>';
+    '<span class="push"><button type="button" class="b pri" data-op="pub">✓ פרסום</button>'+(F.view==='ign'?'<button type="button" class="b ghost" data-op="unign">↩️ החזרה למיון</button>':'<button type="button" class="b ghost" data-op="ign">🚫 לא לפורטל</button>')+'</span></div>';
   var rc=it.sg&&!it.sg.def?it.sg:null;
   if(rc||(g&&g.c))h+='<div class="sug">'+(rc?'<span class="tag '+RECC[rc.rec]+'">'+RECN[rc.rec]+'</span> '+(rc.why?esc(rc.why)+' · ':''):'')+
     (g&&g.c?'💡 '+(g.rule?'הצעה לפי התיקייה':'הוצע לפי '+(g.n?g.n+' מסמכים מפורסמים מאותה תיקייה':'שם התיקייה'))+': <b>'+esc(g.c+(g.s?' › '+g.s:'')+(g.a?' · '+AUDN[g.a]:''))+'</b>':'')+'</div>';
@@ -2805,13 +2806,12 @@ function rLive(){
 
 // ---- פעולה על כמה מסמכים
 function bulkBar(){
-  var b=$('bulk'),L=TAB==='pend'?pendList():[],sel=L.filter(function(it){return SEL[it.u]});
+  var b=$('bulk'),L=TAB==='pend'||TAB==='ign'?pendList():[],sel=L.filter(function(it){return SEL[it.u]});
   if(!sel.length){b.hidden=true;document.body.classList.remove('hasbulk');return}
   b.hidden=false;document.body.classList.add('hasbulk');
-  if(F.view==='ign'){b.innerHTML='<b>נבחרו '+sel.length+'</b><span class="push"><button type="button" class="b pri" data-bulk="unign">↩️ החזרה למיון</button><button type="button" class="b" data-bulk="clear">ניקוי בחירה</button></span>';return}
   b.innerHTML='<b>נבחרו '+sel.length+'</b><div class="seg3" role="group" aria-label="למי לפרסם את הנבחרים (בלי בחירה: לפי ההצעה)">'+['m','n','all'].map(function(a){return '<button type="button" data-baud="'+a+'" aria-pressed="'+(BULK.a===a)+'">'+AUDN[a]+'</button>'}).join('')+'</div>'+
     '<select class="sel" id="bc" aria-label="קטגוריה לנבחרים">'+catOpts(BULK.c,'קטגוריה (לפי ההצעה)')+'</select><input class="in" id="bs" list="subs" placeholder="תת-קטגוריה" value="'+att(BULK.s)+'" aria-label="תת-קטגוריה לנבחרים">'+
-    '<span class="push"><button type="button" class="b pri" data-bulk="pub">✓ פרסום '+sel.length+'</button><button type="button" class="b" data-bulk="ign">🚫 לא לפורטל</button><button type="button" class="b" data-bulk="clear" aria-label="ניקוי בחירה">✕</button></span>';
+    '<span class="push"><button type="button" class="b pri" data-bulk="pub">✓ פרסום '+sel.length+'</button>'+(F.view==='ign'?'<button type="button" class="b" data-bulk="unign">↩️ החזרה למיון</button>':'<button type="button" class="b" data-bulk="ign">🚫 לא לפורטל</button>')+'<button type="button" class="b" data-bulk="clear" aria-label="ניקוי בחירה">✕</button></span>';
 }
 
 // ---- ביצוע: קודם בתצוגה (מיד), ואז בשרת. אם יש כמה פעולות ברצף, מקבלים את מצב השרת רק אחרי האחרונה.
@@ -2883,7 +2883,6 @@ main.addEventListener('click',function(e){
   if((b=t.closest('[data-scan]')))return scan();
   if((b=t.closest('[data-go]'))){var g=b.getAttribute('data-go');if(b.hasAttribute('data-flag')){LF.flag=b.getAttribute('data-flag');LF.arch=false}return setTab(g)}
   if((b=t.closest('[data-folder]'))){F.folder=b.getAttribute('data-folder');F.view='wait';return setTab('pend')}
-  if((b=t.closest('[data-view]'))){F.view=b.getAttribute('data-view');SEL={};LIMIT=60;return render()}
   if((b=t.closest('[data-more]'))){LIMIT+=60;return render()}
   if((b=t.closest('[data-showdis]'))){SHOWDISMISSED=!SHOWDISMISSED;return render()}
   if((b=t.closest('[data-selfolder]'))){var fo=b.getAttribute('data-selfolder');pendList().forEach(function(it){if(it.f===fo)SEL[it.u]=1});return render()}
@@ -2933,7 +2932,7 @@ $('bulk').addEventListener('click',function(e){
   }
 });
 $('bulk').addEventListener('change',function(e){if(e.target.id==='bc')BULK.c=e.target.value;if(e.target.id==='bs')BULK.s=e.target.value.trim()});
-window.addEventListener('hashchange',function(){var h=String(location.hash).slice(1);if(['ov','pend','dup','live'].indexOf(h)>-1&&h!==TAB){TAB=h;render()}});
+window.addEventListener('hashchange',function(){var h=String(location.hash).slice(1);if(['ov','pend','ign','dup','live'].indexOf(h)>-1&&h!==TAB){TAB=h;render()}});
 
 render();
 reload();

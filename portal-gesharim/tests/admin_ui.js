@@ -8,7 +8,7 @@ let pass=0,fail=0;const ok=(c,n,x)=>{if(c)pass++;else{fail++;console.log('❌',n
   const p=await (await b.newContext(o)).newPage(),errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error'&&!/thumbnail|ERR_|Failed to load/.test(m.text()))errs.push(m.text())});
   await p.route(/drive\.google\.com|fonts\./,r=>r.abort());
   await p.goto(url);await p.waitForSelector('.kpi');
-  for(const t of ['ov','pend','dup','live']){await p.click('[data-tab='+t+']');await p.waitForTimeout(150);await p.screenshot({path:out+'/'+name+'_'+t+'.png',fullPage:name!=='mob'});}
+  for(const t of ['ov','pend','ign','dup','live']){await p.click('[data-tab='+t+']');await p.waitForTimeout(150);await p.screenshot({path:out+'/'+name+'_'+t+'.png',fullPage:name!=='mob'});}
   ok(!errs.length,name+': אין שגיאות',errs);
   const sw=await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth);ok(sw<=0,name+': אין גלילה לרוחב',sw);
  }
@@ -51,7 +51,7 @@ let pass=0,fail=0;const ok=(c,n,x)=>{if(c)pass++;else{fail++;console.log('❌',n
  await p.selectOption('#pf','');await p.waitForTimeout(100);
  const t2=await p.locator('.it').first().locator('.tt').textContent();
  await p.locator('.it').first().locator('[data-op=ign]').click();await p.waitForTimeout(400);
- await p.click('[data-view=ign]');await p.waitForTimeout(100);
+ await p.click('[data-tab=ign]');await p.waitForTimeout(100);
  ok((await p.$$eval('.it .tt',x=>x.map(y=>y.textContent))).includes(t2),'המסמך מופיע ב"לא לפורטל"');
  await p.locator('.it',{hasText:t2}).locator('[data-op=unign]').click();await p.waitForTimeout(400);
  ok(!(await p.$$eval('.it .tt',x=>x.map(y=>y.textContent))).includes(t2),'החזרה למיון');
@@ -91,7 +91,7 @@ let pass=0,fail=0;const ok=(c,n,x)=>{if(c)pass++;else{fail++;console.log('❌',n
  const axe=fs.readFileSync(require.resolve('axe-core/axe.min.js'),'utf8');
  for(const [name,o] of [['נייד בהיר',{...devices['iPhone 13']}],['מחשב כהה',{viewport:{width:1280,height:900},colorScheme:'dark'}]]){
   const q=await (await b.newContext(o)).newPage();await q.route(/drive\.google\.com|fonts\./,r=>r.abort());await q.goto(url);await q.waitForSelector('.kpi');
-  for(const t of ['ov','pend','dup','live']){await q.click('[data-tab='+t+']');await q.waitForTimeout(150);
+  for(const t of ['ov','pend','ign','dup','live']){await q.click('[data-tab='+t+']');await q.waitForTimeout(150);
    if(t==='pend')await q.locator('.it [data-sel]').first().check();
    await q.addScriptTag({content:axe});
    const r=await q.evaluate(async()=>{const x=await axe.run(document,{runOnly:['wcag2a','wcag2aa']});return x.violations.map(v=>v.id+' x'+v.nodes.length+' '+v.nodes.slice(0,2).map(n=>n.target.join(' ')+' :: '+(n.any[0]&&n.any[0].message||'')).join(' | '))});
