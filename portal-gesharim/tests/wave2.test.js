@@ -228,6 +228,10 @@ function setup(){
   ok(/data-tab="inbox"/.test(A.ADMIN_)&&/data-tab="tools"/.test(A.ADMIN_),'מסך ניהול: לשוניות בקשות וכלים');
   ok(/adminLogin/.test(A.ADMIN_)&&/gesharim_tok/.test(A.ADMIN_)&&/history\.replace/.test(A.ADMIN_),'מסך ניהול: מחליף את המפתח באסימון ומסיר אותו מהכתובת');
   ok(!/st\('gesharim_adm',KEY\)/.test(A.ADMIN_),'המפתח עצמו לא נשמר במכשיר');
+  const fit=new Function(js(A.ADMIN_).match(/var OPT_MAX=46;\n[\s\S]*?\n  return body[^\n]*\}/)[0]+';return fit')();
+  const longPath='גשרים מדמח - שטח / ספריית ידע  / מסמכי לינקים לתלמידים / מסמך לינקים לכל שיעור (27)';
+  ok(fit(longPath).length<=46&&/מסמך לינקים לכל שיעור \(27\)$/.test(fit(longPath))&&fit('קצר (3)')==='קצר (3)','רשימה נפתחת: תווית ארוכה מקוצרת (התיקייה האחרונה והמספר נשמרים)',fit(longPath));
+  ok(fit('x'.repeat(200)).length<=46,'רשימה נפתחת: גם טקסט בלי תיקיות מקוצר');
   const menu=src.match(/function onOpen\(e\) \{[\s\S]*?\n\}/)[0];
   ok((menu.match(/\.addItem\(/g)||[]).length===2,'תפריט הגיליון: 2 פריטים');
 }

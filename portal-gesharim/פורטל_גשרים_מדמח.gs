@@ -1556,7 +1556,7 @@ function adminSnapshot_() {
     hdrOk: headersOk_(), ver: APP_VER, scanQ: Number(props.getProperty('scanQ_n')) > 0
   };
 }
-var APP_VER = 'v16 · גל 2';
+var APP_VER = 'v17 · גל 2';
 
 // Requests and issues for the admin "inbox" tab: everything open, plus what was handled in the last 30 days
 function inboxSnapshot_(ss) {
@@ -2886,7 +2886,7 @@ function setMode(m){SMODE=m;var miss=m==='miss';
   document.getElementById('stl').textContent=miss?'איזה מסמך חסר?':'כותרת המסמך';
   sf.desc.placeholder=miss?'למה צריך אותו, איפה ראית אותו פעם...':'';}
 document.querySelector('.modes').addEventListener('click',function(e){var b=e.target.closest('[data-mode]');if(b)setMode(b.dataset.mode)});
-document.getElementById('scat').innerHTML=(D.cats.length?D.cats:['כללי']).map(function(c){return '<option>'+esc(c)+'</option>'}).join('');
+document.getElementById('scat').innerHTML=(D.cats.length?D.cats:['כללי']).map(function(c){return '<option value="'+esc(c)+'">'+esc(c.length>46?c.slice(0,45)+'…':c)+'</option>'}).join('');
 function openForm(mode){
   sf.hidden=false;document.getElementById('sok').hidden=true;document.getElementById('serr').hidden=true;setMode(mode==='miss'?'miss':'link');
   sf.name.value=store('gesharim_name')||'';
@@ -3373,7 +3373,7 @@ function stTag(it){var s=stat(it);
   if(s==='draft')return '<span class="tag t-draft">📥 מחכה למיון</span>';
   return (it.x?'<span class="tag t-arch">🗄️ ארכיון</span>':'')+'<span class="tag t-live">✓ בפורטל · '+AUDN[audOf(it)]+'</span>'}
 function catOpts(sel,ph){var cs=S.cats.slice();if(sel&&cs.indexOf(sel)<0)cs.push(sel);
-  return (ph?'<option value="">'+esc(ph)+'</option>':'')+cs.map(function(c){var e=(S.cm[c]||{}).e;return '<option value="'+att(c)+'"'+(c===sel?' selected':'')+'>'+esc((e?e+' ':'')+c)+'</option>'}).join('')}
+  return (ph?'<option value="">'+esc(ph)+'</option>':'')+cs.map(function(c){var e=(S.cm[c]||{}).e;return opt(c,(e?e+' ':'')+c,sel)}).join('')}
 function setTab(t){if(t!==TAB&&(t==='ign'||TAB==='ign')){SEL={};LIMIT=60}TAB=t;try{google.script.history.replace(null,{admin:''},t)}catch(e){try{history.replaceState(null,'','#'+t)}catch(e2){}}render();window.scrollTo({top:0});
   if(t==='tools'&&!TS.status&&TOK)tool('status')}
 function render(){
@@ -3455,7 +3455,15 @@ function pendList(){
     folder:function(a,b){return (a.f||'~').localeCompare(b.f||'~','he')||a.t.localeCompare(b.t,'he')}}[F.sort]||function(a,b){return a.r-b.r};
   return L.sort(srt);
 }
-function opt(v,l,cur){return '<option value="'+att(v)+'"'+(String(v)===String(cur)?' selected':'')+'>'+esc(l)+'</option>'}
+// Native dropdown popups are as wide as their longest option; a long Drive path makes the popup run off the screen.
+// Every option label is therefore capped (paths keep their last folders), and the full text stays in the tooltip.
+var OPT_MAX=46;
+function fit(l,n){l=String(l==null?'':l);n=n||OPT_MAX;if(l.length<=n)return l;
+  var m=l.match(/^(.*?)( \(\d+\))?$/),body=m[1],cnt=m[2]||'',room=n-cnt.length-2;
+  if(body.indexOf(' / ')>-1){var seg=body.split(' / '),out=seg.pop();while(seg.length&&(seg[seg.length-1]+' / '+out).length<=room-2)out=seg.pop()+' / '+out;
+    if(out.length<=room)return '… / '+out+cnt;body=out}
+  return body.slice(0,Math.max(8,room))+'…'+cnt}
+function opt(v,l,cur){var s=String(l==null?'':l),f=fit(s);return '<option value="'+att(v)+'"'+(String(v)===String(cur)?' selected':'')+(f!==s?' title="'+att(s)+'"':'')+'>'+esc(f)+'</option>'}
 function rPend(){
   var src=F.view==='ign'?IGN:PEND,fc={},tc={},rcn={y:0,m:0,n:0};
   src.forEach(function(it){var k=it.f||'(בלי תיקייה)';fc[k]=(fc[k]||0)+1;tc[it.type]=(tc[it.type]||0)+1;rcn[it.sg&&!it.sg.def?it.sg.rec:'m']++});
@@ -3661,7 +3669,7 @@ var EIT=null,EAUD='';
 function openEdit(it){
   EIT=it;var f=$('ef');f.t.value=it.t;f.d.value=it.d;f.c.innerHTML=catOpts(it.c,'(בלי קטגוריה)');f.s.value=it.s;
   var os=S.owners.slice();if(it.o&&os.indexOf(it.o)<0)os.push(it.o);
-  f.o.innerHTML='<option value="">(בלי אחראי)</option>'+os.map(function(o){return '<option value="'+att(o)+'"'+(o===it.o?' selected':'')+'>'+esc(o)+'</option>'}).join('');
+  f.o.innerHTML='<option value="">(בלי אחראי)</option>'+os.map(function(o){return opt(o,o,it.o)}).join('');
   f.due.value=it.due||'';f.p.checked=it.p;f.x.checked=it.x;EAUD=audOf(it);markAud();
   $('emsub').innerHTML=link(it)+' · '+(TICON[it.type]||'')+' '+(TNAME[it.type]||'');
   var r=$('erec');r.hidden=!it.rec;if(it.rec){r.textContent='🔁 שגרה: '+it.rec+(it.day?' ביום '+it.day:'')+(it.time?' עד '+it.time:'')+'. את השגרה משנים בגיליון (עמודות N-P).'}
