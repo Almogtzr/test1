@@ -272,6 +272,46 @@ function logClick(url, who) {
   } finally { lock.releaseLock(); }
 }
 
+// ---------------------------------------------------------------- יומן חיפושים
+// נקרא מהפורטל כשחיפוש נעצר: רק הטקסט, הקהל ומספר התוצאות, בלי פרטים מזהים. מסך הניהול מציג מה מחפשים ומה חסר
+var SHEET_SEARCH = 'חיפושים';
+function logSearch(q, who, count) {
+  q = clean_(q, 60);
+  if (q.replace(/^'/, '').length < 2) return;
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return;
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet(), sh = ss.getSheetByName(SHEET_SEARCH);
+    if (!sh) {
+      sh = ss.insertSheet(SHEET_SEARCH);
+      sh.getRange(1, 1, 1, 4).setValues([['זמן', 'חיפוש', 'קהל', 'תוצאות']]);
+      try { sh.hideSheet(); } catch (err) {}
+    }
+    var n = Math.max(0, Math.min(9999, Math.floor(Number(count) || 0)));
+    sh.getRange(sh.getLastRow() + 1, 1, 1, 4).setValues([[new Date(), q, who === 'm' || who === 'n' ? who : 'all', n]]);
+    if (sh.getLastRow() > 5001) sh.deleteRows(2, 1000);
+  } finally { lock.releaseLock(); }
+}
+// סיכום ל-60 הימים האחרונים: הכי מחפשים, וחיפושים שלא מצאו כלום (כנראה חסר מסמך או מילה)
+function searchSummary_(ss) {
+  var sh = ss.getSheetByName(SHEET_SEARCH), out = { total: 0, top: [], zero: [] };
+  if (!sh || sh.getLastRow() < 2) return out;
+  var from = Date.now() - 60 * 864e5, by = {};
+  sh.getRange(2, 1, sh.getLastRow() - 1, 4).getValues().forEach(function (r) {
+    if (!(r[0] instanceof Date) || r[0].getTime() < from) return;
+    var q = String(r[1] || '').replace(/^'/, '').trim(), k = q.toLowerCase();
+    if (!k) return;
+    out.total++;
+    var x = by[k] || (by[k] = { q: q, n: 0, z: 0 });
+    x.n++;
+    if (Number(r[3]) === 0) x.z++;
+  });
+  var all = Object.keys(by).map(function (k) { return by[k]; });
+  out.top = all.slice().sort(function (a, b) { return b.n - a.n; }).slice(0, 8).map(function (x) { return { q: x.q, n: x.n }; });
+  out.zero = all.filter(function (x) { return x.z; }).sort(function (a, b) { return b.z - a.z; }).slice(0, 8).map(function (x) { return { q: x.q, n: x.z }; });
+  return out;
+}
+
 // ---------------------------------------------------------------- דוח הרשאות
 // לכל מסמך מפורסם: בעלים, מי יכול לערוך, ומה השיתוף הכללי. רק קורא, לא משנה כלום.
 // ההמלצה: הצוות בצפייה או בתגובה בלבד, ורק מעטים עורכים. כך אין "כל אחד משנה את המקור".
@@ -1233,7 +1273,7 @@ function adminSnapshot_() {
     title: st.title, items: items, cats: cats, cm: cm, owners: owners, dupOk: dupOk,
     lastScan: props.getProperty('lastScan') || '', pending: pend, issues: iss,
     sheet: ss.getUrl(), gid: { links: gid(SHEET_LINKS), req: gid(SHEET_REQ), iss: gid(SHEET_ISSUES) },
-    portal: portalUrl_(), now: Date.now()
+    portal: portalUrl_(), now: Date.now(), searches: searchSummary_(ss)
   };
 }
 
@@ -1599,6 +1639,27 @@ body.list .meta{margin-top:4px}
 body.list .acts{padding:0 8px 0 6px;align-self:center}
 @media (max-width:600px){body.list .cw{flex-direction:column;align-items:stretch}body.list .acts{padding:0 6px 4px}body.list .dd{display:none}}
 
+/* ---- הקיצורים שלי, אריחי נושאים ומסך "לא נמצא" */
+.qks{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:thin}
+.qk{flex:0 0 auto;max-width:250px;display:flex;align-items:center;gap:9px;min-height:48px;padding:7px 12px 7px 14px;border-radius:13px;background:var(--surface);border:1px solid var(--line);border-inline-start:4px solid var(--k);color:var(--ink);text-decoration:none;font-weight:600;font-size:14px;box-shadow:var(--shadow)}
+.qk .ic{flex:0 0 30px;height:30px;border-radius:9px}.qk .ic svg{width:17px;height:17px}
+.qk .qt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.tile{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-height:100px;padding:14px;border-radius:16px;border:1px solid var(--line);background:var(--ks);color:var(--ink);text-align:start;font:inherit;cursor:pointer;box-shadow:var(--shadow)}
+.tile .te{font-size:28px;line-height:1.1}
+.tile b{color:var(--k);font-size:15.5px;line-height:1.3}
+.tile small{color:var(--muted);font-size:12.5px}
+.qk:hover,.tile:hover{border-color:var(--k)}
+.qk:focus-visible,.tile:focus-visible{outline:3px solid var(--k);outline-offset:2px}
+.nores{max-width:640px;margin:0 auto;text-align:center;color:var(--muted);padding:34px 8px}
+.nores .big{font-size:42px}
+.nores h3{color:var(--ink);margin:6px 0}
+.nores .dym{margin:12px 0;font-size:15.5px}
+.nores .dym button,.nores .nb{font:inherit;cursor:pointer;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:8px 16px;min-height:44px}
+.nores .dym button{color:var(--brand);font-weight:700;border-color:var(--brand)}
+.nores .nbs{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:14px 0 22px}
+.nores .tiles{text-align:start}
+
 /* ---- צבעי קטגוריות (המשתנים נקבעים לכל כרטיס / אזור) */
 .cat{--k:var(--cc);--ks:var(--cs)}
 @media (prefers-color-scheme:dark){.cat{--k:var(--ccd);--ks:var(--csd)}}
@@ -1754,6 +1815,14 @@ function store(k,v){try{if(v===undefined)return localStorage.getItem(k);localSto
 // מועדפים נשמרים בדפדפן של כל משתמשת (לא בגיליון)
 var FAV={};try{FAV=JSON.parse(store('gesharim_fav')||'{}')||{}}catch(e){}
 function saveFav(){store('gesharim_fav',JSON.stringify(FAV))}
+// פתחתי לאחרונה: גם הוא בדפדפן בלבד, עד 8 מסמכים
+var RECENT=[];try{RECENT=JSON.parse(store('gesharim_recent')||'[]')||[]}catch(e){}
+if(!Array.isArray(RECENT))RECENT=[];
+function opened(u){
+  if(!u)return;
+  RECENT=[u].concat(RECENT.filter(function(x){return x!==u})).slice(0,8);store('gesharim_recent',JSON.stringify(RECENT));
+  if(window.google&&google.script&&google.script.run)google.script.run.logClick(u,ROLE0);
+}
 var tt;function toast(s){var t=document.getElementById('toast');t.textContent=s;t.classList.add('show');clearTimeout(tt);tt=setTimeout(function(){t.classList.remove('show')},1900)}
 function copy(u){
   var l=BYU[u],txt=(l?l.t+'\n':'')+u;
@@ -1803,6 +1872,49 @@ function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;
 var FIN={'ך':'כ','ם':'מ','ן':'נ','ף':'פ','ץ':'צ'};
 function norm(s){return String(s).toLowerCase().replace(/["'\x60״׳ְ-ׇ]/g,'').replace(/[ךםןףץ]/g,function(c){return FIN[c]}).replace(/[-–—_.,:;()\/|+]+/g,' ').replace(/\s+/g,' ').trim()}
 function seen(x){return role==='all'||x.a==='all'||x.a===role}
+// עברית: אותיות שימוש בתחילת מילה ("בשיעור", "והמחוון") וטעות הקלדה אחת במילים ארוכות
+var PRE='והבלמשכ';
+function variants(w){var v=[w];if(w.length>=4&&PRE.indexOf(w[0])>-1){v.push(w.slice(1));if(w.length>=5&&PRE.indexOf(w[1])>-1)v.push(w.slice(2))}return v}
+function ed1(a,b){
+  if(a===b)return true;var la=a.length,lb=b.length;if(Math.abs(la-lb)>1)return false;
+  var i=0,j=0,d=0;
+  while(i<la&&j<lb){if(a[i]===b[j]){i++;j++;continue}if(++d>1)return false;if(la>lb)i++;else if(lb>la)j++;else{i++;j++}}
+  return d+(la-i)+(lb-j)<=1;
+}
+function lev(a,b){
+  var m=a.length,n=b.length,p=[],i,j;for(j=0;j<=n;j++)p[j]=j;
+  for(i=1;i<=m;i++){var prev=p[0],c;p[0]=i;for(j=1;j<=n;j++){c=p[j];p[j]=Math.min(p[j]+1,p[j-1]+1,prev+(a[i-1]===b[j-1]?0:1));prev=c}}
+  return p[n];
+}
+function hayOf(l){return l.n||(l.n=norm(l.t+' '+l.d+' '+l.c+' '+(l.s||'')+' '+(l.o||'')))}
+function wordHit(l,w){
+  var hay=hayOf(l);
+  // אות בודדת (כמו "ב" ב"שנה ב") מתאימה רק לתחילת מילה
+  if(w.length<2)return (' '+hay).indexOf(' '+w)>-1;
+  var v=variants(w);for(var i=0;i<v.length;i++)if(hay.indexOf(v[i])>-1)return true;
+  if(w.length<5)return false;
+  var tk=l.tk||(l.tk=hay.split(' ').filter(function(t){return t.length>=4}));
+  for(var k=0;k<tk.length;k++)if(ed1(w,tk[k])||(tk[k].length>w.length&&ed1(w,tk[k].slice(0,w.length))))return true;
+  return false;
+}
+// "אולי התכוונת": לכל מילה, המילה הקרובה ביותר מהמסמכים. ההצעה מוצגת כפי שהמילה כתובה במסמך (עם אותיות סופיות)
+var TOFIN={'כ':'ך','מ':'ם','נ':'ן','פ':'ף','צ':'ץ'};
+function didYouMean(words,V){
+  var voc={};
+  V.forEach(function(l){String(l.t+' '+l.d+' '+l.c+' '+(l.s||'')).split(/\s+/).forEach(function(raw){
+    var k=norm(raw);if(k.length>=3&&k.indexOf(' ')<0&&!voc[k])voc[k]=raw.replace(/^[^\u05D0-\u05EA\w]+|[^\u05D0-\u05EA\w"״'׳]+$/g,'')})});
+  var vs=Object.keys(voc),ch=false,keys=[];
+  var out=words.map(function(w){
+    if(w.length<3||voc[w]){keys.push(w);return voc[w]||w.replace(/[כמנפצ]$/,function(c){return TOFIN[c]})}
+    var best='',bd=w.length>=5?3:2; // עד 2 שינויים במילה של 5 אותיות ומעלה, אחד במילה קצרה
+    vs.forEach(function(t){if(Math.abs(t.length-w.length)>2)return;var d=lev(w,t);if(d<bd){bd=d;best=t}});
+    if(!best){keys.push(w);return w.replace(/[כמנפצ]$/,function(c){return TOFIN[c]})}
+    ch=true;keys.push(best);return voc[best];
+  });
+  if(!ch)return '';
+  var ok=V.some(function(l){return keys.every(function(w){return wordHit(l,w)})});
+  return ok?out.join(' '):'';
+}
 // תג"ב: כמה ימים נשארו (לפי התאריך בדפדפן). null = אין תג"ב
 var T0=new Date();T0.setHours(0,0,0,0);
 // אם הדף נשאר פתוח: שגרה שהמועד שלה עבר עוברת למועד הבא (באותה שעה מקומית), ו"היום" מתעדכן אחרי חצות
@@ -1944,7 +2056,8 @@ function render(){
   roll();
   document.querySelectorAll('.chip').forEach(function(c){c.classList.toggle('on',c.dataset.r===role)});
   var raw=document.getElementById('q').value,q=norm(raw),words=q.split(' ').filter(String);
-  HRE=makeHre(words);FORCE=!!(words.length||FTYPE);ALLC=[];ALLS=[];
+  var hw=[];words.forEach(function(w){hw=hw.concat(variants(w))});
+  HRE=makeHre(hw);FORCE=!!(words.length||FTYPE);ALLC=[];ALLS=[];
   var V=D.links.filter(seen),A=V.filter(function(l){return !l.x});
   var fresh=A.filter(function(l){return l.isNew||l.isUpd}).length,cats={};A.forEach(function(l){cats[l.c]=1});
   var todo=A.filter(isTodo).length;
@@ -1974,13 +2087,16 @@ function render(){
   var L=V.filter(function(l){
     if(FTYPE&&l.type!==FTYPE)return false;
     if(!words.length)return true;
-    var hay=l.n||(l.n=norm(l.t+' '+l.d+' '+l.c+' '+(l.s||'')+' '+(l.o||'')));
-    // אות בודדת (כמו "ב" ב"שנה ב") מתאימה רק לתחילת מילה
-    return words.every(function(w){return w.length>1?hay.indexOf(w)>-1:(' '+hay).indexOf(' '+w)>-1});
+    return words.every(function(w){return wordHit(l,w)});
   });
+  LASTN=L.length;
   if(!L.length){
     pills.innerHTML=tabsHtml();
-    document.getElementById('out').innerHTML='<div class="empty"><div class="big">🔍</div><p>לא נמצאו מסמכים'+(q?' עבור "'+esc(raw)+'"':'')+(FTYPE?' מסוג '+TYPES[FTYPE]:'')+'</p><p>חסר משהו? אפשר להציע מסמך בכפתור למטה.</p></div>';
+    var dym=words.length?didYouMean(words,V):'';
+    document.getElementById('out').innerHTML='<div class="nores"><div class="big" aria-hidden="true">🔍</div><h3>לא נמצאו מסמכים'+(q?' עבור "'+esc(raw)+'"':'')+(FTYPE?' מסוג '+TYPES[FTYPE]:'')+'</h3>'+
+      (dym?'<p class="dym">אולי התכוונת: <button type="button" data-sugq="'+esc(dym)+'">'+esc(dym)+'</button></p>':'<p>אפשר לנסות מילה אחת, או מילה קצרה יותר.</p>')+
+      '<div class="nbs">'+(q||FTYPE?'<button type="button" class="nb" data-clearq>✕ ניקוי החיפוש</button>':'')+'<button type="button" class="nb" data-addform>➕ חסר מסמך? הציעו אותו</button></div>'+
+      (q?'<p>או בוחרים נושא:</p>'+tilesHtml(V.filter(function(l){return !l.x})):'')+'</div>';
     spy();return;
   }
   // בחיפוש מוצגים גם מסמכים מהארכיון (עם תג). בלי חיפוש הם רק באזור הארכיון בתחתית
@@ -2040,6 +2156,34 @@ function hrowNew(l){
     '<div class="hmeta"><span class="tag '+(l.isNew?'new">חדש':'upd">עודכן')+'</span><span>'+ago(l.when)+'</span>'+
     '<span class="catchip" style="'+cvars(l.c)+'">'+(CM[l.c]?CM[l.c].e+' ':'')+esc(l.c)+'</span></div></div></div>';
 }
+// אריחי נושאים: אימוג'י, צבע ומספר מסמכים. לחיצה פותחת את הקטגוריה בכל המסמכים
+function tilesHtml(A){
+  var cs=(D.cats||[]).slice(),n={};
+  A.forEach(function(l){n[l.c]=(n[l.c]||0)+1;if(cs.indexOf(l.c)<0)cs.push(l.c)});
+  cs=cs.filter(function(c){return n[c]});
+  if(!cs.length)return '';
+  return '<div class="tiles">'+cs.map(function(c){
+    return '<button type="button" class="tile cat" data-tile="'+esc(c)+'" style="'+cvars(c)+'"><span class="te" aria-hidden="true">'+(CM[c]?CM[c].e:'📂')+'</span><b>'+esc(c)+'</b><small>'+(n[c]===1?'מסמך אחד':n[c]+' מסמכים')+'</small></button>';
+  }).join('')+'</div>';
+}
+function goCat(c){
+  var q=document.getElementById('q');q.value='';FTYPE='';TAB='all';OPEN[c]=true;render();
+  var el=[].filter.call(document.querySelectorAll('.catsec'),function(s){return s.dataset.t===c})[0];
+  // אחרי מעבר לשונית הדף נבנה מחדש, אז גוללים בפריים הבא ובלי אנימציה (גלילה חלקה נקטעת)
+  requestAnimationFrame(function(){if(el)el.scrollIntoView({block:'start'});else window.scrollTo({top:0})});
+}
+// הקיצורים שלי: מועדפים ומה שפתחו לאחרונה, גלויים במסך הבית (לא מוחבאים בתפריט)
+function mineHtml(A){
+  var by={};A.forEach(function(l){by[l.u]=l});
+  var fav=A.filter(function(l){return FAV[l.u]}),rec=RECENT.map(function(u){return by[u]}).filter(Boolean).slice(0,6);
+  if(!fav.length&&!rec.length)return '';
+  var chip=function(l){var u=esc(l.u);
+    return '<a class="qk cat" style="'+cvars(l.c)+'" href="'+u+'" target="_blank" rel="noopener" data-log="'+u+'" title="'+esc(l.t)+'"><span class="ic t-'+l.type+'" aria-hidden="true">'+ICON[l.type]+'</span><span class="qt">'+esc(l.t)+'</span></a>'};
+  var h='<section class="sec" id="h-mine" data-t="הקיצורים שלי"><h2><span class="hi">⚡</span>הקיצורים שלי</h2>';
+  if(fav.length)h+='<div class="hgroup">⭐ מועדפים</div><div class="qks">'+fav.map(chip).join('')+'</div>';
+  if(rec.length)h+='<div class="hgroup">🕘 פתחתי לאחרונה</div><div class="qks">'+rec.map(chip).join('')+'</div>';
+  return h+'</section>';
+}
 function renderHome(A,msgTop,msgLow){
   var due=A.filter(function(l){return l.due&&!past(l)}).sort(function(a,b){return a.dueTs-b.dueTs});
   var week=due.filter(function(l){return left(l)<=7}),urgent=due.filter(function(l){return left(l)<=1});
@@ -2049,7 +2193,7 @@ function renderHome(A,msgTop,msgLow){
   var h='<div class="kpis">'+
     '<button type="button" class="kpi'+(urgent.length?' hot':'')+'" data-jump="s-due"><b>'+urgent.length+'</b><span>למילוי היום או מחר</span></button>'+
     '<button type="button" class="kpi" data-jump="s-due"><b>'+week.length+'</b><span>למילוי השבוע</span></button>'+
-    '<button type="button" class="kpi" data-jump="h-new"><b>'+fresh.length+'</b><span>חדשים ועודכנו</span></button></div>'+(msgTop||'');
+    '<button type="button" class="kpi" data-jump="h-new"><b>'+fresh.length+'</b><span>חדשים ועודכנו</span></button></div>'+(msgTop||'')+mineHtml(A);
   // ⏰ למילוי, לפי מועד: היום, מחר, השבוע, בהמשך
   var G=[['היום',function(n){return n===0}],['מחר',function(n){return n===1}],['השבוע',function(n){return n>=2&&n<=7}],['בהמשך',function(n){return n>7}]];
   h+='<section class="sec" id="s-due" data-t="למילוי"><h2><span class="hi">⏰</span>למילוי <span class="n">'+due.length+'</span></h2>';
@@ -2057,6 +2201,8 @@ function renderHome(A,msgTop,msgLow){
   G.forEach(function(g){var items=due.filter(function(l){return g[1](left(l))});
     if(items.length)h+='<div class="hgroup">'+g[0]+' · '+items.length+'</div><div class="hlist">'+items.map(hrowDue).join('')+'</div>'});
   h+='</section>';
+  var tl=tilesHtml(A);
+  if(tl)h+='<section class="sec" id="h-cats" data-t="לפי נושא"><h2><span class="hi">📂</span>לפי נושא</h2>'+tl+'</section>';
   if(msgLow)h+='<div class="hmsgs">'+msgLow+'</div>';
   // 🆕 חדש בפורטל
   h+='<section class="sec" id="h-new" data-t="חדש בפורטל"><h2><span class="hi">🆕</span>חדש ועודכן ב-'+D.days+' הימים האחרונים <span class="n">'+fresh.length+'</span></h2>';
@@ -2106,7 +2252,14 @@ document.querySelectorAll('.chip').forEach(function(c){c.onclick=function(){role
 // בקישור ייעודי (?role=m / ?role=n) מסתירים את בחירת הקהל. זו הסתרה בתצוגה בלבד, לא חסימת גישה.
 if(ROLE0==='all')document.getElementById('seg').hidden=false;
 else{var w=document.getElementById('who');w.textContent=ROLE0==='m'?'מש"קיות':'מנה"דים';w.hidden=false}
-var qt;document.getElementById('q').oninput=function(){clearTimeout(qt);qt=setTimeout(function(){
+// יומן חיפושים: כשמפסיקים להקליד לשנייה וחצי נשלח הטקסט ומספר התוצאות (בלי פרטים מזהים)
+var LASTN=0,LASTQ='',slt;
+function logSearchSoon(){clearTimeout(slt);slt=setTimeout(function(){
+  var r=document.getElementById('q').value.trim();
+  if(r.length<2||r===LASTQ)return;LASTQ=r;
+  if(window.google&&google.script&&google.script.run)google.script.run.logSearch(r,ROLE0,LASTN);
+},1500)}
+var qt;document.getElementById('q').oninput=function(){logSearchSoon();clearTimeout(qt);qt=setTimeout(function(){
   render();
   var t=document.querySelector('.tools'),y=t.getBoundingClientRect().top+window.scrollY-document.getElementById('nav').offsetHeight;
   if(window.scrollY>y)window.scrollTo({top:Math.max(0,y)});
@@ -2156,11 +2309,17 @@ function toggleAll(open){
   keepInView(document.querySelector('.cathead'));
 }
 document.getElementById('out').addEventListener('click',function(e){
+  var tb=e.target.closest('[data-tile]');
+  if(tb){goCat(tb.dataset.tile);return}
+  var sq=e.target.closest('[data-sugq]');
+  if(sq){document.getElementById('q').value=sq.dataset.sugq;render();return}
+  if(e.target.closest('[data-clearq]')){document.getElementById('q').value='';FTYPE='';setTab('home');return}
+  if(e.target.closest('[data-addform]')){openForm();return}
   var jp=e.target.closest('[data-jump]');
   if(jp){var el=document.getElementById(jp.dataset.jump);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});return}
   if(e.target.closest('[data-allnew]')){TAB='all';MORE=true;render();goSec('s-new','');return}
   var hl=e.target.closest('a[data-log]');
-  if(hl){if(window.google&&google.script&&google.script.run)google.script.run.logClick(hl.getAttribute('data-log'),ROLE0);return}
+  if(hl){opened(hl.getAttribute('data-log'));return}
   if(e.target.closest('button[data-more]')){MORE=true;render();return}
   var xa=e.target.closest('button[data-xall]');
   if(xa){toggleAll(!xa.dataset.xall);return}
@@ -2183,8 +2342,10 @@ document.getElementById('out').addEventListener('click',function(e){
     return;
   }
   var a=e.target.closest('a.card');
-  if(a&&window.google&&google.script&&google.script.run)google.script.run.logClick(a.getAttribute('data-u'),ROLE0);
+  if(a)opened(a.getAttribute('data-u'));
 });
+// חזרה ללשונית אחרי שפתחו מסמך: מסך הבית מתעדכן, כדי ש"פתחתי לאחרונה" יראה אותו
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&TAB==='home'&&!document.getElementById('q').value&&!FTYPE)render()});
 
 // ---- הצעת מסמך
 // סגירה של כל החלונות: לחיצה ברקע, כפתור סגירה או Esc
@@ -2543,7 +2704,7 @@ function toast(msg,undo){
 
 // ---- מצב
 var TAB=(function(){var h=String(location.hash||'').slice(1);return ['ov','pend','ign','dup','live'].indexOf(h)>-1?h:'ov'})();
-var F={q:'',folder:'',type:'',per:'',sort:'new',view:'wait',rec:''};
+var F={q:'',folder:'',type:'',per:'',sort:'new',view:'wait',rec:'',sig:''};
 var LF={q:'',cat:'',aud:'',flag:'',sort:'sheet',arch:false};
 var DQ='';
 var SEL={},CH={},LIMIT=60,SHOWDISMISSED=false;
@@ -2582,6 +2743,32 @@ function sugFor(it){
 }
 function choice(it){var k=it.u;if(!CH[k]){var g=sugFor(it);CH[k]={a:(g&&g.a)||'',c:it.c||(g?g.c:''),s:it.s||(g?g.s:'')}}return CH[k]}
 var RECN={y:'✅ מומלץ',m:'🤔 לבדוק',n:'❌ לא מומלץ'},RECC={y:'t-live',m:'t-warn',n:'t-ign'};
+// אותות רלוונטיות: שנת לימודים בכותרת, "עותק של", עדכון אחרון בדרייב והמלצת הכללים. ציון גבוה = כנראה שווה פרסום
+var HEBL={'א':1,'ב':2,'ג':3,'ד':4,'ה':5,'ו':6,'ז':7,'ח':8,'ט':9,'י':10,'כ':20,'ך':20,'ל':30,'מ':40,'ם':40,'נ':50,'ן':50,'ס':60,'ע':70,'פ':80,'ף':80,'צ':90,'ץ':90,'ק':100,'ר':200,'ש':300,'ת':400};
+function curYear(){var d=new Date(S.now);return d.getFullYear()+3760+(d.getMonth()>=8?1:0)} // שנת הלימודים מתחלפת בספטמבר
+function yearOf(t){
+  var best=0,m,re=/(?:^|[^\u05D0-\u05EA])ה?תש(["״׳']?)([\u05D0-\u05EA])(["״׳']?)([\u05D0-\u05EA]?)(?=[^\u05D0-\u05EA]|$)/g;
+  t=String(t);
+  while((m=re.exec(t))){
+    if(!m[4]&&!m[1])continue; // "תשע" בלי גרש: כנראה מילה, לא שנה
+    var v=700+(HEBL[m[2]]||0)+(HEBL[m[4]]||0);if(v>=770&&v<=799)best=Math.max(best,5000+v);
+  }
+  var g=t.match(/(?:^|\D)(20[12]\d)(?!\d)/g);
+  if(g)g.forEach(function(x){var y=Number(x.replace(/\D/g,''));best=Math.max(best,y+3760)});
+  return best;
+}
+function yLabel(y){var n=y-5000,o='',vals=[400,300,200,100,90,80,70,60,50,40,30,20,10,9,8,7,6,5,4,3,2,1],ls='תשרקצפעסנמלכיטחזוהדגבא';
+  vals.forEach(function(v,i){while(n>=v){o+=ls[i];n-=v}});return o.length>1?o.slice(0,-1)+'"'+o.slice(-1):o}
+var COPYRE=/(^|\s)(עותק של|העתק של|copy of)\s|\s-\s?עותק(?=\s|$)|\(\d\)\s*$/i;
+function sigOf(it){
+  if(it._sig)return it._sig;
+  var sc=0,tags=[],y=yearOf(it.t),cy=curYear(),now=S.now;
+  if(y){if(y>=cy-1){sc+=2;tags.push(['t-live','📅 '+yLabel(y)])}else{sc-=3;tags.push(['t-ign','📅 '+yLabel(y)+' (ישן)'])}}
+  if(COPYRE.test(it.t)){sc-=2;tags.push(['t-warn','📋 עותק'])}
+  if(it.upd){if(now-it.upd<180*DAY){sc+=1;tags.push(['t-live','✏️ עודכן לאחרונה'])}else if(now-it.upd>730*DAY){sc-=1;tags.push(['t-arch','💤 לא עודכן שנתיים'])}}
+  var rc=it.sg&&!it.sg.def?it.sg.rec:'';if(rc==='y')sc+=2;else if(rc==='n')sc-=2;
+  return it._sig={s:sc,tags:tags};
+}
 
 // ---- כפילויות: אותו קובץ, עותקים, גרסאות, שמות דומים
 function hsh(s){var h=5381;s=String(s);for(var i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return (h>>>0).toString(36).slice(0,7)}
@@ -2688,6 +2875,11 @@ function rOv(){
   var top=live.slice().sort(function(a,b){return b.v-a.v}).slice(0,6),tm=(top[0]&&top[0].v)||1;
   h+='<section class="card"><h3>🔥 הכי נצפים</h3>'+(top.length&&top[0].v?'<div class="bars">'+top.map(function(it){
     return '<button type="button" class="bar" data-edit="'+att(it.r+'|'+it.u)+'"><span>'+esc(it.t)+'</span><b>'+it.v+'</b><i style="--w:'+Math.max(4,Math.round(it.v/tm*100))+'%"></i></button>'}).join('')+'</div>':'<p class="lead">עוד אין צפיות.</p>')+'</section>';
+  var se=S.searches||{total:0,top:[],zero:[]};
+  var sl=function(a){return '<div class="bars">'+a.map(function(x){return '<div class="bar"><span>'+esc(x.q)+'</span><b>'+x.n+'</b></div>'}).join('')+'</div>'};
+  h+='<section class="card"><h3>🔍 מה מחפשים בפורטל<small>'+se.total+' חיפושים ב-60 יום</small></h3>'+(se.total?
+    (se.zero.length?'<p class="lead">❗ חיפושים שלא מצאו כלום (אולי חסר מסמך, או שהשם שונה):</p>'+sl(se.zero):'<p class="lead">כל החיפושים מצאו משהו. 👌</p>')+
+    '<p class="lead">הכי מחפשים:</p>'+sl(se.top):'<p class="lead">עוד אין חיפושים. הם יופיעו כאן כשהצוות יחפש בפורטל.</p>')+'</section>';
   var rec=PEND.slice().sort(function(a,b){return b.add-a.add}).slice(0,5);
   if(rec.length)h+='<section class="card"><h3>🆕 נוספו לאחרונה למיון</h3><div class="bars">'+rec.map(function(it){
     return '<button type="button" class="bar" data-go="pend"><span>'+(TICON[it.type]||'')+' '+esc(it.t)+'</span><b>'+esc(ago(it.add))+'</b></button>'}).join('')+'</div></section>';
@@ -2702,8 +2894,10 @@ function pendList(){
     if(F.type&&it.type!==F.type)return false;
     if(F.rec&&!(it.sg&&!it.sg.def?it.sg.rec===F.rec:F.rec==='m'))return false;
     if(F.per&&!(it.add&&now-it.add<=Number(F.per)*DAY))return false;
+    if(F.sig==='good'&&sigOf(it).s<1)return false;
+    if(F.sig==='bad'&&sigOf(it).s>-2)return false;
     if(q&&norm(it.t+' '+it.f+' '+it.d).indexOf(q)<0)return false;return true});
-  var srt={new:function(a,b){return b.add-a.add||a.r-b.r},old:function(a,b){return a.add-b.add||a.r-b.r},az:function(a,b){return a.t.localeCompare(b.t,'he')},
+  var srt={val:function(a,b){return sigOf(b).s-sigOf(a).s||(b.upd||0)-(a.upd||0)||a.r-b.r},new:function(a,b){return b.add-a.add||a.r-b.r},old:function(a,b){return a.add-b.add||a.r-b.r},az:function(a,b){return a.t.localeCompare(b.t,'he')},
     folder:function(a,b){return (a.f||'~').localeCompare(b.f||'~','he')||a.t.localeCompare(b.t,'he')}}[F.sort]||function(a,b){return a.r-b.r};
   return L.sort(srt);
 }
@@ -2721,7 +2915,8 @@ function rPend(){
     '<select class="sel" id="pt" aria-label="סוג">'+opt('','כל הסוגים',F.type)+Object.keys(tc).map(function(k){return opt(k,(TICON[k]||'')+' '+(TNAME[k]||k)+' ('+tc[k]+')',F.type)}).join('')+'</select>'+
     '<select class="sel" id="pr" aria-label="המלצה">'+opt('','כל ההמלצות',F.rec)+['y','m','n'].map(function(k){return opt(k,RECN[k]+' ('+rcn[k]+')',F.rec)}).join('')+'</select>'+
     '<select class="sel" id="pp" aria-label="מתי נוסף">'+opt('','כל הזמנים',F.per)+opt('1','נוספו היום',F.per)+opt('7','בשבוע האחרון',F.per)+opt('30','בחודש האחרון',F.per)+'</select>'+
-    '<select class="sel" id="ps" aria-label="מיון">'+opt('new','חדש קודם',F.sort)+opt('old','ישן קודם',F.sort)+opt('folder','לפי תיקייה',F.sort)+opt('az','א-ב',F.sort)+'</select></div>';
+    '<select class="sel" id="pg" aria-label="רלוונטיות">'+opt('','כל הרלוונטיות',F.sig)+opt('good','👍 כנראה רלוונטי',F.sig)+opt('bad','👎 כנראה ישן או מיותר',F.sig)+'</select>'+
+    '<select class="sel" id="ps" aria-label="מיון">'+opt('val','הכי רלוונטי קודם',F.sort)+opt('new','חדש קודם',F.sort)+opt('old','ישן קודם',F.sort)+opt('folder','לפי תיקייה',F.sort)+opt('az','א-ב',F.sort)+'</select></div>';
   if(!src.length)return h+'<div class="empty"><div class="e">'+(F.view==='ign'?'🗂️':'🎉')+'</div><p>'+(F.view==='ign'?'אין מסמכים שנדחו.':'אין מסמכים שמחכים למיון. הכל מסודר!')+'</p></div>';
   if(!L.length)return h+'<div class="empty"><div class="e">🔍</div><p>אין תוצאות לסינון הזה.</p></div>';
   var nsel=L.filter(function(it){return SEL[it.u]}).length;
@@ -2736,7 +2931,7 @@ function rPend(){
   return h;
 }
 function pendItem(it){
-  var on=!!SEL[it.u],k=att(it.r+'|'+it.u),meta='<div class="meta"><span>📁 '+esc(it.f||'(בלי תיקייה)')+'</span><span>'+(TICON[it.type]||'')+' '+(TNAME[it.type]||'')+'</span>'+(it.add?'<span>נוסף '+esc(ago(it.add))+'</span>':'')+(it.upd?'<span>עודכן בדרייב '+esc(ago(it.upd))+'</span>':'')+(it.ok?'':'<span class="tag t-ign">⚠️ קישור לא תקין</span>')+'</div>';
+  var on=!!SEL[it.u],k=att(it.r+'|'+it.u),meta='<div class="meta"><span>📁 '+esc(it.f||'(בלי תיקייה)')+'</span><span>'+(TICON[it.type]||'')+' '+(TNAME[it.type]||'')+'</span>'+(it.add?'<span>נוסף '+esc(ago(it.add))+'</span>':'')+(it.upd?'<span>עודכן בדרייב '+esc(ago(it.upd))+'</span>':'')+(it.ok?'':'<span class="tag t-ign">⚠️ קישור לא תקין</span>')+sigOf(it).tags.map(function(x){return '<span class="tag '+x[0]+'">'+esc(x[1])+'</span>'}).join('')+'</div>';
   var h='<article class="it'+(on?' on':'')+'" data-k="'+k+'"><label class="ck"><input type="checkbox" data-sel'+(on?' checked':'')+' aria-label="בחירה: '+att(it.t)+'"></label>'+thumb(it)+'<div>'+link(it)+meta;
   var c=choice(it),g=sugFor(it);
   h+='<div class="ctl"><div class="seg3" role="group" aria-label="למי לפרסם">'+['m','n','all'].map(function(a){return '<button type="button" data-aud="'+a+'" aria-pressed="'+(c.a===a)+'">'+AUDN[a]+'</button>'}).join('')+'</div>'+
@@ -2900,7 +3095,7 @@ main.addEventListener('click',function(e){
 main.addEventListener('change',function(e){
   var t=e.target,id=t.id;
   if(id==='pf'){F.folder=t.value;LIMIT=60;return render()}if(id==='pt'){F.type=t.value;LIMIT=60;return render()}
-  if(id==='pp'){F.per=t.value;LIMIT=60;return render()}if(id==='pr'){F.rec=t.value;LIMIT=60;return render()}if(id==='ps'){F.sort=t.value;return render()}
+  if(id==='pp'){F.per=t.value;LIMIT=60;return render()}if(id==='pr'){F.rec=t.value;LIMIT=60;return render()}if(id==='ps'){F.sort=t.value;return render()}if(id==='pg'){F.sig=t.value;LIMIT=60;return render()}
   if(id==='lc'){LF.cat=t.value;return render()}if(id==='la'){LF.aud=t.value;return render()}if(id==='lfl'){LF.flag=t.value;return render()}
   if(id==='ls'){LF.sort=t.value;return render()}if(id==='larch'){LF.arch=t.checked;return render()}
   if(id==='selall'){pendList().forEach(function(it){if(t.checked)SEL[it.u]=1;else delete SEL[it.u]});return render()}
