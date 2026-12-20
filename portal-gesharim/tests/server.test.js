@@ -72,8 +72,8 @@ A.logClick('https://unknown');A.logClick(null);ok(true,'לחיצה על קישו
 // ---- submitDoc
 const sd=f=>A.submitDoc(Object.assign({name:'נועה',title:'כותרת',url:'https://docs.google.com/document/d/GGGGGGGGGGGGGGGGGGGGGGGG',cat:'תוכן',aud:'m'},f));
 ok(sd({}).ok,'הצעה תקינה');
-ok(!sd({}).ok,'הצעה כפולה נחסמת');
-ok(!sd({url:'https://docs.google.com/document/d/AAAAAAAAAAAAAAAAAAAAAAAA/view'}).ok,'מסמך שכבר בפורטל נחסם (לפי מזהה)');
+{const n0=env.sheets['בקשות'].length;const d1=sd({}),d2=sd({url:'https://docs.google.com/document/d/AAAAAAAAAAAAAAAAAAAAAAAA/view'});
+ok(d1.ok&&d2.ok&&env.sheets['בקשות'].length===n0,'כפילות (בקשה ממתינה / מסמך שכבר בפורטל) לא נרשמת, והתשובה זהה כדי לא לחשוף מה קיים',[d1,d2]);}
 ok(!sd({url:'http://x.com'}).ok&&!sd({url:'javascript:x'}).ok&&!sd({url:'https://a b'}).ok,'קישור לא תקין נחסם');
 ok(!sd({name:'   '}).ok,'בלי שם נחסם');
 ok(!sd({url:'https://z.com/1',due:'2001-01-01'}).ok,'תג"ב בעבר נחסם');

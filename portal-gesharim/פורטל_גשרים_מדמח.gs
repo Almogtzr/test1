@@ -11,8 +11,8 @@
  *    <קישור>?role=m  -> נפתח מסונן למש"קיות
  *    <קישור>?role=n  -> נפתח מסונן למנה"דים
  *
- * תפריט 🌉 פורטל בגיליון: ייבוא קבצים מתיקייה, דוח צפיות, טיוטת עדכון שבועי, בקשות ממתינות.
- * הצעות מסמכים מהצוות: נכנסות ללשונית "בקשות" (ומייל אליך). בוחרים "אושר" בעמודת הסטטוס, והמסמך מתפרסם.
+ * תפריט 🌉 פורטל בגיליון: רק "מסך ניהול" ו"⚡ עדכון ורענון הכל". כל השאר (בקשות, דיווחים, גיבוי, ייבוא, עדכון שבועי) במסך הניהול.
+ * הצעות מסמכים מהצוות: נכנסות ללשונית "בקשות" ומופיעות במסך הניהול, לשונית "📨 בקשות ודיווחים". מייל מסכם אחד בשעה.
  * בהגדרות B5 מדביקים את קישור הפורטל (משמש את "פתיחת הפורטל" ואת העדכון השבועי).
  * תחזוקה: עובדים רק בגיליון. מוסיפים שורה, בוחרים קטגוריה ומסמנים וי למי המסמך מיועד (מש"קיות / מנה"דים / שניהם).
  * שורה בלי וי היא טיוטה: נצבעת אפור ולא מופיעה בפורטל.
@@ -27,10 +27,11 @@
  *   בלי צבע, הפורטל בוחר צבע לבד.
  * סריקה יומית של הדרייב (6:00): כל קובץ בתיקיית גשרים מדמ"ח (הגדרות B6) שעוד לא בגיליון נוסף כטיוטה,
  *   עם התיקייה שממנה הגיע (עמודה T), ונשלח אליך מייל. תיקיות שלא נסרקות: הגדרות, עמודה G.
- *   מסמך מוצע פעם אחת בלבד: מה שלא רוצים, מוחקים את השורה שלו, והסריקה לא תחזיר אותו.
- *   הזיכרון נשמר בלשונית המוסתרת "נסרקו". כדי שמסמך יוצע שוב, מוחקים את השורה שלו משם.
- *   ממסך הניהול: "לא לפורטל" משאיר את השורה מסומנת (עמודה U), כדי שאפשר יהיה להחזיר אותה.
- * מסך ניהול (רק לך): תפריט "🔐 מסך ניהול (קישור אישי)". מיון מסמכים, כפילויות, ועריכה, בלי לפתוח את הגיליון.
+ *   מסמך מוצע פעם אחת בלבד. הזיכרון נשמר בלשונית המוסתרת "נסרקו".
+ *   ממסך הניהול: "לא לפורטל" משאיר את השורה מסומנת (עמודה U, עם תאריך וסיבה ב-V-W), כדי שאפשר יהיה להחזיר אותה.
+ *   סריקה שלא הספיקה ממשיכה בריצה הבאה מהתיקייה שבה עצרה.
+ * מסך ניהול (רק לך): תפריט "🔐 מסך ניהול (קישור אישי)". מיון מסמכים, כפילויות, עריכה, בקשות, דיווחים וכלים, בלי לפתוח את הגיליון.
+ * פרטיות: חיפושים נמחקים אחרי 90 יום, ושמות בבקשות ובדיווחים שטופלו נמחקים אחרי 180 יום.
  * גיבוי שבועי: עותק של הגיליון כל שישי לתיקייה "פורטל גשרים - גיבויים" (נשמרים 8 אחרונים).
  * אין צורך לפרוס מחדש, אלא אם משנים את הקוד.
  */
@@ -216,16 +217,22 @@ function importFolder(e) {
   var ui = SpreadsheetApp.getUi();
   var r1 = ui.prompt('ייבוא מתיקייה בדרייב', 'הדביקו קישור לתיקייה:', ui.ButtonSet.OK_CANCEL);
   if (r1.getSelectedButton() !== ui.Button.OK) return;
-  var fid = driveId_(r1.getResponseText().trim());
-  var folder;
-  try { folder = DriveApp.getFolderById(fid); } catch (err) { ui.alert('לא הצלחתי לפתוח את התיקייה. בדקו את הקישור וההרשאות.'); return; }
-
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var S = ss.getSheetByName(SHEET_SET);
+  var S = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_SET);
   var cats = S.getRange(2, 4, Math.max(S.getLastRow() - 1, 1), 1).getValues().map(function (x) { return String(x[0]); }).filter(String);
   var r2 = ui.prompt('קטגוריה', 'לאיזו קטגוריה לשייך? (השאירו ריק ל"כללי")\n\nקיימות: ' + cats.join(' · '), ui.ButtonSet.OK_CANCEL);
   if (r2.getSelectedButton() !== ui.Button.OK) return;
-  var cat = r2.getResponseText().trim() || 'כללי';
+  var res = importFolder_(r1.getResponseText(), r2.getResponseText());
+  ui.alert(res.error || (res.added ? 'נוספו ' + res.added + ' פריטים כטיוטה (אפורים).\nכדי לפרסם: סמנו וי למש"קיות ו/או למנה"דים.' : 'לא נמצאו קבצים חדשים בתיקייה (כל הקבצים כבר בגיליון).'));
+}
+// Shared by the sheet menu and the admin "tools" tab. Adds the folder's files (and sub-folders as links) as drafts.
+function importFolder_(folderUrl, catIn) {
+  var fid = driveId_(String(folderUrl || '').trim()), folder;
+  try { folder = DriveApp.getFolderById(fid); } catch (err) { return { added: 0, error: 'לא הצלחתי לפתוח את התיקייה. בדקו את הקישור וההרשאות.' }; }
+  if (!headersOk_()) return { added: 0, error: 'כותרות העמודות בלשונית "קישורים" השתנו. ראו "⚡ עדכון ורענון הכל".' };
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var S = ss.getSheetByName(SHEET_SET);
+  var cats = S.getRange(2, 4, Math.max(S.getLastRow() - 1, 1), 1).getValues().map(function (x) { return String(x[0]); }).filter(String);
+  var cat = clean_(catIn, 80) || 'כללי';
   if (cats.indexOf(cat) < 0) S.getRange(cats.length + 2, 4).setValue(cat);
 
   var L = ss.getSheetByName(SHEET_LINKS);
@@ -235,18 +242,18 @@ function importFolder(e) {
   ensureColumns_();
   var today = new Date(), rows = [];
   var subs = folder.getFolders();
-  while (subs.hasNext()) { var f = subs.next(); if (!have[f.getId()]) rows.push([f.getName(), f.getUrl(), cat, false, false, 'תיקייה', false, today, 0, '', 0, 0, '', '', '', '', '', '', false]); }
+  while (subs.hasNext()) { var f = subs.next(); if (!have[f.getId()]) rows.push([clean_(f.getName(), 200), f.getUrl(), cat, false, false, 'תיקייה', false, today, 0, '', 0, 0, '', '', '', '', '', '', false]); }
   var files = folder.getFiles();
   while (files.hasNext()) {
     var x = files.next();
     if (have[x.getId()] || x.getMimeType() === MimeType.SHORTCUT) continue;
-    rows.push([x.getName(), x.getUrl(), cat, false, false, '', false, today, 0, '', 0, 0, '', '', '', '', '', '', false]);
+    rows.push([clean_(x.getName(), 200), x.getUrl(), cat, false, false, '', false, today, 0, '', 0, 0, '', '', '', '', '', '', false]);
   }
-  if (!rows.length) { ui.alert('לא נמצאו קבצים חדשים בתיקייה (כל הקבצים כבר בגיליון).'); return; }
+  if (!rows.length) return { added: 0 };
   rows.sort(function (a, b) { return String(a[0]).localeCompare(String(b[0]), 'he'); });
   L.getRange(nextLinkRow_(L), 1, rows.length, rows[0].length).setValues(rows);
   clearPortalCache_();
-  ui.alert('נוספו ' + rows.length + ' פריטים כטיוטה (אפורים).\nכדי לפרסם: סמנו וי למש"קיות ו/או למנה"דים.');
+  return { added: rows.length };
 }
 
 // ---------------------------------------------------------------- מונה צפיות
@@ -319,11 +326,11 @@ function searchSummary_(ss) {
 // לכל מסמך מפורסם: בעלים, מי יכול לערוך, ומה השיתוף הכללי. רק קורא, לא משנה כלום.
 // ההמלצה: הצוות בצפייה או בתגובה בלבד, ורק מעטים עורכים. כך אין "כל אחד משנה את המקור".
 var MAX_EDITORS_OK = 3;
-function permissionsReport(e) {
-  ownerOnly_(e);
+// Shared by the sheet report and the admin "tools" tab. Only reads; never changes sharing.
+function permRows_(budget) {
   var ss = SpreadsheetApp.getActiveSpreadsheet(), L = ss.getSheetByName(SHEET_LINKS);
   var n = L.getLastRow() - 1;
-  if (n < 1) return;
+  if (n < 1) return { rows: [], skipped: 0 };
   var start = Date.now(), out = [], skipped = 0;
   var A = DriveApp.Access, P = DriveApp.Permission;
   var ACC = {}; ACC[A.ANYONE] = 'ציבורי'; ACC[A.ANYONE_WITH_LINK] = 'כל מי שיש לו קישור'; ACC[A.DOMAIN] = 'כל הארגון';
@@ -332,7 +339,7 @@ function permissionsReport(e) {
   L.getRange(2, 1, n, 17).getValues().forEach(function (r) {
     var url = String(r[1] || '').trim(), id = driveId_(url);
     if (!r[0] || !id || !aud_(r[3], r[4])) return;
-    if (Date.now() - start > 300000) { skipped++; return; } // מגבלת הזמן של גוגל היא 6 דקות
+    if (Date.now() - start > budget) { skipped++; return; } // מגבלת הזמן של גוגל היא 6 דקות
     var row = [r[0], r[2], String(r[16] || ''), '', 0, '', '', '', url];
     try {
       var f = url.indexOf('/folders/') > -1 ? DriveApp.getFolderById(id) : DriveApp.getFileById(id);
@@ -352,10 +359,15 @@ function permissionsReport(e) {
     }
     out.push(row);
   });
-  if (!out.length) { SpreadsheetApp.getUi().alert('לא נמצאו מסמכים מפורסמים מהדרייב.'); return; }
-  // החמור ביותר למעלה: 🔴 > 🟠 > 🟡 > ⚪ > ✅
   var rank = function (t) { return ['🔴', '🟠', '🟡', '⚪', '✅'].map(function (m) { return t.indexOf(m) > -1; }).indexOf(true); };
   out.sort(function (a, b) { return rank(a[7]) - rank(b[7]) || b[4] - a[4]; });
+  return { rows: out, skipped: skipped };
+}
+
+function permissionsReport(e) {
+  ownerOnly_(e);
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), pr = permRows_(300000), out = pr.rows, skipped = pr.skipped;
+  if (!out.length) { SpreadsheetApp.getUi().alert('לא נמצאו מסמכים מפורסמים מהדרייב.'); return; }
   var R = ss.getSheetByName('דוח הרשאות') || ss.insertSheet('דוח הרשאות');
   R.clear();
   R.getRange(1, 1, 1, 9).setValues([['מסמך', 'קטגוריה', 'אחראי', 'בעלים', 'עורכים', 'רשימת עורכים', 'שיתוף כללי', 'מה לבדוק', 'קישור']]);
@@ -406,34 +418,41 @@ function viewsReport(e) {
 }
 
 // פונקציות שמופעלות מהתפריט חייבות שם בלי קו תחתון בסוף (פונקציה עם _ היא פרטית ב-Apps Script)
+// The sheet is only the database: everything else (requests, issues, backup, import, digest, key reset) lives in the admin screen
 function onOpen(e) {
   ownerOnly_(e);
   var pending = 0, issues = 0;
   try { ensureColumns_(); pending = pendingCount_(); issues = openIssuesCount_(); } catch (err) {}
+  var waiting = pending + issues;
   SpreadsheetApp.getUi().createMenu('🌉 פורטל')
-    .addItem('פתיחת הפורטל', 'openPortal')
-    .addItem('📨 בקשות ממתינות' + (pending ? ' (' + pending + ')' : ''), 'openRequests')
-    .addItem('🛠️ דיווחים על טעויות' + (issues ? ' (' + issues + ')' : ''), 'openIssues')
-    .addItem('🗂️ מיון טיוטות', 'openReview')
-    .addItem('🔎 סריקת הדרייב עכשיו', 'scanNow')
-    .addItem('📥 ייבוא קבצים מתיקייה בדרייב', 'importFolder')
-    .addItem('📊 דוח צפיות', 'viewsReport')
-    .addItem('🔐 דוח הרשאות עריכה', 'permissionsReport')
-    .addItem('🛟 גיבוי עכשיו', 'backupNow')
-    .addItem('🔄 רענון הפורטל עכשיו', 'refreshPortal')
-    .addItem('✉️ טיוטת עדכון שבועי', 'weeklyDigest')
-    .addSeparator()
-    .addItem('🔐 מסך ניהול (קישור אישי)', 'showAdminLink')
-    .addItem('🔑 החלפת מפתח למסך הניהול', 'resetAdminKey')
+    .addItem('🔐 מסך ניהול' + (waiting ? ' (' + waiting + ' מחכים)' : ''), 'showAdminLink')
+    .addItem('⚡ עדכון ורענון הכל', 'updateAndScan')
     .addToUi();
 }
 // גיליונות שנבנו לפני שנוספו עמודות הצפיות לפי קהל (K-L), התג"ב (M) ולשונית הבקשות מקבלים אותן כאן
-var SCHEMA_VER = '21';
+var SCHEMA_VER = '23';
 function ensureColumns_(force) {
   var props = PropertiesService.getScriptProperties();
   if (!force && props.getProperty('schemaVer') === SCHEMA_VER) return;
   ensureColumnsRun_();
   props.setProperty('schemaVer', SCHEMA_VER);
+  props.setProperty('hdr', headerPrint_());
+}
+
+// The code addresses columns by number. If someone moves or renames a column in the links sheet, writes would land in the wrong place,
+// so every write checks the header row against the one recorded at the last update and stops with a clear message.
+var COL_REJ_AT = 22, COL_REJ_WHY = 23, LINK_COLS = 23;
+function headerPrint_() {
+  var L = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_LINKS);
+  if (!L) return '';
+  return L.getRange(1, 1, 1, LINK_COLS).getValues()[0].map(function (h) { return String(h).trim(); }).join('|');
+}
+function headersOk_() {
+  var want = PropertiesService.getScriptProperties().getProperty('hdr');
+  return !want || want === headerPrint_();
+}
+function requireHeaders_() {
+  if (!headersOk_()) throw new Error('כותרות העמודות בלשונית "קישורים" השתנו (עמודה הוזזה או שונתה). אם הזזת עמודה, החזר/י אותה למקום. אם רק שינית שם, הריצו "⚡ עדכון ורענון הכל".');
 }
 function ensureColumnsRun_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -462,9 +481,15 @@ function ensureColumnsRun_() {
       .setNote('מסמך שהוחלט לא לפרסם (ממסך הניהול). נשאר בגיליון כדי שהסריקה היומית לא תחזיר אותו.');
     L.getRange('U2:U').insertCheckboxes();
   }
-  if (S && !S.getRange(1, 8).getValue())
-    S.getRange(1, 8).setValue('🔐 מנהלים נוספים (מייל)').setFontWeight('bold').setBackground('#0f766e').setFontColor('#ffffff')
-      .setNote('מייל של מי שעוד מורשה להיכנס למסך הניהול בלי הקישור האישי. עובד רק לחשבון באותו ארגון, כשהוא מחובר. אפשר להשאיר ריק.');
+  if (L && !L.getRange(1, COL_REJ_AT).getValue()) {
+    L.getRange(1, COL_REJ_AT, 1, 2).setValues([['🚫 נדחה בתאריך', '🚫 סיבת דחייה']]).setFontWeight('bold').setFontColor('#ffffff').setBackground('#475569');
+    L.getRange('V2:V').setNumberFormat('dd/MM/yyyy');
+  }
+  if (S && !S.getRange(7, 1).getValue())
+    S.getRange(7, 1, 1, 2).setValues([['♿ פרטי קשר לנגישות (שם, טלפון, מייל)', '']]);
+  // Column H used to list extra admin emails. Admin is now the owner only, so the column is marked unused (its contents are ignored).
+  if (S && String(S.getRange(1, 8).getValue()).indexOf('מנהלים') > -1)
+    S.getRange(1, 8).setValue('(לא בשימוש)').setNote('מסך הניהול פתוח רק לבעלים. מיילים כאן לא נותנים גישה.');
 }
 
 // הגדרות G: תיקיות שהסריקה היומית לא נכנסת אליהן (קישור לתיקייה בכל שורה). כולל כל מה שבתוכן.
@@ -610,14 +635,30 @@ function clean_(v, max) {
   return /^[=+\-@]/.test(t) ? "'" + t : t;
 }
 
-// נקרא מהפורטל (google.script.run) כשמישהו מציע מסמך
+// Daily counter per sender name (lower-cased), so one person filling the form cannot use up the shared daily quota
+var MAX_PER_NAME_PER_DAY = 8;
+function perNameOk_(props, prefix, name) {
+  var key = prefix + fmt_(new Date(), 'yyyyMMdd'), map = {};
+  try { map = JSON.parse(props.getProperty(key) || '{}') || {}; } catch (err) { map = {}; }
+  var k = String(name || '').replace(/^'/, '').trim().toLowerCase().slice(0, 40) || '(בלי שם)';
+  if ((map[k] || 0) >= MAX_PER_NAME_PER_DAY) return false;
+  map[k] = (map[k] || 0) + 1;
+  var s = JSON.stringify(map);
+  if (s.length < 8500) props.setProperty(key, s);
+  return true;
+}
+
+// נקרא מהפורטל (google.script.run) כשמישהו מציע מסמך.
+// mode 'miss' = "חסר לי מסמך": בלי קישור, עם תיאור של מה חסר. נרשם בבקשות עם "חסר:" בכותרת.
 function submitDoc(f) {
   f = f || {};
   if (f.website) return { ok: true }; // שדה מוסתר: רק בוטים ממלאים אותו
+  var miss = f.mode === 'miss';
   var name = clean_(f.name, 60), title = clean_(f.title, 120), desc = clean_(f.desc, 300);
-  var url = String(f.url || '').trim().slice(0, 500);
-  if (!name || !title) return { ok: false, msg: 'חסרים שם או כותרת.' };
-  if (!/^https:\/\/[^\s]+$/.test(url)) return { ok: false, msg: 'הקישור צריך להתחיל ב-https://' };
+  var url = miss ? '' : String(f.url || '').trim().slice(0, 500);
+  if (!name || !title) return { ok: false, msg: miss ? 'חסרים שם או מה חסר.' : 'חסרים שם או כותרת.' };
+  if (!miss && !/^https:\/\/[^\s]+$/.test(url)) return { ok: false, msg: 'הקישור צריך להתחיל ב-https://' };
+  if (miss) title = clean_('חסר: ' + String(title).replace(/^'/, ''), 120);
   var aud = { m: 'מש"קיות', n: 'מנה"דים', all: 'שניהם' }[f.aud] || 'שניהם';
   var due = '', dm = String(f.due || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (dm) {
@@ -638,48 +679,90 @@ function submitDoc(f) {
     if (S && S.getLastRow() > 1) cats = S.getRange(2, 4, S.getLastRow() - 1, 1).getValues().map(function (x) { return String(x[0]); });
     var cat = cats.indexOf(f.cat) > -1 ? f.cat : 'כללי';
 
-    var id = driveId_(url);
-    var same = function (u) { u = String(u).trim(); return u === url || (id && driveId_(u) === id); };
-    var L = ss.getSheetByName(SHEET_LINKS);
-    if (L.getLastRow() > 1 && L.getRange(2, 2, L.getLastRow() - 1, 1).getValues().some(function (r) { return same(r[0]); }))
-      return { ok: false, msg: 'המסמך הזה כבר נמצא בפורטל 🙂' };
-    if (R.getLastRow() > 1 && R.getRange(2, 4, R.getLastRow() - 1, 5).getValues().some(function (r) { return same(r[0]) && r[4] === 'ממתין'; }))
-      return { ok: false, msg: 'המסמך הזה כבר הוצע ומחכה לאישור.' };
+    if (url) {
+      var id = driveId_(url);
+      var same = function (u) { u = String(u).trim(); return !!u && (u === url || (id && driveId_(u) === id)); };
+      var L = ss.getSheetByName(SHEET_LINKS);
+      // Same answer whether the link is published, a draft or rejected: the form must not reveal what the sheet holds
+      if (L.getLastRow() > 1 && L.getRange(2, 2, L.getLastRow() - 1, 1).getValues().some(function (r) { return same(r[0]); }))
+        return { ok: true };
+      if (R.getLastRow() > 1 && R.getRange(2, 4, R.getLastRow() - 1, 5).getValues().some(function (r) { return same(r[0]) && r[4] === 'ממתין'; }))
+        return { ok: true };
+    }
+    if (!perNameOk_(props, 'subn_', name)) return { ok: false, msg: 'שלחת הרבה הצעות היום. נמשיך מחר 🙂' };
 
-    R.getRange(R.getLastRow() + 1, 1, 1, 10).setValues([[new Date(), name, title, url, cat, aud, desc, 'ממתין', '', due]]);
+    R.getRange(R.getLastRow() + 1, 1, 1, 10).setValues([[new Date(), name, title, url, cat, aud, desc, 'ממתין', miss ? 'חסר מסמך' : '', due]]);
     props.setProperty(key, String(count + 1));
   } finally { lock.releaseLock(); }
-
-  notifyRequest_(name, title, url, aud);
   return { ok: true };
 }
 
-// מייל אליך בלבד (בעל הסקריפט) על הצעה חדשה
-function notifyRequest_(name, title, url, aud) {
+// ---------------------------------------------------------------- מייל מסכם (פעם בשעה)
+// במקום מייל לכל הצעה או דיווח: מייל אחד בשעה עם כל מה שהגיע מאז המייל הקודם. כך טופס מוצף לא מציף את התיבה.
+// הדומיין של כל קישור מוצג בטקסט גלוי, וקישור שאינו של גוגל מסומן באזהרה.
+var MAIL_EVERY_HOURS = 1;
+function installMailTrigger_() {
+  var has = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'mailDigest'; });
+  if (!has) ScriptApp.newTrigger('mailDigest').timeBased().everyHours(MAIL_EVERY_HOURS).create();
+}
+function mailDigest(e) {
+  ownerOnly_(e);
+  return health_('mail', mailDigestRun_);
+}
+function linkNote_(url) {
+  var m = String(url || '').match(/^https?:\/\/([^\/?#]+)/i), host = m ? m[1].toLowerCase() : '';
+  if (!host) return '';
+  var google = /(^|\.)(google\.com|forms\.gle|youtube\.com|youtu\.be)$/.test(host);
+  return ' <span style="color:' + (google ? '#64748b' : '#b91c1c') + '">[' + escapeHtml_(host) + (google ? '' : ' ⚠️ לא של גוגל, לבדוק לפני שפותחים') + ']</span>';
+}
+function mailDigestRun_() {
+  var props = PropertiesService.getScriptProperties(), since = Number(props.getProperty('mailAt')) || (Date.now() - 3600000), now = Date.now();
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), reqs = [], iss = [];
+  var R = ss.getSheetByName(SHEET_REQ), I = ss.getSheetByName(SHEET_ISSUES);
+  var plain = function (s) { return escapeHtml_(String(s || '').replace(/^'/, '')); };
+  if (R && R.getLastRow() > 1) R.getRange(2, 1, R.getLastRow() - 1, 9).getValues().forEach(function (r) {
+    if (r[0] instanceof Date && r[0].getTime() > since) reqs.push('• <b>' + plain(r[1]) + '</b>: ' + plain(r[2]) + (r[3] ? linkNote_(r[3]) : ' <span style="color:#64748b">[בלי קישור]</span>'));
+  });
+  if (I && I.getLastRow() > 1) I.getRange(2, 1, I.getLastRow() - 1, 6).getValues().forEach(function (r) {
+    if (r[0] instanceof Date && r[0].getTime() > since) iss.push('• <b>' + plain(r[1]) + '</b>' + (r[4] ? ' (' + plain(r[4]) + ')' : '') + ': ' + plain(r[5]));
+  });
+  props.setProperty('mailAt', String(now));
+  cleanupCounters_(props);
+  if (!reqs.length && !iss.length) return { sent: 0 };
+  var me = Session.getEffectiveUser().getEmail();
+  if (!me) return { sent: 0 };
+  var admin = portalUrl_() ? portalUrl_() + '?admin=' : SpreadsheetApp.getActiveSpreadsheet().getUrl();
+  MailApp.sendEmail({
+    to: me,
+    subject: '📨 פורטל גשרים: ' + (reqs.length ? reqs.length + ' הצעות' : '') + (reqs.length && iss.length ? ' ו-' : '') + (iss.length ? iss.length + ' דיווחים' : '') + ' חדשים',
+    htmlBody: '<div dir="rtl" style="font-family:Arial;font-size:15px;line-height:1.7">' +
+      (reqs.length ? '<p style="margin:0 0 4px;color:#0f766e"><b>📨 הצעות מסמכים</b></p>' + reqs.slice(0, 40).join('<br>') + (reqs.length > 40 ? '<br>ועוד ' + (reqs.length - 40) + '...' : '') : '') +
+      (iss.length ? '<p style="margin:14px 0 4px;color:#b91c1c"><b>🛠️ דיווחים על טעויות</b></p>' + iss.slice(0, 40).join('<br>') + (iss.length > 40 ? '<br>ועוד ' + (iss.length - 40) + '...' : '') : '') +
+      '<br><br>הקישורים לא לחיצים במייל הזה, בכוונה. מטפלים במסך הניהול, לשונית "📨 בקשות ודיווחים".<br>' +
+      '<a href="' + escapeHtml_(admin) + '">פתיחת מסך הניהול</a></div>'
+  });
+  return { sent: reqs.length + iss.length };
+}
+// Daily counters (sub_/rep_/subn_/repn_ + yyyyMMdd) are only needed for today; old ones are removed so the property store stays small
+function cleanupCounters_(props) {
   try {
-    var me = Session.getEffectiveUser().getEmail();
-    if (!me) return;
-    var sheetUrl = SpreadsheetApp.getActiveSpreadsheet().getUrl();
-    MailApp.sendEmail({
-      to: me,
-      subject: '📨 הצעה חדשה לפורטל: ' + String(title).replace(/^'/, ''),
-      htmlBody: '<div dir="rtl" style="font-family:Arial;font-size:15px;line-height:1.6">' +
-        '<b>' + escapeHtml_(String(name).replace(/^'/, '')) + '</b> הציע/ה מסמך לפורטל (' + escapeHtml_(aud) + '):<br>' +
-        '<a href="' + escapeHtml_(url) + '">' + escapeHtml_(String(title).replace(/^'/, '')) + '</a><br><br>' +
-        'לאישור: בלשונית "בקשות" בוחרים <b>אושר</b> בעמודת הסטטוס.<br>' +
-        '<a href="' + sheetUrl + '">פתיחת הגיליון</a></div>'
+    var today = fmt_(new Date(), 'yyyyMMdd');
+    Object.keys(props.getProperties()).forEach(function (k) {
+      var m = k.match(/^(sub|rep|subn|repn)_(\d{8})$/);
+      if (m && m[2] !== today) props.deleteProperty(k);
     });
   } catch (err) {}
 }
 
-// סטטוס "אושר": מעביר ללשונית הקישורים ורושם הערה. לא משנה שיתוף בדרייב (רק מזהיר אם המסמך פרטי)
+// אישור הצעה: מעביר ללשונית הקישורים ורושם הערה. לא משנה שיתוף בדרייב (רק מזהיר אם המסמך פרטי).
+// שם המציע/ה נשאר רק בגיליון הבקשות ולא מתפרסם בפורטל.
 function approveRequest_(R, r) {
   var v = R.getRange(r, 1, 1, 10).getValues()[0];
   if (String(v[8]).indexOf('פורסם') === 0 || !v[3]) return;
   var L = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_LINKS);
   var forM = v[5] !== 'מנה"דים', forN = v[5] !== 'מש"קיות';
   // הגיליון מחזיר את הטקסט בלי סימן ההגנה ('), אז מגינים שוב לפני ההעתקה
-  var desc = clean_(String(v[6] || '') + (v[1] ? (v[6] ? ' · ' : '') + 'הוצע ע"י ' + v[1] : ''), 400);
+  var desc = clean_(String(v[6] || ''), 400);
   L.getRange(nextLinkRow_(L), 1, 1, 13).setValues([[clean_(v[2], 120), v[3], v[4] || 'כללי', forM, forN, desc, false, new Date(), 0, '', 0, 0, v[9] instanceof Date ? v[9] : '']]);
 
   var note = '';
@@ -699,12 +782,16 @@ function approveRequest_(R, r) {
 // מריצים פעם אחת מהעורך אחרי העדכון, כדי לאשר את הרשאת המייל
 function authorize(e) {
   ownerOnly_(e);
+  authorize_();
+}
+function authorize_() {
   MailApp.getRemainingDailyQuota();
   ensureRequests_();
   ensureIssues_();
   installBackupTrigger_();
   installScanTrigger_();
   installWarmTrigger_();
+  installMailTrigger_();
   ensureColumns_(true);
 }
 
@@ -726,10 +813,33 @@ function dailyScan_() {
   return health_('scan', dailyScanRun_);
 }
 function dailyScanRun_() {
+  try { purgeOld_(); } catch (err) { console.log('purge: ' + err.message); }
   var res = scanDrive_();
-  console.log(res.error || ('נוספו ' + res.added.length + ' · ' + res.folders + ' תיקיות' + (res.partial ? ' · חלקי, להריץ שוב' : ' · הושלם')));
-  if (res.added.length) notifyScan_(res);
+  console.log(res.error || ('נוספו ' + res.added.length + ' · ' + res.folders + ' תיקיות' + (res.partial ? ' · חלקי, ימשיך בריצה הבאה' : ' · הושלם')));
+  if (res.added && res.added.length) notifyScan_(res);
   return res;
+}
+
+// ---------------------------------------------------------------- פרטיות: מחיקה אוטומטית
+// חיפושים ישנים מ-90 יום נמחקים. בבקשות ובדיווחים שטופלו לפני יותר מ-180 יום נמחק רק השם. הבקשה עצמה נשארת.
+var KEEP_SEARCH_DAYS = 90, KEEP_NAME_DAYS = 180;
+function purgeOld_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), now = Date.now(), out = { searches: 0, names: 0 };
+  var sh = ss.getSheetByName(SHEET_SEARCH);
+  if (sh && sh.getLastRow() > 1) {
+    var v = sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues(), cut = now - KEEP_SEARCH_DAYS * 864e5, k = 0;
+    while (k < v.length && v[k][0] instanceof Date && v[k][0].getTime() < cut) k++; // rows are appended in time order
+    if (k) { sh.deleteRows(2, k); out.searches = k; }
+  }
+  var cutN = now - KEEP_NAME_DAYS * 864e5;
+  [[SHEET_REQ, 2, 8, function (s) { return s && s !== 'ממתין'; }], [SHEET_ISSUES, 5, 7, function (s) { return s === 'טופל'; }]].forEach(function (x) {
+    var R = ss.getSheetByName(x[0]);
+    if (!R || R.getLastRow() < 2) return;
+    var n = R.getLastRow() - 1, d = R.getRange(2, 1, n, 1).getValues(), nm = R.getRange(2, x[1], n, 1).getValues(), st = R.getRange(2, x[2], n, 1).getValues();
+    // only the expired cells are cleared: rewriting the whole column would drop the ' that keeps other names from running as formulas
+    for (var i = 0; i < n; i++) if (d[i][0] instanceof Date && d[i][0].getTime() < cutN && nm[i][0] && x[3](String(st[i][0]))) { R.getRange(i + 2, x[1]).setValue(''); out.names++; }
+  });
+  return out;
 }
 
 function scanNow(e) {
@@ -741,8 +851,33 @@ function scanNow(e) {
     : '✅ אין מסמכים חדשים. כל מה שבדרייב כבר נמצא בגיליון.' + (res.partial ? '\n(הסריקה לא הספיקה לעבור על הכל.)' : ''));
 }
 
+// Only one scan at a time (the daily trigger and a manual scan could otherwise add the same rows twice).
+// A flag with a time stamp, not a script lock: a lock held for 5 minutes would block views, suggestions and admin actions.
+var SCAN_FLAG_MS = 7 * 60000;
 function scanDrive_() {
+  var props = PropertiesService.getScriptProperties(), lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) return { added: [], error: 'הגיליון עסוק כרגע. נסו שוב בעוד דקה.' };
+  try {
+    var running = Number(props.getProperty('scanRunning')) || 0;
+    if (running && Date.now() - running < SCAN_FLAG_MS) return { added: [], error: 'סריקה אחרת רצה עכשיו. נסו שוב בעוד כמה דקות.' };
+    props.setProperty('scanRunning', String(Date.now()));
+  } finally { lock.releaseLock(); }
+  try { return scanDriveRun_(props); } finally { props.setProperty('scanRunning', '0'); }
+}
+// Where a partial scan stopped: the folders still in the queue, saved in chunks (one property holds at most 9KB)
+function saveScanQueue_(props, q) {
+  var json = JSON.stringify(q.map(function (x) { return [x.id, x.path]; })), n = 0;
+  for (var i = 0; i < json.length; i += 8000) props.setProperty('scanQ_' + n++, json.slice(i, i + 8000));
+  props.setProperty('scanQ_n', String(n));
+}
+function loadScanQueue_(props) {
+  var n = Number(props.getProperty('scanQ_n')) || 0, json = '';
+  for (var i = 0; i < n; i++) json += props.getProperty('scanQ_' + i) || '';
+  try { return n ? JSON.parse(json) : []; } catch (err) { return []; }
+}
+function scanDriveRun_(props) {
   ensureColumns_();
+  if (!headersOk_()) return { added: [], error: 'כותרות העמודות בלשונית "קישורים" השתנו. הסריקה לא כתבה כלום. ראו "⚡ עדכון ורענון הכל".' };
   var ss = SpreadsheetApp.getActiveSpreadsheet(), S = ss.getSheetByName(SHEET_SET), L = ss.getSheetByName(SHEET_LINKS);
   var rootId = driveId_(S.getRange(6, 2).getValue()), root;
   try { root = DriveApp.getFolderById(rootId); } catch (err) { return { added: [], error: 'לא הצלחתי לפתוח את תיקיית הסריקה (הגדרות, B6).' }; }
@@ -758,7 +893,13 @@ function scanDrive_() {
     if (!seen[id]) { seen[id] = 1; seenNew.push([id, clean_(String(r[0]), 200), now, '(היה בגיליון)']); }
   });
 
-  var start = Date.now(), added = [], queue = [{ f: root, path: '' }], seenFolders = {}, partial = false, folders = 0;
+  // Resume: a scan that ran out of time continues from the folders it did not reach, instead of starting over from the root
+  var saved = loadScanQueue_(props), resumed = saved.length > 0;
+  var start = Date.now(), added = [], seenFolders = {}, partial = false, folders = 0, queue = [];
+  if (resumed) saved.forEach(function (x) {
+    try { var f = DriveApp.getFolderById(x[0]); if (!f.isTrashed()) { queue.push({ f: f, path: x[1] }); seenFolders[x[0]] = 1; } } catch (err) {}
+  });
+  if (!queue.length) { queue = [{ f: root, path: '' }]; resumed = false; }
   seenFolders[root.getId()] = 1;
   while (queue.length) {
     if (Date.now() - start > SCAN_BUDGET_MS) { partial = true; break; }
@@ -793,8 +934,11 @@ function scanDrive_() {
     clearPortalCache_();
   }
   if (seenNew.length) seenSh.getRange(seenSh.getLastRow() + 1, 1, seenNew.length, 4).setValues(seenNew);
-  PropertiesService.getScriptProperties().setProperty('lastScan', fmt_(now, 'dd/MM HH:mm') + ' · ' + folders + ' תיקיות · ' + added.length + ' חדשים' + (partial ? ' · חלקי' : ''));
-  return { added: added, partial: partial, folders: folders };
+  // the time check runs before taking the next folder, so every folder taken from the queue was scanned in full
+  if (partial) saveScanQueue_(props, queue.map(function (x) { return { id: x.f.getId(), path: x.path }; }));
+  else props.setProperty('scanQ_n', '0');
+  props.setProperty('lastScan', fmt_(now, 'dd/MM HH:mm') + ' · ' + folders + ' תיקיות · ' + added.length + ' חדשים' + (resumed ? ' · המשך' : '') + (partial ? ' · חלקי, ימשיך' : ''));
+  return { added: added, partial: partial, folders: folders, resumed: resumed };
 }
 
 // זיכרון הסריקה: כל מסמך שהוצע או היה בגיליון. מוסתרת, כדי שלא יערכו אותה בטעות
@@ -857,16 +1001,30 @@ function restoreRejected_() {
   return { added: rows.length, gone: gone, partial: partial };
 }
 
-// לחיצה אחת אחרי העדכון: הרשאות, טריגרים (כולל ריענון מהירות כל 10 דקות), בדיקת עמודות, ניקוי שורות ריקות, החזרת הנדחים ל"לא לפורטל", סריקה מלאה ובניית נתוני הפורטל
+// ⚡ לחיצה אחת אחרי כל עדכון (מהתפריט בגיליון, מהעורך או מלשונית "כלים" במסך הניהול):
+// הרשאות, טריגרים (סריקה, גיבוי, ריענון מהירות, מייל מסכם), עמודות חדשות (תאריך וסיבת דחייה), רישום כותרות, ניקוי שורות ריקות,
+// החזרת הנדחים ל"לא לפורטל", מחיקה לפי מדיניות הפרטיות, סריקה ובניית נתוני הפורטל. מחזיר סיכום אחד.
 function updateAndScan(e) {
   ownerOnly_(e);
-  authorize();
-  console.log('שורות ריקות שנמחקו: ' + removeEmptyLinkRows_());
+  var s = updateAll_();
+  try { SpreadsheetApp.getUi().alert('⚡ עדכון ורענון הכל', s.text, SpreadsheetApp.getUi().ButtonSet.OK); } catch (err) {}
+  return s;
+}
+function updateAll_() {
+  authorize_();
+  var lines = [];
+  lines.push('✓ הרשאות, טריגרים ועמודות עודכנו');
+  lines.push('🧹 שורות ריקות שנמחקו: ' + removeEmptyLinkRows_());
   var rr = restoreRejected_();
-  console.log('הוחזרו כ"לא לפורטל": ' + rr.added + ' · נמחקו מהדרייב או בלי גישה: ' + rr.gone + (rr.partial ? ' · חלקי, להריץ שוב' : ''));
+  lines.push('↩️ הוחזרו ל"לא לפורטל": ' + rr.added + (rr.gone ? ' · לא קיימים בדרייב: ' + rr.gone : '') + (rr.partial ? ' (חלקי, להריץ שוב)' : ''));
+  var pg = {};
+  try { pg = purgeOld_(); } catch (err) { pg = {}; }
+  lines.push('🔒 פרטיות: נמחקו ' + (pg.searches || 0) + ' חיפושים ישנים ו-' + (pg.names || 0) + ' שמות ישנים');
   var res = dailyScan_();
-  try { warmCache_(); } catch (err) {}
-  return res;
+  lines.push(res.error ? '⚠️ ' + res.error : '🔎 סריקה: ' + res.added.length + ' חדשים' + (res.partial ? ' (תמשיך בריצה הבאה)' : ''));
+  try { lines.push('⚡ נתוני הפורטל נבנו: ' + warmCache_() + ' מסמכים'); } catch (err) { lines.push('⚠️ בניית נתוני הפורטל נכשלה: ' + err.message); }
+  console.log(lines.join('\n'));
+  return { text: lines.join('\n'), scan: res };
 }
 
 // מייל אליך בלבד, ורק כשנמצאו מסמכים חדשים
@@ -946,22 +1104,12 @@ function reportIssue(f) {
     var hit = rows.filter(function (r) { return String(r[1]).trim() === url && (r[3] === true || r[4] === true); })[0];
     if (!hit) return { ok: false, msg: 'המסמך לא נמצא בפורטל.' };
     title = String(hit[0]); owner = String(hit[16] || '');
+    if (name && !perNameOk_(props, 'repn_', name)) return { ok: false, msg: 'שלחת הרבה דיווחים היום. נמשיך מחר 🙂' };
     var R = ensureIssues_();
     R.getRange(R.getLastRow() + 1, 1, 1, 7).setValues([[new Date(), clean_(title, 200), url, owner, name, msg, 'פתוח']]);
     props.setProperty(key, String(count + 1));
   } finally { lock.releaseLock(); }
-  try {
-    var me = Session.getEffectiveUser().getEmail();
-    if (me) MailApp.sendEmail({
-      to: me,
-      subject: '🛠️ דיווח על טעות: ' + title,
-      htmlBody: '<div dir="rtl" style="font-family:Arial;font-size:15px;line-height:1.6">' +
-        '<b>' + escapeHtml_(String(name || 'מישהו מהצוות').replace(/^'/, '')) + '</b> דיווח/ה על בעיה ב-<a href="' + escapeHtml_(url) + '">' + escapeHtml_(title) + '</a>' +
-        (owner ? ' (אחראי: ' + escapeHtml_(owner) + ')' : '') + ':<br><br>' + escapeHtml_(msg.replace(/^'/, '')) +
-        '<br><br><a href="' + SpreadsheetApp.getActiveSpreadsheet().getUrl() + '">פתיחת הגיליון</a> > לשונית "דיווחים"</div>'
-    });
-  } catch (err) {}
-  return { ok: true };
+  return { ok: true }; // the hourly mail (mailDigest) reports it
 }
 
 // ---------------------------------------------------------------- גיבוי שבועי
@@ -1114,7 +1262,9 @@ function getData_(winDays) {
       cm[c] = { e: catEmoji_(x[1]), c: /^#[0-9a-f]{6}$/.test(col) && col !== '#ffffff' ? col : '' };
     });
   }
-  return { title: st.title, days: st.days, links: links, msgs: msgs, cats: cats, cm: cm };
+  // ♿ accessibility contact from settings B7 (shown in the portal's accessibility statement)
+  var a11y = S && S.getLastRow() >= 7 ? String(S.getRange(7, 2).getValue() || '').replace(/^'/, '').slice(0, 200) : '';
+  return { title: st.title, days: st.days, links: links, msgs: msgs, cats: cats, cm: cm, a11y: a11y };
 }
 
 // ---------------------------------------------------------------- זיכרון זמני לנתוני הפורטל
@@ -1179,7 +1329,7 @@ function health_(name, fn) {
 }
 function healthSnapshot_() {
   var p = PropertiesService.getScriptProperties(), out = {};
-  ['scan', 'backup', 'warm'].forEach(function (k) {
+  ['scan', 'backup', 'warm', 'mail'].forEach(function (k) {
     var e = String(p.getProperty('err_' + k) || '').split('|');
     out[k] = { ok: Number(p.getProperty('ok_' + k)) || 0, err: Number(e[0]) || 0, msg: e.slice(1).join('|') };
   });
@@ -1198,6 +1348,20 @@ function refreshPortal(e) {
 // בונה נוסח מוכן להעתקה (וואטסאפ / מייל) של מה שחדש ועודכן ב-7 הימים האחרונים. לא שולח כלום.
 function weeklyDigest(e) {
   ownerOnly_(e);
+  var url = portalUrl_();
+  var parts = digestTexts_().map(function (t, i) {
+    return '<h3>ל' + t.name + '</h3><textarea id="t' + i + '">' + escapeHtml_(t.body) + '</textarea>' +
+      '<button onclick="var x=document.getElementById(\'t' + i + '\');x.select();document.execCommand(\'copy\');this.textContent=\'הועתק ✓\'">📋 העתקה</button>';
+  }).join('');
+  var html = '<div dir="rtl" style="font-family:Arial">' +
+    '<style>h3{margin:14px 0 6px;color:#0f766e}textarea{width:100%;height:170px;font:14px Arial;direction:rtl;box-sizing:border-box}' +
+    'button{margin-top:6px;padding:6px 14px;border:0;border-radius:8px;background:#0f766e;color:#fff;cursor:pointer}</style>' +
+    (url ? '' : '<p style="color:#b91c1c">טיפ: הדביקו את קישור הפורטל בלשונית הגדרות, תא B5, והוא יתווסף לנוסח.</p>') +
+    parts + '<p style="color:#64748b;font-size:12px">זו טיוטה בלבד. שום דבר לא נשלח.</p></div>';
+  SpreadsheetApp.getUi().showModalDialog(HtmlService.createHtmlOutput(html).setWidth(560).setHeight(560), '✉️ טיוטת עדכון שבועי');
+}
+// The two texts (for m and for n), shared by the sheet dialog and the admin "tools" tab
+function digestTexts_() {
   var data = getData_(7), url = portalUrl_(), weekAgo = Date.now() - 7 * 86400000;
   var NAME = { m: 'מש"קיות', n: 'מנה"דים' };
   function text(who) {
@@ -1226,21 +1390,12 @@ function weeklyDigest(e) {
     if (url) out.push('', 'הכל בפורטל: ' + url + '?role=' + who);
     return { name: NAME[who], body: out.join('\n') };
   }
-  var parts = [text('m'), text('n')].map(function (t, i) {
-    return '<h3>ל' + t.name + '</h3><textarea id="t' + i + '">' + escapeHtml_(t.body) + '</textarea>' +
-      '<button onclick="var x=document.getElementById(\'t' + i + '\');x.select();document.execCommand(\'copy\');this.textContent=\'הועתק ✓\'">📋 העתקה</button>';
-  }).join('');
-  var html = '<div dir="rtl" style="font-family:Arial">' +
-    '<style>h3{margin:14px 0 6px;color:#0f766e}textarea{width:100%;height:170px;font:14px Arial;direction:rtl;box-sizing:border-box}' +
-    'button{margin-top:6px;padding:6px 14px;border:0;border-radius:8px;background:#0f766e;color:#fff;cursor:pointer}</style>' +
-    (url ? '' : '<p style="color:#b91c1c">טיפ: הדביקו את קישור הפורטל בלשונית הגדרות, תא B5, והוא יתווסף לנוסח.</p>') +
-    parts + '<p style="color:#64748b;font-size:12px">זו טיוטה בלבד. שום דבר לא נשלח.</p></div>';
-  SpreadsheetApp.getUi().showModalDialog(HtmlService.createHtmlOutput(html).setWidth(560).setHeight(560), '✉️ טיוטת עדכון שבועי');
+  return [text('m'), text('n')];
 }
 
 // ---------------------------------------------------------------- מסך ניהול (רק לך)
 // כניסה: <קישור הפורטל>?admin=<מפתח>. את הקישור האישי מקבלים מהתפריט "🔐 מסך ניהול (קישור אישי)".
-// מי שמחובר לחשבון שבהגדרות (הבעלים, או מייל בעמודה H) נכנס גם בלי מפתח, אם גוגל מוסרת לפורטל מי הוא.
+// הבעלים (החשבון שהסקריפט רץ בשמו) נכנס גם בלי מפתח, אם גוגל מוסרת לפורטל מי הוא. אין מנהלים נוספים.
 // כל פעולה נבדקת בשרת מחדש. בלי הרשאה לא חוזר שום מידע.
 var COL_IGNORE = 21; // U: 🚫 לא לפורטל. טיוטה שהוחלט לא לפרסם. נשארת בגיליון כדי שהסריקה לא תחזיר אותה.
 
@@ -1250,11 +1405,10 @@ function adminKey_() {
   if (!k) { k = newAdminKey_(); p.setProperty('adminKey', k); }
   return k;
 }
+// Owner only. A list in the sheet would let anyone who can edit the sheet make themselves admin.
 function adminEmails_() {
   var out = [];
   try { out.push(String(Session.getEffectiveUser().getEmail() || '')); } catch (err) {}
-  var S = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_SET);
-  if (S && S.getLastRow() > 1) S.getRange(2, 8, S.getLastRow() - 1, 1).getValues().forEach(function (r) { out.push(String(r[0])); });
   return out.map(function (e) { return e.trim().toLowerCase(); }).filter(function (e) { return /^[^@\s]+@[^@\s]+$/.test(e); });
 }
 // Blocks anonymous calls through google.script.run: every top-level function without a trailing _ is callable from the public portal.
@@ -1285,11 +1439,40 @@ function safeEq_(a, b) {
 // המפתח: 64 תווים אקראיים (256 ביט). אי אפשר לנחש אותו, ולכן אין צורך בנעילה (נעילה רק הייתה מאפשרת לזר לחסום אותך).
 function isAdmin_(key) {
   if (viewerIsAdmin_()) return true;
+  if (typeof key === 'string' && /^t[a-f0-9]{48}$/.test(key)) return tokenOk_(key);
   if (typeof key !== 'string' || !/^[a-f0-9]{64}$/.test(key)) return false;
   var stored = PropertiesService.getScriptProperties().getProperty('adminKey');
   return !!stored && safeEq_(stored, key);
 }
 function guard_(key) { if (!isAdmin_(key)) throw new Error('אין גישה'); }
+
+// Login token: the personal link (with the key) is used once; the page swaps it for a token kept on this device and removes the key from the address bar.
+// A token lasts TOKEN_DAYS from its last use, "logout" revokes it at once, and replacing the key revokes all tokens.
+var TOKEN_DAYS = 7, MAX_TOKENS = 12;
+function tokenOk_(tok) {
+  var p = PropertiesService.getScriptProperties(), exp = Number(p.getProperty('tk_' + tok.slice(1))) || 0;
+  if (exp < Date.now()) return false;
+  if (exp - Date.now() < (TOKEN_DAYS - 1) * 864e5) p.setProperty('tk_' + tok.slice(1), String(Date.now() + TOKEN_DAYS * 864e5)); // sliding, at most one write a day
+  return true;
+}
+function adminLogin(key) {
+  if (typeof key !== 'string' || !/^[a-f0-9]{64}$/.test(key) || !isAdmin_(key)) throw new Error('אין גישה');
+  var p = PropertiesService.getScriptProperties(), now = Date.now();
+  var all = p.getProperties(), toks = Object.keys(all).filter(function (k) { return /^tk_/.test(k); })
+    .sort(function (a, b) { return Number(all[a]) - Number(all[b]); });
+  toks.forEach(function (k, i) { if (Number(all[k]) < now || i < toks.length - MAX_TOKENS + 1) p.deleteProperty(k); });
+  var tok = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').toLowerCase().slice(0, 48);
+  p.setProperty('tk_' + tok, String(now + TOKEN_DAYS * 864e5));
+  return 't' + tok;
+}
+function adminLogout(tok) {
+  if (typeof tok === 'string' && /^t[a-f0-9]{48}$/.test(tok)) PropertiesService.getScriptProperties().deleteProperty('tk_' + tok.slice(1));
+  return true;
+}
+function dropTokens_() {
+  var p = PropertiesService.getScriptProperties();
+  Object.keys(p.getProperties()).forEach(function (k) { if (/^tk_/.test(k)) p.deleteProperty(k); });
+}
 
 // מהתפריט בגיליון בלבד. בפורטל אין חלון כזה, ולכן אי אפשר לחלץ ממנו את המפתח.
 function showAdminLink(e) {
@@ -1310,8 +1493,9 @@ function showAdminLink(e) {
 function resetAdminKey(e) {
   ownerOnly_(e);
   var ui = SpreadsheetApp.getUi();
-  if (ui.alert('להחליף את המפתח?', 'הקישור הקודם למסך הניהול יפסיק לעבוד מיד.', ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
+  if (ui.alert('להחליף את המפתח?', 'הקישור הקודם למסך הניהול יפסיק לעבוד מיד, וכל המכשירים המחוברים יתנתקו.', ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
   PropertiesService.getScriptProperties().setProperty('adminKey', newAdminKey_());
+  dropTokens_();
   showAdminLink();
 }
 
@@ -1324,7 +1508,7 @@ function adminData(key) {
 function adminSnapshot_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet(), L = ss.getSheetByName(SHEET_LINKS), S = ss.getSheetByName(SHEET_SET);
   var st = getSettings_(), items = [];
-  var n = L && L.getLastRow() > 1 ? L.getRange(2, 1, L.getLastRow() - 1, COL_IGNORE).getValues() : [];
+  var n = L && L.getLastRow() > 1 ? L.getRange(2, 1, L.getLastRow() - 1, LINK_COLS).getValues() : [];
   var times = n.length ? L.getRange(2, 16, n.length, 1).getDisplayValues() : [];
   var urls = [];
   n.forEach(function (r) { var u = String(r[1] || '').trim(); if (r[20] !== true && /^https?:\/\//i.test(u)) urls.push(u); });
@@ -1340,6 +1524,7 @@ function adminSnapshot_() {
       add: ts(r[7]), v: Number(r[8]) || 0, lv: ts(r[9]), vm: Number(r[10]) || 0, vn: Number(r[11]) || 0,
       due: r[12] instanceof Date ? fmt_(r[12], 'yyyy-MM-dd') : '', rec: String(r[13] || ''), day: String(r[14] || ''), time: String((times[i] || [''])[0] || ''),
       o: String(r[16] || '').trim(), s: String(r[17] || '').trim(), x: r[18] === true, f: String(r[19] || ''), ig: r[20] === true,
+      rj: r[20] === true ? ts(r[21]) : 0, why: r[20] === true ? String(r[22] || '') : '',
       upd: upd[u] || 0, sg: r[3] === true || r[4] === true ? null : reviewSg_(r[19], r[0])
     });
   });
@@ -1361,35 +1546,90 @@ function adminSnapshot_() {
   var pend = 0, iss = 0;
   try { pend = pendingCount_(); } catch (err) {}
   try { iss = openIssuesCount_(); } catch (err) {}
+  var rq = { reqs: [], iss: [] };
+  try { rq = inboxSnapshot_(ss); } catch (err) {}
   return {
     title: st.title, items: items, cats: cats, cm: cm, owners: owners, dupOk: dupOk,
-    lastScan: props.getProperty('lastScan') || '', pending: pend, issues: iss,
+    lastScan: props.getProperty('lastScan') || '', pending: pend, issues: iss, reqs: rq.reqs, iss: rq.iss,
     sheet: ss.getUrl(), gid: { links: gid(SHEET_LINKS), req: gid(SHEET_REQ), iss: gid(SHEET_ISSUES) },
-    portal: portalUrl_(), now: Date.now(), searches: searchSummary_(ss), health: healthSnapshot_()
+    portal: portalUrl_(), now: Date.now(), searches: searchSummary_(ss), health: healthSnapshot_(),
+    hdrOk: headersOk_(), ver: APP_VER, scanQ: Number(props.getProperty('scanQ_n')) > 0
   };
+}
+var APP_VER = 'v16 · גל 2';
+
+// Requests and issues for the admin "inbox" tab: everything open, plus what was handled in the last 30 days
+function inboxSnapshot_(ss) {
+  var out = { reqs: [], iss: [] }, from = Date.now() - 30 * 864e5;
+  var ts = function (v) { return v instanceof Date ? v.getTime() : 0; };
+  var R = ss.getSheetByName(SHEET_REQ);
+  if (R && R.getLastRow() > 1) R.getRange(2, 1, R.getLastRow() - 1, 10).getValues().forEach(function (v, i) {
+    var st = String(v[7] || '');
+    if (st !== 'ממתין' && ts(v[0]) < from) return;
+    out.reqs.push({ r: i + 2, at: ts(v[0]), name: String(v[1] || ''), t: String(v[2] || ''), u: String(v[3] || ''), c: String(v[4] || ''), a: String(v[5] || ''),
+      d: String(v[6] || ''), st: st, note: String(v[8] || ''), due: v[9] instanceof Date ? fmt_(v[9], 'yyyy-MM-dd') : '', miss: !v[3] });
+  });
+  var I = ss.getSheetByName(SHEET_ISSUES);
+  if (I && I.getLastRow() > 1) I.getRange(2, 1, I.getLastRow() - 1, 7).getValues().forEach(function (v, i) {
+    var st = String(v[6] || '');
+    if (st !== 'פתוח' && ts(v[0]) < from) return;
+    out.iss.push({ r: i + 2, at: ts(v[0]), t: String(v[1] || ''), u: String(v[2] || ''), o: String(v[3] || ''), name: String(v[4] || ''), msg: String(v[5] || ''), st: st });
+  });
+  out.reqs.reverse(); out.iss.reverse(); // newest first
+  return out;
 }
 
 // פעולות מהמסך. כל פעולה מזהה את השורה לפי מספר השורה והקישור יחד, כדי לא לכתוב לשורה הלא נכונה אם הגיליון זז בינתיים.
-// כותבים רק את התאים שמשתנים (לא שורה שלמה), כדי לא לגעת בצפיות ובטקסט מוגן.
+// הגיליון נקרא פעם אחת, הפעולות מחושבות בזיכרון, ונכתבים רק התאים שהשתנו: רצף של שורות סמוכות באותה עמודה נכתב בפנייה אחת.
+// (50 פרסומים: כ-10 פניות לגיליון במקום 358.) תאים שלא השתנו, כמו צפיות וטקסט מוגן, לא נכתבים.
 function adminApply(key, ops) {
   guard_(key);
   if (!Array.isArray(ops) || !ops.length || ops.length > 300) throw new Error('בקשה לא תקינה');
+  requireHeaders_();
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) throw new Error('הגיליון עסוק כרגע. נסו שוב בעוד רגע.');
   var res = { done: 0, miss: 0 };
   try {
     var L = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_LINKS), n = L.getLastRow() - 1;
-    var B = n > 0 ? L.getRange(2, 2, n, 1).getValues().map(function (r) { return String(r[0]).trim(); }) : [];
+    var V = n > 0 ? L.getRange(2, 1, n, LINK_COLS).getValues() : [];
+    var B = V.map(function (r) { return String(r[1]).trim(); }), changes = {};
     ops.forEach(function (op) {
       var row = adminRow_(B, op && op.r, op && op.u);
-      if (!row || !adminOp_(L, row, op)) { res.miss++; return; }
+      if (!row) { res.miss++; return; }
+      var cur = V[row - 2].slice(), pend = {};
+      var ctx = {
+        get: function (col) { return col in pend ? pend[col] : cur[col - 1]; },
+        set: function (col, v) { pend[col] = v; }
+      };
+      if (!adminOp_(ctx, op)) { res.miss++; return; } // an op that fails half-way writes nothing
+      Object.keys(pend).forEach(function (col) {
+        if (pend[col] === cur[col - 1]) return; // same value: no write
+        V[row - 2][col - 1] = pend[col]; (changes[col] = changes[col] || {})[row] = pend[col];
+      });
       res.done++;
     });
+    flushChanges_(L, changes);
   } finally { lock.releaseLock(); }
   clearPortalCache_();
   var snap = adminSnapshot_();
   snap.res = res;
   return snap;
+}
+// changes: {col: {row: value}}. Each run of consecutive rows in a column becomes one setValues call.
+function flushChanges_(L, changes) {
+  var calls = 0;
+  Object.keys(changes).forEach(function (col) {
+    var rows = Object.keys(changes[col]).map(Number).sort(function (a, b) { return a - b; });
+    for (var i = 0; i < rows.length;) {
+      var j = i;
+      while (j + 1 < rows.length && rows[j + 1] === rows[j] + 1) j++;
+      var vals = rows.slice(i, j + 1).map(function (r) { return [changes[col][r]]; });
+      L.getRange(rows[i], Number(col), vals.length, 1).setValues(vals);
+      calls++;
+      i = j + 1;
+    }
+  });
+  return calls;
 }
 // הצעה לפי כללי המיון (REVIEW_RULES_): המלצה, קטגוריה, תת-קטגוריה וקהל. def = רק כלל ברירת המחדל התאים
 function reviewSg_(folder, title) {
@@ -1407,21 +1647,24 @@ function adminRow_(B, r, u) {
   if (i < 0 || B.indexOf(u, i + 1) > -1) return 0; // missing, or duplicated and ambiguous
   return i + 2;
 }
-function adminOp_(L, row, op) {
-  var set = function (col, v) { L.getRange(row, col).setValue(v); };
+// Rejection reasons shown in the "rejected" tab (free text is also accepted, up to 40 characters)
+var REJ_WHY = ['ישן', 'כפול', 'אישי / פנימי', 'לא רלוונטי', 'אחר'];
+function adminOp_(ctx, op) {
+  var set = ctx.set, get = ctx.get;
   var aud = function (a) { set(4, a === 'm' || a === 'all'); set(5, a === 'n' || a === 'all'); };
+  var unreject = function () { set(COL_IGNORE, false); if (get(COL_REJ_AT) !== '') set(COL_REJ_AT, ''); if (get(COL_REJ_WHY) !== '') set(COL_REJ_WHY, ''); };
   var k = String(op.k || '');
   if (k === 'pub') {
     if (['m', 'n', 'all'].indexOf(op.a) < 0) return false;
-    var cur = L.getRange(row, 4, 1, 2).getValues()[0];
-    if (cur[0] !== true && cur[1] !== true) set(8, new Date()); // טיוטה שמתפרסמת עכשיו מסומנת "חדש" בפורטל
+    if (get(4) !== true && get(5) !== true) set(8, new Date()); // טיוטה שמתפרסמת עכשיו מסומנת "חדש" בפורטל
     aud(op.a);
     if (op.c != null) set(3, clean_(op.c, 80));
     if (op.s != null) set(18, clean_(op.s, 80));
-    set(COL_IGNORE, false);
+    unreject();
   } else if (k === 'draft') aud('');
-  else if (k === 'ign') { aud(''); set(COL_IGNORE, true); }
-  else if (k === 'unign') set(COL_IGNORE, false);
+  else if (k === 'ign') { aud(''); set(COL_IGNORE, true); set(COL_REJ_AT, new Date()); set(COL_REJ_WHY, clean_(op.why, 40)); }
+  else if (k === 'why') { if (get(COL_IGNORE) !== true) return false; set(COL_REJ_WHY, clean_(op.why, 40)); }
+  else if (k === 'unign') unreject();
   else if (k === 'arch') set(19, true);
   else if (k === 'unarch') set(19, false);
   else if (k === 'edit') {
@@ -1440,7 +1683,7 @@ function adminOp_(L, row, op) {
     }
     if (f.a != null) {
       if (['m', 'n', 'all', ''].indexOf(f.a) < 0) return false;
-      if (f.a) set(COL_IGNORE, false);
+      if (f.a) unreject();
       aud(f.a);
     }
   } else return false;
@@ -1453,6 +1696,66 @@ function adminScan(key) {
   snap.scan = { added: (res.added || []).length, partial: !!res.partial, error: res.error || '' };
   return snap;
 }
+
+// ---- תיבת בקשות ודיווחים במסך הניהול. שורה מזוהה לפי מספר השורה וזמן ההגשה יחד.
+// בקשה: ok = אישור (מסמך עם קישור עובר לפורטל, "חסר מסמך" מסומן כטופל) · no = דחייה. דיווח: done = טופל · open = פתוח מחדש.
+function adminInbox(key, kind, r, at, act) {
+  guard_(key);
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error('הגיליון עסוק כרגע. נסו שוב בעוד רגע.');
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet(), isReq = kind === 'req';
+    var R = ss.getSheetByName(isReq ? SHEET_REQ : SHEET_ISSUES);
+    r = Number(r);
+    if (!R || !(r >= 2) || r > R.getLastRow()) throw new Error('השורה לא נמצאה. רעננו את הדף.');
+    var d = R.getRange(r, 1).getValue();
+    if (!(d instanceof Date) || d.getTime() !== Number(at)) throw new Error('השורה זזה בגיליון. רעננו את הדף.');
+    if (isReq) {
+      if (act === 'ok') {
+        var v = R.getRange(r, 1, 1, 9).getValues()[0];
+        R.getRange(r, 8).setValue('אושר');
+        if (v[3]) { requireHeaders_(); approveRequest_(R, r); clearPortalCache_(); }
+        else if (!v[8] || v[8] === 'חסר מסמך') R.getRange(r, 9).setValue('חסר מסמך · טופל ' + fmt_(new Date(), 'dd/MM'));
+      } else if (act === 'no') {
+        R.getRange(r, 8).setValue('נדחה');
+        var note = String(R.getRange(r, 9).getValue() || '');
+        R.getRange(r, 9).setValue((note ? note + ' · ' : '') + 'נדחה ' + fmt_(new Date(), 'dd/MM'));
+      } else if (act === 'reopen') R.getRange(r, 8).setValue('ממתין');
+      else throw new Error('בקשה לא תקינה');
+    } else {
+      if (act !== 'done' && act !== 'open') throw new Error('בקשה לא תקינה');
+      R.getRange(r, 7).setValue(act === 'done' ? 'טופל' : 'פתוח');
+    }
+  } finally { lock.releaseLock(); }
+  return adminSnapshot_();
+}
+
+// ---- לשונית "⚙️ כלים": מה שהיה בתפריט הגיליון
+function adminTool(key, name, arg) {
+  guard_(key);
+  arg = arg || {};
+  if (name === 'backup') return { msg: '✓ נשמר גיבוי: ' + weeklyBackup_() };
+  if (name === 'refresh') { clearPortalCache_(); return { msg: '✓ נתוני הפורטל נבנו מחדש: ' + warmCache_() + ' מסמכים' }; }
+  if (name === 'digest') return { digest: digestTexts_() };
+  if (name === 'import') { var im = importFolder_(arg.url, arg.cat); return { msg: im.error ? '⚠️ ' + im.error : im.added ? '✓ נוספו ' + im.added + ' פריטים למיון' : 'אין קבצים חדשים בתיקייה', reload: !!im.added }; }
+  if (name === 'update') return { msg: updateAll_().text, reload: true };
+  if (name === 'perm') return { perm: permRows_(240000) };
+  if (name === 'status') return { triggers: triggerList_(), health: healthSnapshot_(), quota: mailQuota_() };
+  if (name === 'rekey') {
+    var p = PropertiesService.getScriptProperties(), k = newAdminKey_();
+    p.setProperty('adminKey', k);
+    dropTokens_();
+    return { key: k, tok: adminLogin(k), link: (portalUrl_() || ScriptApp.getService().getUrl()) + '?admin=' + k };
+  }
+  throw new Error('בקשה לא תקינה');
+}
+function triggerList_() {
+  var NAMES = { dailyScan: '🔎 סריקה יומית (6:00)', weeklyBackup: '🛟 גיבוי שבועי (שישי)', warmCache: '⚡ ריענון מהירות (כל 10 דקות)', mailDigest: '📨 מייל מסכם (כל שעה)', onEditInstalled: '✏️ עדכון אוטומטי בעריכה' };
+  var have = {};
+  try { ScriptApp.getProjectTriggers().forEach(function (t) { have[t.getHandlerFunction()] = 1; }); } catch (err) {}
+  return Object.keys(NAMES).map(function (k) { return { k: k, n: NAMES[k], on: !!have[k] }; });
+}
+function mailQuota_() { try { return MailApp.getRemainingDailyQuota(); } catch (err) { return -1; } }
 
 // "זה לא כפול": שומרים את קבוצת המסמכים (כטביעות קצרות), והיא לא תוצג שוב בכפילויות
 function adminDupOk(key, g, on) {
@@ -1709,7 +2012,7 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;padding:40px 16px 1
 .btn{display:block;width:100%;margin-top:16px;border:0;border-radius:13px;padding:14px;background:var(--brand);color:#fff;font-size:16px;font-weight:700;cursor:pointer}
 .btn:disabled{opacity:.6;cursor:wait}
 .btn.ghost{background:var(--surface2);color:var(--ink)}
-.hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+.hp{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);opacity:0;pointer-events:none}
 .ok{text-align:center;padding:18px 4px 4px}
 .ok .big{width:64px;height:64px;margin:0 auto 10px;border-radius:50%;background:var(--soft);color:var(--brand);display:grid;place-items:center;font-size:32px}
 #toast{position:fixed;bottom:88px;left:50%;transform:translate(-50%,10px);z-index:40;background:#0b1324;color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;transition:.2s;pointer-events:none;white-space:nowrap}
@@ -1827,10 +2130,25 @@ body.list .acts{padding:0 8px 0 6px;align-self:center}
 .sheet{padding-bottom:calc(22px + env(safe-area-inset-bottom))}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 /* במצב כהה, טקסט בצבע המותג מקבל גוון בהיר יותר כדי להיות קריא (בסוף, כדי לגבור על ההגדרות שלמעלה) */
+/* ---- גל 2: מילאתי, קיצורי חיפוש, מצבי הצעה, פרטיות ונגישות */
+.donebtn{flex:0 0 auto;min-width:44px;min-height:44px;border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:12px;font-size:13px;font-weight:700;cursor:pointer;padding:0 10px}
+.donebtn[aria-pressed=true]{background:#dcfce7;border-color:#86efac;color:#166534}
+.hrow.isdone{opacity:.62}.hrow.isdone .hbody a{text-decoration:line-through}
+.intents{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.intent{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:44px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;box-shadow:var(--shadow)}
+.intent:hover{border-color:var(--brand2)}
+.modes{display:flex;gap:8px;margin-top:12px}
+.modes button{flex:1;min-height:44px;border:1px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:11px;font:inherit;font-weight:600;cursor:pointer}
+.modes button[aria-pressed=true]{border-color:var(--brand);background:var(--soft);color:var(--brand)}
+.priv{margin:10px 0 0;font-size:12px;color:var(--muted)}
+.a11yt{font-size:14.5px;line-height:1.7}.a11yt h4{margin:14px 0 4px}
+.tile small,.qk .qt{color:var(--ink)}
+@media (pointer:coarse){.act{width:44px;height:44px}.chip,.tab,.pill{min-height:44px}}
+@media (prefers-color-scheme:dark){.donebtn[aria-pressed=true]{background:rgba(34,197,94,.18);border-color:rgba(34,197,94,.5);color:#86efac}.modes button[aria-pressed=true]{color:#5eead4}.tip,.tip button{color:#99f6e4}}
 @media (prefers-color-scheme:dark){.hall,.more,.flink,.crumb button,.vt button.on,.radios input:checked+span,.ok .big,.bnav button.on,.pill:hover{color:#5eead4}}
 </style></head><body>
 <header class="hero"><div class="wrap">
-  <div class="brand"><div class="logo">🌉</div><div><h1>__TITLE__<span class="who" id="who" hidden></span></h1><p class="sub">כל מה שצריך לעבודה, במקום אחד</p></div></div>
+  <div class="brand"><div class="logo" aria-hidden="true">🌉</div><div><h1>__TITLE__<span class="who" id="who" hidden></span></h1><p class="sub">כל מה שצריך לעבודה, במקום אחד</p></div></div>
   <a class="admbtn" id="admbtn" hidden target="_top" aria-label="מסך ניהול">⚙️ ניהול</a>
   <div class="stats" id="stats"></div>
   <div class="seg" id="seg" hidden><button class="chip" data-r="all">הכל</button><button class="chip" data-r="m">מש"קיות</button><button class="chip" data-r="n">מנה"דים</button></div>
@@ -1848,7 +2166,7 @@ body.list .acts{padding:0 8px 0 6px;align-self:center}
 <main class="wrap"><div class="tip" id="tip" hidden><span>📲 שמרו את הפורטל במסך הבית, ותמיד יהיה בהישג יד</span><button type="button" data-a2hs>איך?</button><button type="button" class="tipx" data-tipx aria-label="סגירה">×</button></div>
 <div id="msgs"></div><div id="out"></div></main>
 <div id="srlive" class="srlive" aria-live="polite" role="status"></div>
-<footer>הפורטל מתעדכן אוטומטית · נבנה עבור צוות גשרים מדמ"ח · המרכז לחינוך סייבר<br><button type="button" class="flink" data-a2hs>📲 הוספה למסך הבית</button></footer>
+<footer>הפורטל מתעדכן אוטומטית · נבנה עבור צוות גשרים מדמ"ח · המרכז לחינוך סייבר<br><button type="button" class="flink" data-a2hs>📲 הוספה למסך הבית</button> · <button type="button" class="flink" data-a11y>♿ הצהרת נגישות</button> · <button type="button" class="flink" data-privacy>🔒 פרטיות</button></footer>
 <nav class="bnav" id="bnav" aria-label="ניווט מהיר">
   <button type="button" data-bn="home" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5L12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg><span>ראשי</span></button>
   <button type="button" data-bn="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span>חיפוש</span></button>
@@ -1863,10 +2181,11 @@ body.list .acts{padding:0 8px 0 6px;align-self:center}
   <button class="x" type="button" data-close aria-label="סגירה">×</button>
   <form id="sf" novalidate>
     <h3 id="mt">הצעת מסמך לפורטל</h3>
-    <p class="lead">מצאת משהו שכדאי שכל הצוות יכיר? המסמך יפורסם אחרי אישור.</p>
+    <p class="lead">מצאת משהו שכדאי שכל הצוות יכיר, או שחסר לך מסמך? ההצעה תפורסם אחרי אישור.</p>
+    <div class="modes" role="group" aria-label="סוג ההצעה"><button type="button" data-mode="link" aria-pressed="true">🔗 יש לי קישור</button><button type="button" data-mode="miss" aria-pressed="false">🔎 חסר לי מסמך</button></div>
     <label class="f">השם שלך<input name="name" required maxlength="60" autocomplete="name"></label>
-    <label class="f">כותרת המסמך<input name="title" required maxlength="120"></label>
-    <label class="f">קישור למסמך<input name="url" type="url" required dir="ltr" placeholder="https://docs.google.com/..."></label>
+    <label class="f"><span id="stl">כותרת המסמך</span><input name="title" required maxlength="120"></label>
+    <label class="f" id="surl">קישור למסמך<input name="url" type="url" required dir="ltr" placeholder="https://docs.google.com/..."></label>
     <label class="f">קטגוריה<select name="cat" id="scat"></select></label>
     <div class="f">למי זה מיועד?<div class="radios">
       <label><input type="radio" name="aud" value="m"><span>מש"קיות</span></label>
@@ -1875,9 +2194,10 @@ body.list .acts{padding:0 8px 0 6px;align-self:center}
     <label class="f">תג"ב למילוי <small style="color:var(--muted);font-weight:400">(אם צריך למלא עד תאריך)</small><input name="due" type="date"></label>
     <label class="f">תיאור קצר <small style="color:var(--muted);font-weight:400">(לא חובה)</small><textarea name="desc" rows="2" maxlength="300"></textarea></label>
     <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
-    <p class="hint">💡 ודאו שהמסמך משותף ל"כל מי שיש לו את הקישור", כדי שכולם יוכלו לפתוח אותו.</p>
+    <p class="hint" id="shint">💡 ודאו שהמסמך משותף ל"כל מי שיש לו את הקישור", כדי שכולם יוכלו לפתוח אותו.</p>
     <p class="err" id="serr" role="alert" hidden></p>
     <button class="btn" id="sbtn" type="submit">שליחה לאישור</button>
+    <p class="priv">🔒 השם משמש רק לטיפול בהצעה, לא מתפרסם בפורטל, ונמחק אוטומטית חצי שנה אחרי הטיפול.</p>
   </form>
   <div class="ok" id="sok" role="status" hidden><div class="big">✓</div><h3>תודה! ההצעה נשלחה</h3><p class="lead">המסמך יופיע בפורטל אחרי שיאושר.</p><button class="btn ghost" type="button" data-close>סגירה</button></div>
 </div></div>
@@ -1886,12 +2206,13 @@ body.list .acts{padding:0 8px 0 6px;align-self:center}
   <form id="rf" novalidate>
     <h3 id="rt">דיווח על טעות</h3>
     <p class="lead" id="rdoc"></p>
-    <div class="quick" id="rquick"><button type="button">הקישור לא נפתח</button><button type="button">אין לי הרשאה</button><button type="button">יש גרסה חדשה יותר</button><button type="button">טעות בתוכן</button></div>
+    <div class="quick" id="rquick"><button type="button" aria-pressed="false">הקישור לא נפתח</button><button type="button" aria-pressed="false">אין לי הרשאה</button><button type="button" aria-pressed="false">יש גרסה חדשה יותר</button><button type="button" aria-pressed="false">טעות בתוכן</button><button type="button" aria-pressed="false">בעיית נגישות</button></div>
     <label class="f">מה לא תקין?<textarea name="msg" rows="3" maxlength="500" placeholder="כמה מילים יעזרו לתקן מהר"></textarea></label>
     <label class="f">השם שלך <small style="color:var(--muted);font-weight:400">(לא חובה)</small><input name="name" maxlength="60" autocomplete="name"></label>
     <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
     <p class="err" id="rerr" role="alert" hidden></p>
     <button class="btn" id="rbtn" type="submit">שליחת דיווח</button>
+    <p class="priv">🔒 השם לא חובה. הוא משמש רק לטיפול בדיווח, ונמחק אוטומטית חצי שנה אחרי הטיפול.</p>
   </form>
   <div class="ok" id="rok" role="status" hidden><div class="big">✓</div><h3>תודה! הדיווח התקבל</h3><p class="lead">נטפל בזה בהקדם.</p><button class="btn ghost" type="button" data-close>סגירה</button></div>
 </div></div>
@@ -1903,6 +2224,11 @@ body.list .acts{padding:0 8px 0 6px;align-self:center}
   <div class="howto" id="h-and"><b>באנדרואיד (Chrome)</b><ol><li>לוחצים על שלוש הנקודות <span class="k">⋮</span> למעלה</li><li>בוחרים <span class="k">הוספה למסך הבית</span></li><li>לוחצים <span class="k">הוספה</span></li></ol></div>
   <p class="hint">💡 כדאי לשמור את הקישור הייעודי שלכם (של מש"קיות או של מנה"דים), כדי שהפורטל ייפתח ישר עם החומרים שלכם.</p>
   <button class="btn ghost" type="button" data-close>הבנתי</button>
+</div></div>
+<div class="modal" id="imodal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="it">
+  <button class="x" type="button" data-close aria-label="סגירה">×</button>
+  <h3 id="it"></h3><div class="a11yt" id="itext"></div>
+  <button class="btn ghost" type="button" data-close>סגירה</button>
 </div></div>
 <div id="toast" role="status" aria-live="polite"></div>
 
@@ -2041,6 +2367,12 @@ function left(l){if(!l.due)return null;var p=l.due.split('-');return Math.round(
 function past(l){return !!l.dueTs&&l.dueTs<Date.now()}
 // "למילוי" = תג"ב חד-פעמי שעוד לא עבר, או שגרה שהמועד שלה בעוד יומיים או פחות
 function isTodo(l){return !!l.due&&!past(l)&&(!l.rec||left(l)<=2)}
+// "✓ מילאתי": kept only on this device, keyed by link + due date, so it resets by itself when the next cycle starts
+var DONE={};try{DONE=JSON.parse(store('gesharim_done')||'{}')||{}}catch(e){}
+function doneKey(l){return l.u+'|'+l.due}
+function isDone(l){return !!(l.due&&DONE[doneKey(l)])}
+function setDone(l,on){var k=doneKey(l);if(on)DONE[k]=Date.now();else delete DONE[k];
+  var cut=Date.now()-60*864e5;Object.keys(DONE).forEach(function(x){if(DONE[x]<cut)delete DONE[x]});store('gesharim_done',JSON.stringify(DONE))}
 var DAYN=['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'];
 function dueTag(l){
   var n=left(l);if(n===null)return '';var p=l.due.split('-'),d=p[2]+'/'+p[1],at=l.dueT?' עד '+l.dueT:'';
@@ -2111,12 +2443,12 @@ function card(l,showCat){
   return '<div class="cw cat'+(n!==null&&!past(l)&&n<=3?' hot':'')+(l.x?' old':'')+'" style="'+cvars(l.c)+'"><a class="card" href="'+u+'" target="_blank" rel="noopener" data-u="'+u+'"><div class="ic t-'+l.type+'">'+ICON[l.type]+'</div><div class="body">'+
     '<div class="tt">'+hl(l.t)+'</div>'+(l.d?'<div class="dd">'+hl(l.d)+'</div>':'')+
     '<div class="meta">'+tags+cat+'<span>'+KIND[l.type]+'</span>'+(l.o?'<span class="own" title="אחראי על המסמך">👤 '+esc(l.o)+'</span>':'')+'</div></div></a>'+
-    '<div class="acts"><button class="act'+(f?' on':'')+'" data-act="fav" data-u="'+u+'" title="'+(f?'הסרה מהמועדפים':'הוספה למועדפים')+'" aria-label="מועדפים" aria-pressed="'+f+'">'+
+    '<div class="acts"><button class="act'+(f?' on':'')+'" data-act="fav" data-u="'+u+'" title="'+(f?'הסרה מהמועדפים':'הוספה למועדפים')+'" aria-label="מועדפים: '+esc(l.t)+'" aria-pressed="'+f+'">'+
       P.replace('fill="none"','fill="'+(f?'currentColor':'none')+'"')+STAR+'</button>'+
-    (l.due&&!past(l)?'<a class="act" href="'+esc(calUrl(l))+'" target="_blank" rel="noopener" title="הוספה ליומן" aria-label="הוספה ליומן">'+CAL+'</a>':'')+
-    '<button class="act" data-act="copy" data-u="'+u+'" title="העתקת קישור" aria-label="העתקת קישור">'+COPY+'</button>'+
-    '<a class="act" href="https://wa.me/?text='+esc(encodeURIComponent(l.t+'\n'+l.u))+'" target="_blank" rel="noopener" title="שליחה בוואטסאפ" aria-label="שליחה בוואטסאפ">'+WA+'</a>'+
-    '<button class="act" data-act="report" data-u="'+u+'" title="דיווח על טעות" aria-label="דיווח על טעות">'+FLAG+'</button></div></div>';
+    (l.due&&!past(l)?'<a class="act" href="'+esc(calUrl(l))+'" target="_blank" rel="noopener" title="הוספה ליומן" aria-label="הוספה ליומן: '+esc(l.t)+'">'+CAL+'</a>':'')+
+    '<button class="act" data-act="copy" data-u="'+u+'" title="העתקת קישור" aria-label="העתקת קישור: '+esc(l.t)+'">'+COPY+'</button>'+
+    '<a class="act" href="https://wa.me/?text='+esc(encodeURIComponent(l.t+'\n'+l.u))+'" target="_blank" rel="noopener" title="שליחה בוואטסאפ" aria-label="שליחה בוואטסאפ: '+esc(l.t)+' (נפתח בלשונית חדשה)">'+WA+'</a>'+
+    '<button class="act" data-act="report" data-u="'+u+'" title="דיווח על טעות" aria-label="דיווח על טעות: '+esc(l.t)+'">'+FLAG+'</button></div></div>';
 }
 function grid(items,showCat){return '<div class="grid">'+items.map(function(l){return card(l,showCat)}).join('')+'</div>'}
 // תת-קטגוריות: מסמכים בלי תת-קטגוריה ראשונים, ואחריהם כל תת-קטגוריה לפי הסדר שבו היא מופיעה לראשונה בגיליון
@@ -2206,7 +2538,7 @@ function render(){
     announce('לא נמצאו מסמכים'+(dym?'. אולי התכוונת: '+dym:''));
     document.getElementById('out').innerHTML='<div class="nores"><div class="big" aria-hidden="true">🔍</div><h3>לא נמצאו מסמכים'+(q?' עבור "'+esc(raw)+'"':'')+(FTYPE?' מסוג '+TYPES[FTYPE]:'')+'</h3>'+
       (dym?'<p class="dym">אולי התכוונת: <button type="button" data-sugq="'+esc(dym)+'">'+esc(dym)+'</button></p>':'<p>אפשר לנסות מילה אחת, או מילה קצרה יותר.</p>')+
-      '<div class="nbs">'+(q||FTYPE?'<button type="button" class="nb" data-clearq>✕ ניקוי החיפוש</button>':'')+'<button type="button" class="nb" data-addform>➕ חסר מסמך? הציעו אותו</button></div>'+
+      '<div class="nbs">'+(q||FTYPE?'<button type="button" class="nb" data-clearq>✕ ניקוי החיפוש</button>':'')+'<button type="button" class="nb" data-addform>🔎 חסר מסמך? ספרו לנו</button></div>'+
       (q?'<p>או בוחרים נושא:</p>'+tilesHtml(V.filter(function(l){return !l.x})):'')+'</div>';
     spy();return;
   }
@@ -2250,7 +2582,7 @@ function render(){
   spy();
 }
 // one source for every "to fill" number: open due dates in the next 7 days (the badge, the stats line and the home tiles agree)
-function dueSoon(A){return A.filter(function(l){return l.due&&!past(l)&&left(l)<=7})}
+function dueSoon(A){return A.filter(function(l){return l.due&&!past(l)&&left(l)<=7&&!isDone(l)})}
 // screen-reader announcement of the search result count (debounced, so typing is not read letter by letter)
 var ANN;function announce(t){clearTimeout(ANN);if(!t)return;ANN=setTimeout(function(){var e=document.getElementById('srlive');if(e)e.textContent=t.trim()},600)}
 // ---- מסך הבית: מה צריך למלא ומתי, ומה חדש. TAB = 'home' (ברירת המחדל) או 'all' (כל המסמכים)
@@ -2263,12 +2595,13 @@ function countdown(l){
   return 'בעוד '+n+' ימים'+(l.dueT?' · עד '+l.dueT:'');
 }
 function hrowDue(l){
-  var n=left(l),dd=dueDate(l),u=esc(l.u);
-  return '<div class="hrow'+(n<=1?' hot':'')+'"><div class="hdate"><small>יום '+dd.w+'</small><b>'+dd.d+'</b></div>'+
+  var n=left(l),dd=dueDate(l),u=esc(l.u),dn=isDone(l);
+  return '<div class="hrow'+(n<=1&&!dn?' hot':'')+(dn?' isdone':'')+'"><div class="hdate"><small>יום '+dd.w+'</small><b>'+dd.d+'</b></div>'+
     '<div class="hbody"><a href="'+u+'" target="_blank" rel="noopener" data-log="'+u+'">'+esc(l.t)+'</a>'+
     '<div class="hmeta"><span class="tag due'+(n<=3?' soon':'')+'">⏰ '+countdown(l)+'</span>'+(l.rec?'<span class="tag rec">🔁 '+l.rec+'</span>':'')+
     '<span class="catchip" style="'+cvars(l.c)+'">'+(CM[l.c]?CM[l.c].e+' ':'')+esc(l.c)+'</span></div></div>'+
-    '<a class="act" href="'+esc(calUrl(l))+'" target="_blank" rel="noopener" title="הוספה ליומן" aria-label="הוספה ליומן">'+CAL+'</a></div>';
+    '<button type="button" class="donebtn" data-done="'+u+'" aria-pressed="'+dn+'" aria-label="מילאתי: '+esc(l.t)+'" title="'+(dn?'בטל סימון':'סמנו שמילאתם. יתאפס במחזור הבא')+'">'+(dn?'✓ מולא':'✓ מילאתי')+'</button>'+
+    '<a class="act" href="'+esc(calUrl(l))+'" target="_blank" rel="noopener" title="הוספה ליומן" aria-label="הוספה ליומן: '+esc(l.t)+'">'+CAL+'</a></div>';
 }
 function ago(ts){var d=Math.floor((Date.now()-ts)/864e5);return d<=0?'היום':d===1?'אתמול':'לפני '+d+' ימים'}
 function hrowNew(l){
@@ -2306,8 +2639,16 @@ function mineHtml(A){
   if(rec.length)h+='<div class="hgroup">🕘 פתחתי לאחרונה</div><div class="qks">'+rec.map(chip).join('')+'</div>';
   return h+'</section>';
 }
+// intent shortcuts under the search box, for people who do not know what to type. Only those with results are shown.
+var INTENTS=[['📝 טפסים למילוי',{t:'form'}],['📊 מצגות',{t:'slides'}],['👀 תצפיות',{q:'תצפית'}],['📋 נהלים',{q:'נוהל'}],['🎯 אקזיט טיקט',{q:'אקזיט'}],['🎓 זה"ת',{q:'זהת'}]];
+function intentsHtml(V){
+  var out=INTENTS.filter(function(x){var o=x[1];return V.some(function(l){return o.t?l.type===o.t:wordHit(l,norm(o.q))})});
+  if(out.length<2)return '';
+  return '<div class="intents" role="group" aria-label="קיצורי חיפוש">'+out.map(function(x){return '<button type="button" class="intent" data-intent="'+INTENTS.indexOf(x)+'">'+x[0]+'</button>'}).join('')+'</div>';
+}
 function renderHome(A,msgTop,msgLow){
-  var due=A.filter(function(l){return l.due&&!past(l)}).sort(function(a,b){return a.dueTs-b.dueTs});
+  var dueAll=A.filter(function(l){return l.due&&!past(l)}).sort(function(a,b){return a.dueTs-b.dueTs});
+  var due=dueAll.filter(function(l){return !isDone(l)}),doneL=dueAll.filter(isDone);
   var week=dueSoon(A),urgent=due.filter(function(l){return left(l)<=1});
   var fresh=A.filter(function(l){return l.isNew||l.isUpd}).sort(function(a,b){return b.when-a.when});
   var pins=A.filter(function(l){return l.p});
@@ -2316,13 +2657,14 @@ function renderHome(A,msgTop,msgLow){
     '<button type="button" class="kpi'+(urgent.length?' hot':'')+'" data-jump="s-due"><b>'+urgent.length+'</b><span>למילוי היום או מחר</span></button>'+
     '<button type="button" class="kpi" data-jump="s-due"><b>'+week.length+'</b><span>למילוי ב-7 הימים הקרובים</span></button>'+
     '<button type="button" class="kpi" data-jump="h-new"><b>'+fresh.length+'</b><span>חדשים ועודכנו</span></button></div>';
-  h=(msgTop||'')+h;
+  h=intentsHtml(A)+(msgTop||'')+h;
   // ⏰ למילוי, לפי מועד: היום, מחר, השבוע, בהמשך
   var G=[['היום',function(n){return n===0}],['מחר',function(n){return n===1}],['השבוע',function(n){return n>=2&&n<=7}],['בהמשך',function(n){return n>7}]];
   h+='<section class="sec" id="s-due" data-t="למילוי"><h2><span class="hi">⏰</span>למילוי <span class="n">'+due.length+'</span></h2>';
-  if(!due.length)h+='<div class="hempty">🎉 אין כרגע מסמכים למילוי</div>';
+  if(!due.length)h+='<div class="hempty">🎉 '+(doneL.length?'מילאת הכל. כל הכבוד!':'אין כרגע מסמכים למילוי')+'</div>';
   G.forEach(function(g){var items=due.filter(function(l){return g[1](left(l))});
     if(items.length)h+='<div class="hgroup">'+g[0]+' · '+items.length+'</div><div class="hlist">'+items.map(hrowDue).join('')+'</div>'});
+  if(doneL.length)h+='<div class="hgroup">✓ מילאתי · '+doneL.length+'</div><div class="hlist">'+doneL.map(hrowDue).join('')+'</div>';
   h+='</section>';
   if(pins.length)h+=section('h-pin','📌','חשוב עכשיו',pins);
   h+=mineHtml(A);
@@ -2433,12 +2775,18 @@ function toggleAll(open){
   keepInView(document.querySelector('.cathead'));
 }
 document.getElementById('out').addEventListener('click',function(e){
+  var db=e.target.closest('[data-done]');
+  if(db){var dl=BYU[db.getAttribute('data-done')];if(dl){var on=!isDone(dl);setDone(dl,on);render();toast(on?'✓ סומן כמולא. יתאפס במחזור הבא':'הסימון בוטל');
+    var again=[].filter.call(document.querySelectorAll('[data-done]'),function(x){return x.getAttribute('data-done')===dl.u})[0];if(again)again.focus()}return}
+  var it=e.target.closest('[data-intent]');
+  if(it){var o=INTENTS[Number(it.dataset.intent)][1],qq=document.getElementById('q');TAB='all';
+    if(o.t){qq.value='';FTYPE=o.t}else{FTYPE='';qq.value=o.q}render();window.scrollTo({top:0});return}
   var tb=e.target.closest('[data-tile]');
   if(tb){goCat(tb.dataset.tile);return}
   var sq=e.target.closest('[data-sugq]');
   if(sq){document.getElementById('q').value=sq.dataset.sugq;render();return}
   if(e.target.closest('[data-clearq]')){document.getElementById('q').value='';FTYPE='';setTab('home');return}
-  if(e.target.closest('[data-addform]')){openForm();return}
+  if(e.target.closest('[data-addform]')){openForm('miss');var tq=document.getElementById('q').value.trim();if(tq&&!sf.title.value)sf.title.value=tq;return}
   var jp=e.target.closest('[data-jump]');
   if(jp){var el=document.getElementById(jp.dataset.jump);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});return}
   if(e.target.closest('[data-allnew]')){TAB='all';MORE=true;render();goSec('s-new','');return}
@@ -2514,7 +2862,8 @@ rf.addEventListener('submit',function(e){
   if(f.name)store('gesharim_name',f.name);
   google.script.run.withSuccessHandler(function(r){
     if(!r||!r.ok)return fail((r&&r.msg)||'משהו השתבש. נסו שוב.');
-    rf.hidden=true;document.getElementById('rok').hidden=false;btn.disabled=false;btn.textContent='שליחת דיווח';
+    rf.hidden=true;var rk=document.getElementById('rok');rk.hidden=false;btn.disabled=false;btn.textContent='שליחת דיווח';
+    rk.setAttribute('tabindex','-1');rk.focus();
   }).withFailureHandler(function(){fail('משהו השתבש. נסו שוב בעוד דקה.')}).reportIssue(f);
 });
 
@@ -2530,34 +2879,56 @@ document.addEventListener('click',function(e){
 });
 if(window.matchMedia('(max-width:700px)').matches&&!store('gesharim_tip'))document.getElementById('tip').hidden=false;
 
-var modal=document.getElementById('modal'),sf=document.getElementById('sf');
+var modal=document.getElementById('modal'),sf=document.getElementById('sf'),SMODE='link';
+function setMode(m){SMODE=m;var miss=m==='miss';
+  document.querySelectorAll('[data-mode]').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.mode===m))});
+  document.getElementById('surl').hidden=miss;document.getElementById('shint').hidden=miss;
+  document.getElementById('stl').textContent=miss?'איזה מסמך חסר?':'כותרת המסמך';
+  sf.desc.placeholder=miss?'למה צריך אותו, איפה ראית אותו פעם...':'';}
+document.querySelector('.modes').addEventListener('click',function(e){var b=e.target.closest('[data-mode]');if(b)setMode(b.dataset.mode)});
 document.getElementById('scat').innerHTML=(D.cats.length?D.cats:['כללי']).map(function(c){return '<option>'+esc(c)+'</option>'}).join('');
-function openForm(){
-  sf.hidden=false;document.getElementById('sok').hidden=true;document.getElementById('serr').hidden=true;
+function openForm(mode){
+  sf.hidden=false;document.getElementById('sok').hidden=true;document.getElementById('serr').hidden=true;setMode(mode==='miss'?'miss':'link');
   sf.name.value=store('gesharim_name')||'';
   var r=sf.querySelector('input[name=aud][value="'+(ROLE0==='all'?'all':ROLE0)+'"]');if(r)r.checked=true;
   showM(modal);setTimeout(function(){(sf.name.value?sf.title:sf.name).focus()},50);
 }
-document.getElementById('fab').onclick=openForm;
+document.getElementById('fab').onclick=function(){openForm()};
 sf.addEventListener('submit',function(e){
   e.preventDefault();
   var err=document.getElementById('serr'),btn=document.getElementById('sbtn');
   function fail(m){err.textContent=m;err.hidden=false;btn.disabled=false;btn.textContent='שליחה לאישור'}
-  var f={name:sf.name.value.trim(),title:sf.title.value.trim(),url:sf.url.value.trim(),cat:sf.cat.value,desc:sf.desc.value.trim(),due:sf.due.value,website:sf.website.value,
-    aud:(sf.querySelector('input[name=aud]:checked')||{}).value||'all'};
-  if(!f.name||!f.title)return fail('נא למלא שם וכותרת.');
-  if(!/^https:\/\/\S+$/.test(f.url))return fail('נא להדביק קישור מלא שמתחיל ב-https://');
+  var f={name:sf.name.value.trim(),title:sf.title.value.trim(),url:SMODE==='miss'?'':sf.url.value.trim(),cat:sf.cat.value,desc:sf.desc.value.trim(),due:sf.due.value,website:sf.website.value,
+    aud:(sf.querySelector('input[name=aud]:checked')||{}).value||'all',mode:SMODE};
+  if(!f.name||!f.title)return fail(SMODE==='miss'?'נא למלא שם ומה חסר.':'נא למלא שם וכותרת.');
+  if(SMODE!=='miss'&&!/^https:\/\/\S+$/.test(f.url))return fail('נא להדביק קישור מלא שמתחיל ב-https://');
   if(!(window.google&&google.script&&google.script.run))return fail('אפשר לשלוח רק מתוך הפורטל עצמו.');
   err.hidden=true;btn.disabled=true;btn.textContent='שולח...';
   store('gesharim_name',f.name);
   google.script.run.withSuccessHandler(function(r){
     if(!r||!r.ok)return fail((r&&r.msg)||'משהו השתבש. נסו שוב.');
-    sf.reset();sf.hidden=true;document.getElementById('sok').hidden=false;btn.disabled=false;btn.textContent='שליחה לאישור';
+    sf.reset();sf.hidden=true;var ok=document.getElementById('sok');ok.hidden=false;btn.disabled=false;btn.textContent='שליחה לאישור';
+    ok.setAttribute('tabindex','-1');ok.focus();
   }).withFailureHandler(function(){fail('משהו השתבש. נסו שוב בעוד דקה.')}).submitDoc(f);
 });
-// כפתור "ניהול": רק במכשיר שכבר נכנס למסך הניהול (המפתח נשמר בו), או לחשבון מורשה
-(function(){var k=store('gesharim_adm'),b=document.getElementById('admbtn');
-  if(!BASE||!(ADM||/^[a-f0-9]{64}$/.test(k||'')))return;b.href=BASE+'?admin=';b.hidden=false})();
+// הצהרת נגישות ופרטיות: חלון אחד עם תוכן משתנה. פרטי הקשר לנגישות מגיעים מהגדרות B7
+function info(kind){
+  var h,t;
+  if(kind==='a11y'){t='♿ הצהרת נגישות';
+    h='<p>אנחנו רוצים שהפורטל יהיה נוח לכל הצוות, כולל אנשים עם מוגבלות. הפורטל נבנה לפי התקן הישראלי ת"י 5568, ברמה AA של הנחיות WCAG.</p>'+
+      '<h4>מה נעשה</h4><p>אפשר לעבוד רק עם מקלדת. יש תמיכה בקוראי מסך: כותרות, תוויות לכפתורים והכרזה על מספר תוצאות החיפוש. יש ניגודיות צבעים תקינה במצב בהיר ובמצב כהה, ותמיכה בהגדלת טקסט ובהפחתת אנימציות. אפשר להוסיף את הפורטל למסך הבית.</p>'+
+      '<h4>מגבלות ידועות</h4><p>המסמכים עצמם נמצאים ב-Google Drive. הנגישות שלהם תלויה במסמך ובכלים של גוגל, ולא בפורטל.</p>'+
+      '<h4>נתקלת בבעיה?</h4><p>'+(D.a11y?'פנו אל: '+esc(D.a11y)+'. ':'')+'אפשר גם לדווח דרך כפתור הדגל 🚩 בכל מסמך ולבחור "בעיית נגישות". נחזור אליך בהקדם.</p>'}
+  else{t='🔒 פרטיות';
+    h='<p>הפורטל לא מבקש להתחבר, ולא אוסף פרטים מזהים בזמן גלישה.</p><h4>מה נשמר</h4><p>• מילות החיפוש, בלי שם ובלי פרטים מזהים, כדי לשפר את הפורטל. נמחקות אחרי 90 יום.<br>'+
+      '• בהצעת מסמך או בדיווח: השם שכתבת והתוכן. השם משמש רק לטיפול, לא מתפרסם, ונמחק חצי שנה אחרי הטיפול.<br>'+
+      '• מועדפים, "פתחתי לאחרונה" ו"מילאתי" נשמרים רק בדפדפן שלך, ולא נשלחים לשום מקום.</p>'}
+  document.getElementById('it').textContent=t;document.getElementById('itext').innerHTML=h;showM(document.getElementById('imodal'));
+}
+document.addEventListener('click',function(e){if(e.target.closest('[data-a11y]'))info('a11y');if(e.target.closest('[data-privacy]'))info('privacy')});
+// כפתור "ניהול": רק במכשיר שכבר נכנס למסך הניהול (אסימון כניסה נשמר בו), או לחשבון מורשה
+(function(){var k=store('gesharim_tok')||store('gesharim_adm'),b=document.getElementById('admbtn');
+  if(!BASE||!(ADM||/^(t[a-f0-9]{48}|[a-f0-9]{64})$/.test(k||'')))return;b.href=BASE+'?admin=';b.hidden=false})();
 render();
 </script></body></html>`;
 
@@ -2767,11 +3138,30 @@ body.hasbulk #toast{bottom:96px}
   .bulk{bottom:8px;padding:10px}.bulk .push{width:100%}.bulk .push .b{flex:1}
   .bulk .sel,.bulk .in{flex:1 1 130px}
 }
+/* ---- בקשות ודיווחים, כלים */
+.ib{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:start;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;box-shadow:var(--shadow)}
+.ib.done{opacity:.72}
+.ib .ico{width:44px;height:44px;border-radius:12px;background:var(--surface2);display:grid;place-items:center;font-size:21px}
+.ib .msgt{margin:6px 0 0;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.ib .la{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.subh2{font-size:15px;font-weight:800;margin:22px 0 10px;display:flex;align-items:center;gap:8px}
+.subh2:first-of-type{margin-top:6px}
+.tool p{margin:0 0 10px;color:var(--muted);font-size:14px}
+.tool .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tool .row .in,.tool .row .sel{flex:1 1 200px}
+.tool textarea{width:100%;min-height:150px;direction:rtl;font:14px/1.5 Heebo,Arial,sans-serif;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--surface2);color:var(--ink)}
+.tool pre{white-space:pre-wrap;margin:8px 0 0;font:13.5px/1.6 Heebo,Arial,sans-serif;background:var(--surface2);border-radius:10px;padding:10px}
+.tl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:14px}
+.ptab{width:100%;border-collapse:collapse;font-size:13px}.ptab td,.ptab th{border-top:1px solid var(--line);padding:6px;text-align:start;vertical-align:top}.ptab th{color:var(--muted);font-weight:600}
+.afoot{color:var(--muted);font-size:12px;text-align:center;padding:28px 16px 90px}
+.why{font-size:12.5px;min-height:30px;padding:3px 26px 3px 8px;flex:0 0 auto}
+@media (pointer:coarse){.b{min-height:44px}.b.sm{min-height:40px}.tab{min-height:48px}input[type=checkbox]{width:22px;height:22px}}
+@media (max-width:720px){.ib{grid-template-columns:40px minmax(0,1fr)}.ib .la{grid-column:1/-1;justify-content:flex-start}.ib .la .b{flex:1}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
 <div class="prog" aria-hidden="true"></div>
 <header class="top"><div class="wrap"><div class="tb">
-  <div class="brand"><div class="logo">🌉</div><div><h1>ניהול הפורטל <span class="badge-adm">🔐 רק לך</span></h1><p class="sub" id="sub">__TITLE__</p></div></div>
+  <div class="brand"><div class="logo" aria-hidden="true">🌉</div><div><h1>ניהול הפורטל <span class="badge-adm">🔐 רק לך</span></h1><p class="sub" id="sub">__TITLE__</p></div></div>
   <div class="acts"><button type="button" class="hb pri" id="scanbtn">🔎 סריקה עכשיו</button><a class="hb" id="lportal" target="_blank" rel="noopener">🌉 לפורטל</a><a class="hb" id="lsheet" target="_blank" rel="noopener">📗 לגיליון</a><button type="button" class="hb" id="logout" title="מוחק את הכניסה השמורה בדפדפן הזה (למחשב משותף)">🚪 התנתקות</button></div>
 </div></div></header>
 <nav class="tabs" aria-label="לשוניות ניהול"><div class="wrap" id="tabs">
@@ -2780,8 +3170,11 @@ body.hasbulk #toast{bottom:96px}
   <button type="button" class="tab" data-tab="ign">🚫 נדחו <b id="n-ign">·</b></button>
   <button type="button" class="tab" data-tab="dup">🔁 כפילויות ודומים <b id="n-dup">·</b></button>
   <button type="button" class="tab" data-tab="live">📄 בפורטל עכשיו <b id="n-live">·</b></button>
+  <button type="button" class="tab" data-tab="inbox">📨 בקשות ודיווחים <b id="n-inbox">·</b></button>
+  <button type="button" class="tab" data-tab="tools">⚙️ כלים</button>
 </div></nav>
 <main class="wrap" id="main"><div class="sk"></div><div class="sk"></div><div class="sk"></div></main>
+<footer class="afoot" id="afoot"></footer>
 <datalist id="subs"></datalist>
 <div class="bulk" id="bulk" hidden role="region" aria-label="פעולה על המסמכים שנבחרו"></div>
 <div class="modal" id="em" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="emt">
@@ -2805,15 +3198,26 @@ body.hasbulk #toast{bottom:96px}
 var KEY='__KEY__',BASE='__BASE__',S=null,BUSY=0,TT;
 var DAY=864e5;
 function st(k,v){try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){return null}}
-if(KEY)st('gesharim_adm',KEY);else KEY=/^[a-f0-9]{64}$/.test(st('gesharim_adm')||'')?st('gesharim_adm'):'';
-function logout(){st('gesharim_adm',null);KEY='';locked()}
+// Login: the personal link carries the key once. It is swapped for a device token (valid 7 days from last use, revoked by "logout"),
+// the key is removed from the address bar, and the key is never stored on the device. A key saved by an older version is migrated the same way.
+var TOK=/^t[a-f0-9]{48}$/.test(st('gesharim_tok')||'')?st('gesharim_tok'):'';
+var OLDKEY=/^[a-f0-9]{64}$/.test(st('gesharim_adm')||'')?st('gesharim_adm'):'';
+function cleanUrl(){try{google.script.history.replace(null,{admin:''},location.hash.slice(1)||'')}catch(e){}}
+function boot(){
+  var k=KEY||(!TOK&&OLDKEY)||'';
+  if(k){api('adminLogin',[k],function(t){TOK=t;st('gesharim_tok',t);st('gesharim_adm',null);KEY='';cleanUrl();reload()});return}
+  if(OLDKEY)st('gesharim_adm',null);
+  if(TOK){cleanUrl();reload()}else locked();
+}
+function logout(){var t=TOK;TOK='';st('gesharim_tok',null);st('gesharim_adm',null);
+  if(t&&window.google&&google.script&&google.script.run)google.script.run.adminLogout(t);locked('התנתקת מהמכשיר הזה. כדי להיכנס שוב, פותחים את הקישור האישי מהגיליון.')}
 function $(id){return document.getElementById(id)}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function att(s){return esc(s)}
 var FIN={'ך':'כ','ם':'מ','ן':'נ','ף':'פ','ץ':'צ'};
 function norm(s){return String(s).toLowerCase().replace(/["'\x60״׳\u05B0-\u05C7]/g,'').replace(/[ךםןףץ]/g,function(c){return FIN[c]}).replace(/[-–—_.,:;()\/|+\[\]!?#*]+/g,' ').replace(/\s+/g,' ').trim()}
 function fdate(ts){if(!ts)return '';var d=new Date(ts);return d.getDate()+'/'+(d.getMonth()+1)+'/'+String(d.getFullYear()).slice(2)}
-function ago(ts){if(!ts)return '';var d=Math.floor((Date.now()-ts)/DAY);return d<=0?'היום':d===1?'אתמול':d<30?'לפני '+d+' ימים':d<365?'לפני '+Math.round(d/30)+' חודשים':'לפני יותר משנה'}
+function ago(ts){if(!ts)return '';var d=Math.floor((Date.now()-ts)/DAY),m=Math.round(d/30);return d<=0?'היום':d===1?'אתמול':d===2?'לפני יומיים':d<30?'לפני '+d+' ימים':d<365?(m<=1?'לפני חודש':m===2?'לפני חודשיים':'לפני '+m+' חודשים'):'לפני יותר משנה'}
 var TICON={doc:'📄',slides:'📊',sheet:'📗',form:'📝',folder:'📁',file:'📎',link:'🔗'};
 var TNAME={doc:'מסמך',slides:'מצגת',sheet:'גיליון',form:'טופס',folder:'תיקייה',file:'קובץ',link:'קישור'};
 var AUDN={m:'מש"קיות',n:'מנה"דים',all:'שניהם'};
@@ -2827,9 +3231,10 @@ function api(fn,args,ok,fail){
     BUSY--;setBusy();var m=(e&&e.message)||'';
     if(/אין גישה/.test(m)){locked();return}
     toast('⚠️ '+(m||'משהו השתבש. נסו שוב.'));fail&&fail(e)});
-  r[fn].apply(r,[KEY].concat(args||[]));
+  r[fn].apply(r,(fn==='adminLogin'?[]:[TOK]).concat(args||[]));
 }
-function locked(){st('gesharim_adm',null);$('main').innerHTML='<div class="empty"><div class="e">🔒</div><p>אין גישה. הקישור לא תקין או שהמפתח הוחלף.</p></div>';$('bulk').hidden=true}
+function locked(msg){st('gesharim_adm',null);st('gesharim_tok',null);TOK='';S=null;
+  $('main').innerHTML='<div class="empty"><div class="e">🔒</div><p>'+esc(msg||'אין גישה. הכניסה פגה, הקישור לא תקין או שהמפתח הוחלף. פותחים את הקישור האישי מתפריט הגיליון ("🔐 מסך ניהול").')+'</p></div>';$('bulk').hidden=true}
 function toast(msg,undo){
   var t=$('toast');t.innerHTML='<span>'+esc(msg)+'</span>'+(undo?'<button type="button" id="undo">ביטול</button>':'');
   t.classList.add('show');clearTimeout(TT);TT=setTimeout(function(){t.classList.remove('show')},undo?7000:2800);
@@ -2837,12 +3242,15 @@ function toast(msg,undo){
 }
 
 // ---- מצב
-var TAB=(function(){var h=String(location.hash||'').slice(1);return ['ov','pend','ign','dup','live'].indexOf(h)>-1?h:'ov'})();
-var F={q:'',folder:'',type:'',per:'',sort:'new',view:'wait',rec:'',sig:''};
+var TABS=['ov','pend','ign','dup','live','inbox','tools'];
+var TAB=(function(){var h=String(location.hash||'').slice(1);return TABS.indexOf(h)>-1?h:'ov'})();
+var F={q:'',folder:'',type:'',per:'',sort:'new',view:'wait',rec:'',sig:'',why:''};
 var LF={q:'',cat:'',aud:'',flag:'',sort:'sheet',arch:false};
 var DQ='';
 var SEL={},CH={},LIMIT=60,SHOWDISMISSED=false;
-var BULK={a:'',c:'',s:''};
+var BULK={a:'',c:'',s:'',why:''};
+var REJ=['ישן','כפול','אישי / פנימי','לא רלוונטי','אחר'];
+var TS={status:null,digest:null,perm:null,rekey:null,out:'',busy:''};
 var BYU={},LIVE=[],PEND=[],IGN=[],GROUPS=[],HIDDEN=[],SUG={},SUBS=[],TODAY='';
 
 function stat(it){return it.ig?'ign':(it.m||it.n)?'live':'draft'}
@@ -2863,6 +3271,8 @@ function prep(){
   GROUPS=dupGroups();
   var nd=GROUPS.filter(function(g){return !g.hid}).length;
   setN('n-pend',PEND.length,PEND.length>0);setN('n-ign',IGN.length,false);setN('n-dup',nd,nd>0);setN('n-live',LIVE.filter(function(it){return !it.x}).length,false);
+  var ni=(S.reqs||[]).filter(function(x){return x.st==='ממתין'}).length+(S.iss||[]).filter(function(x){return x.st==='פתוח'}).length;setN('n-inbox',ni,ni>0);
+  $('afoot').textContent='גרסה '+(S.ver||'')+' · '+S.items.length+' שורות בגיליון';
   $('lsheet').href=S.sheet+(S.gid.links?'#gid='+S.gid.links:'');$('lportal').href=S.portal||BASE;
   $('sub').textContent=S.title+(S.lastScan?' · סריקה אחרונה: '+S.lastScan:'');
 }
@@ -2964,12 +3374,13 @@ function stTag(it){var s=stat(it);
   return (it.x?'<span class="tag t-arch">🗄️ ארכיון</span>':'')+'<span class="tag t-live">✓ בפורטל · '+AUDN[audOf(it)]+'</span>'}
 function catOpts(sel,ph){var cs=S.cats.slice();if(sel&&cs.indexOf(sel)<0)cs.push(sel);
   return (ph?'<option value="">'+esc(ph)+'</option>':'')+cs.map(function(c){var e=(S.cm[c]||{}).e;return '<option value="'+att(c)+'"'+(c===sel?' selected':'')+'>'+esc((e?e+' ':'')+c)+'</option>'}).join('')}
-function setTab(t){if(t!==TAB&&(t==='ign'||TAB==='ign')){SEL={};LIMIT=60}TAB=t;try{history.replaceState(null,'','#'+t)}catch(e){}render();window.scrollTo({top:0})}
+function setTab(t){if(t!==TAB&&(t==='ign'||TAB==='ign')){SEL={};LIMIT=60}TAB=t;try{google.script.history.replace(null,{admin:''},t)}catch(e){try{history.replaceState(null,'','#'+t)}catch(e2){}}render();window.scrollTo({top:0});
+  if(t==='tools'&&!TS.status&&TOK)tool('status')}
 function render(){
   [].forEach.call(document.querySelectorAll('.tab'),function(b){if(b.getAttribute('data-tab')===TAB)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
   if(!S)return;
   F.view=TAB==='ign'?'ign':'wait';
-  var h=TAB==='pend'||TAB==='ign'?rPend():TAB==='dup'?rDup():TAB==='live'?rLive():rOv();
+  var h=TAB==='pend'||TAB==='ign'?rPend():TAB==='dup'?rDup():TAB==='live'?rLive():TAB==='inbox'?rInbox():TAB==='tools'?rTools():rOv();
   $('main').innerHTML=h;
   bulkBar();
 }
@@ -2984,11 +3395,12 @@ var FLAGN={dorm:'💤 לא נפתח 90 יום',nodesc:'✍️ בלי תיאור'
 var FLAGC={dorm:'t-vio',nodesc:'t-draft',nocat:'t-warn',past:'t-warn',bad:'t-ign'};
 // System health: a scheduled job that failed or has not succeeded for too long shows a red line at the top of the overview
 function healthHtml(){
-  var H=S.health||{},J={scan:["🔎 הסריקה היומית",36],backup:["🛟 הגיבוי השבועי",8*24+12],warm:["⚡ ריענון המהירות",2]},bad=[];
+  var H=S.health||{},J={scan:["🔎 הסריקה היומית",36],backup:["🛟 הגיבוי השבועי",8*24+12],warm:["⚡ ריענון המהירות",2],mail:["📨 המייל המסכם",3]},bad=[];
+  if(S.hdrOk===false)bad.push('כותרות העמודות בלשונית "קישורים" השתנו (עמודה הוזזה או שונתה). שינויים ממסך הניהול חסומים עד שזה מתוקן. אם רק שינית שם: לשונית "⚙️ כלים" > "⚡ עדכון ורענון הכל".');
   Object.keys(J).forEach(function(k){var x=H[k]||{},lim=J[k][1]*36e5;
     if(x.err&&x.err>(x.ok||0))bad.push(J[k][0]+" נכשל/ה "+ago(x.err)+(x.msg?": "+x.msg:""));
     else if(x.ok&&S.now-x.ok>lim)bad.push(J[k][0]+" לא רץ/ה בהצלחה מאז "+fdate(x.ok));});
-  return bad.length?"<div class=\"health\" role=\"alert\"><b>⚠️ צריך תשומת לב:</b><ul>"+bad.map(function(b){return "<li>"+esc(b)+"</li>"}).join("")+"</ul><small>אם זה חוזר: מהעורך מריצים את updateAndScan.</small></div>":"";
+  return bad.length?"<div class=\"health\" role=\"alert\"><b>⚠️ צריך תשומת לב:</b><ul>"+bad.map(function(b){return "<li>"+esc(b)+"</li>"}).join("")+"</ul><small>אם זה חוזר: לשונית ⚙️ כלים &gt; ⚡ עדכון ורענון הכל.</small></div>":"";
 }
 function rOv(){
   var live=LIVE.filter(function(it){return !it.x}),wk=PEND.filter(function(it){return it.add&&S.now-it.add<7*DAY}).length;
@@ -2996,15 +3408,14 @@ function rOv(){
   var nd=GROUPS.filter(function(g){return !g.hid}).length;
   var m=live.filter(function(it){return it.m}).length,n=live.filter(function(it){return it.n}).length;
   function kpi(n,l,s,attr,col){return '<button type="button" class="kpi" '+attr+' style="--k:'+col+'"><span class="n">'+n+'</span><span class="l">'+l+'</span><small>'+s+'</small></button>'}
-  function klink(n,l,s,href,col){return '<a class="kpi" href="'+att(href)+'" target="_blank" rel="noopener" style="--k:'+col+'"><span class="n">'+n+'</span><span class="l">'+l+'</span><small>'+s+'</small></a>'}
   var h=healthHtml()+'<div class="kpis">'+
     kpi(PEND.length,'📥 מחכים למיון',wk?wk+' נוספו השבוע':'אין חדשים השבוע','data-go="pend"','#2563eb')+
     kpi(IGN.length,'🚫 נדחו','נסרקו והוחלט לא לפרסם. אפשר להחזיר','data-go="ign"','#64748b')+
     kpi(live.length,'📄 בפורטל עכשיו','מש"קיות '+m+' · מנה"דים '+n,'data-go="live"','#14b8a6')+
     kpi(nd,'🔁 כפילויות ודומים',nd?'קבוצות לבדיקה':'הכל נקי','data-go="dup"','#d97706')+
     kpi(nflag,'🩺 דורשים טיפול','בתוך מה שבפורטל','data-go="live" data-flag="any"','#7c3aed')+
-    klink(S.pending,'📨 בקשות ממתינות','הצעות מסמכים מהצוות',S.sheet+'#gid='+S.gid.req,'#0891b2')+
-    klink(S.issues,'🛠️ דיווחים פתוחים','דיווחים על טעויות',S.sheet+'#gid='+S.gid.iss,'#dc2626')+
+    kpi(S.pending,'📨 בקשות ממתינות','הצעות מסמכים מהצוות','data-go="inbox"','#0891b2')+
+    kpi(S.issues,'🛠️ דיווחים פתוחים','דיווחים על טעויות','data-go="inbox"','#dc2626')+
   '</div><div class="cards">';
   h+='<section class="card"><h3>🔎 סריקת הדרייב</h3><div class="scanbox"><p>'+(S.lastScan?'האחרונה: <b>'+esc(S.lastScan)+'</b>':'עוד לא הייתה סריקה')+'<br>הסריקה האוטומטית רצה כל בוקר ב-6:00.</p><button type="button" class="b pri" data-scan>סריקה עכשיו</button></div></section>';
   var fc={};PEND.forEach(function(it){var k=it.f||'(בלי תיקייה)';fc[k]=(fc[k]||0)+1});
@@ -3038,8 +3449,9 @@ function pendList(){
     if(F.per&&!(it.add&&now-it.add<=Number(F.per)*DAY))return false;
     if(F.sig==='good'&&sigOf(it).s<1)return false;
     if(F.sig==='bad'&&sigOf(it).s>-2)return false;
+    if(F.view==='ign'&&F.why&&(F.why==='-'?it.why:it.why!==F.why))return false;
     if(q&&norm(it.t+' '+it.f+' '+it.d).indexOf(q)<0)return false;return true});
-  var srt={val:function(a,b){return sigOf(b).s-sigOf(a).s||(b.upd||0)-(a.upd||0)||a.r-b.r},new:function(a,b){return b.add-a.add||a.r-b.r},old:function(a,b){return a.add-b.add||a.r-b.r},az:function(a,b){return a.t.localeCompare(b.t,'he')},
+  var srt={val:function(a,b){return sigOf(b).s-sigOf(a).s||(b.upd||0)-(a.upd||0)||a.r-b.r},new:function(a,b){return F.view==='ign'?(b.rj||0)-(a.rj||0)||a.r-b.r:b.add-a.add||a.r-b.r},old:function(a,b){return a.add-b.add||a.r-b.r},az:function(a,b){return a.t.localeCompare(b.t,'he')},
     folder:function(a,b){return (a.f||'~').localeCompare(b.f||'~','he')||a.t.localeCompare(b.t,'he')}}[F.sort]||function(a,b){return a.r-b.r};
   return L.sort(srt);
 }
@@ -3057,8 +3469,9 @@ function rPend(){
     '<select class="sel" id="pt" aria-label="סוג">'+opt('','כל הסוגים',F.type)+Object.keys(tc).map(function(k){return opt(k,(TICON[k]||'')+' '+(TNAME[k]||k)+' ('+tc[k]+')',F.type)}).join('')+'</select>'+
     '<select class="sel" id="pr" aria-label="המלצה">'+opt('','כל ההמלצות',F.rec)+['y','m','n'].map(function(k){return opt(k,RECN[k]+' ('+rcn[k]+')',F.rec)}).join('')+'</select>'+
     '<select class="sel" id="pp" aria-label="מתי נוסף">'+opt('','כל הזמנים',F.per)+opt('1','נוספו היום',F.per)+opt('7','בשבוע האחרון',F.per)+opt('30','בחודש האחרון',F.per)+'</select>'+
+    (F.view==='ign'?'<select class="sel" id="pw" aria-label="סיבת דחייה">'+opt('','כל הסיבות',F.why)+REJ.map(function(k){var n=src.filter(function(it){return it.why===k}).length;return n?opt(k,'🚫 '+k+' ('+n+')',F.why):''}).join('')+opt('-','בלי סיבה ('+src.filter(function(it){return !it.why}).length+')',F.why)+'</select>':'')+
     '<select class="sel" id="pg" aria-label="רלוונטיות">'+opt('','כל הרלוונטיות',F.sig)+opt('good','👍 כנראה רלוונטי',F.sig)+opt('bad','👎 כנראה ישן או מיותר',F.sig)+'</select>'+
-    '<select class="sel" id="ps" aria-label="מיון">'+opt('val','הכי רלוונטי קודם',F.sort)+opt('new','חדש קודם',F.sort)+opt('old','ישן קודם',F.sort)+opt('folder','לפי תיקייה',F.sort)+opt('az','א-ב',F.sort)+'</select></div>';
+    '<select class="sel" id="ps" aria-label="מיון">'+opt('val','הכי רלוונטי קודם',F.sort)+opt('new',F.view==='ign'?'נדחה לאחרונה קודם':'חדש קודם',F.sort)+opt('old','ישן קודם',F.sort)+opt('folder','לפי תיקייה',F.sort)+opt('az','א-ב',F.sort)+'</select></div>';
   if(!src.length)return h+'<div class="empty"><div class="e">'+(F.view==='ign'?'🗂️':'🎉')+'</div><p>'+(F.view==='ign'?'אין מסמכים שנדחו.':'אין מסמכים שמחכים למיון. הכל מסודר!')+'</p></div>';
   if(!L.length)return h+'<div class="empty"><div class="e">🔍</div><p>אין תוצאות לסינון הזה.</p></div>';
   var nsel=L.filter(function(it){return SEL[it.u]}).length;
@@ -3073,13 +3486,14 @@ function rPend(){
   return h;
 }
 function pendItem(it){
-  var on=!!SEL[it.u],k=att(it.r+'|'+it.u),meta='<div class="meta"><span>📁 '+esc(it.f||'(בלי תיקייה)')+'</span><span>'+(TICON[it.type]||'')+' '+(TNAME[it.type]||'')+'</span>'+(it.add?'<span>נוסף '+esc(ago(it.add))+'</span>':'')+(it.upd?'<span>עודכן בדרייב '+esc(ago(it.upd))+'</span>':'')+(it.ok?'':'<span class="tag t-ign">⚠️ קישור לא תקין</span>')+sigOf(it).tags.map(function(x){return '<span class="tag '+x[0]+'">'+esc(x[1])+'</span>'}).join('')+'</div>';
+  var on=!!SEL[it.u],k=att(it.r+'|'+it.u),meta='<div class="meta"><span>📁 '+esc(it.f||'(בלי תיקייה)')+'</span><span>'+(TICON[it.type]||'')+' '+(TNAME[it.type]||'')+'</span>'+(F.view==='ign'?'<span class="tag t-ign">🚫 נדחה '+esc(it.rj?ago(it.rj):'(לפני שנשמר תאריך)')+'</span>':it.add?'<span>נוסף '+esc(ago(it.add))+'</span>':'')+(it.upd?'<span>עודכן בדרייב '+esc(ago(it.upd))+'</span>':'')+(it.ok?'':'<span class="tag t-ign">⚠️ קישור לא תקין</span>')+sigOf(it).tags.map(function(x){return '<span class="tag '+x[0]+'">'+esc(x[1])+'</span>'}).join('')+'</div>';
   var h='<article class="it'+(on?' on':'')+'" data-k="'+k+'"><label class="ck"><input type="checkbox" data-sel'+(on?' checked':'')+' aria-label="בחירה: '+att(it.t)+'"></label>'+thumb(it)+'<div>'+link(it)+meta;
   var c=choice(it),g=sugFor(it);
   h+='<div class="ctl"><div class="seg3" role="group" aria-label="למי לפרסם">'+['m','n','all'].map(function(a){return '<button type="button" data-aud="'+a+'" aria-pressed="'+(c.a===a)+'">'+AUDN[a]+'</button>'}).join('')+'</div>'+
     '<select class="sel" data-cat aria-label="קטגוריה">'+catOpts(c.c,'קטגוריה...')+'</select>'+
     '<input class="in" data-sub list="subs" placeholder="תת-קטגוריה" value="'+att(c.s)+'" aria-label="תת-קטגוריה">'+
-    '<span class="push"><button type="button" class="b pri" data-op="pub">✓ פרסום</button>'+(F.view==='ign'?'<button type="button" class="b ghost" data-op="unign">↩️ החזרה למיון</button>':'<button type="button" class="b ghost" data-op="ign">🚫 לא לפורטל</button>')+'</span></div>';
+    (F.view==='ign'?'<select class="sel why" data-why aria-label="סיבת דחייה: '+att(it.t)+'">'+opt('','סיבה...',it.why)+REJ.concat(it.why&&REJ.indexOf(it.why)<0?[it.why]:[]).map(function(w){return opt(w,w,it.why)}).join('')+'</select>':'')+
+    '<span class="push"><button type="button" class="b pri" data-op="pub" aria-label="פרסום: '+att(it.t)+'">✓ פרסום</button>'+(F.view==='ign'?'<button type="button" class="b ghost" data-op="unign" aria-label="החזרה למיון: '+att(it.t)+'">↩️ החזרה למיון</button>':'<button type="button" class="b ghost" data-op="ign" aria-label="לא לפורטל: '+att(it.t)+'">🚫 לא לפורטל</button>')+'</span></div>';
   var rc=it.sg&&!it.sg.def?it.sg:null;
   if(rc||(g&&g.c))h+='<div class="sug">'+(rc?'<span class="tag '+RECC[rc.rec]+'">'+RECN[rc.rec]+'</span> '+(rc.why?esc(rc.why)+' · ':''):'')+
     (g&&g.c?'💡 '+(g.rule?'הצעה לפי התיקייה':'הוצע לפי '+(g.n?g.n+' מסמכים מפורסמים מאותה תיקייה':'שם התיקייה'))+': <b>'+esc(g.c+(g.s?' › '+g.s:'')+(g.a?' · '+AUDN[g.a]:''))+'</b>':'')+'</div>';
@@ -3141,6 +3555,55 @@ function rLive(){
   return h+'</div>';
 }
 
+// בקשות ודיווחים
+function lnk(u,t){return /^https:\/\//.test(u||'')?'<a class="tt" href="'+att(u)+'" target="_blank" rel="noopener">'+esc(t)+'</a>':'<span class="tt">'+esc(t)+'</span>'}
+function host(u){var m=String(u||'').match(/^https?:\/\/([^\/?#]+)/i);return m?m[1].toLowerCase():''}
+function rInbox(){
+  var R=S.reqs||[],I=S.iss||[],rp=R.filter(function(x){return x.st==='ממתין'}),rd=R.filter(function(x){return x.st!=='ממתין'}),ip=I.filter(function(x){return x.st==='פתוח'}),id=I.filter(function(x){return x.st!=='פתוח'});
+  var h='<h2>📨 בקשות ודיווחים</h2><p class="lead">הצעות מסמכים ודיווחים על טעויות מהצוות. "אישור" מפרסם את המסמך מיד, ואפשר לערוך אותו אחר כך בלשונית "בפורטל עכשיו". שם המציע/ה לא מתפרסם בפורטל. מוצגים הממתינים וכל מה שטופל ב-30 הימים האחרונים.</p>';
+  function req(x){var g=host(x.u),goo=/(^|\.)(google\.com|forms\.gle)$/.test(g),k=att('req|'+x.r+'|'+x.at),done=x.st!=='ממתין';
+    return '<div class="ib'+(done?' done':'')+'"><span class="ico" aria-hidden="true">'+(x.miss?'🔎':'📄')+'</span><div style="min-width:0">'+lnk(x.u,x.t)+
+      '<div class="meta"><span>👤 '+esc(x.name||'—')+'</span><span>'+esc(ago(x.at))+'</span>'+(x.c?'<span>🏷️ '+esc(x.c)+'</span>':'')+(x.a?'<span>'+esc(x.a)+'</span>':'')+(x.due?'<span>⏰ עד '+esc(x.due.split('-').reverse().join('/'))+'</span>':'')+
+      (x.miss?'<span class="tag t-vio">חסר מסמך</span>':g?'<span class="tag '+(goo?'':'t-warn')+'">'+esc(g)+(goo?'':' ⚠️ לא של גוגל')+'</span>':'')+(done?'<span class="tag '+(x.st==='אושר'?'t-live':'t-ign')+'">'+esc(x.st)+'</span>':'')+'</div>'+
+      (x.d?'<p class="msgt">'+esc(x.d)+'</p>':'')+(x.note&&done?'<div class="sug">'+esc(x.note)+'</div>':'')+'</div>'+
+      '<div class="la">'+(done?'<button type="button" class="b sm ghost" data-inbox="'+k+'|reopen">↩️ החזרה להמתנה</button>':
+        '<button type="button" class="b sm pri" data-inbox="'+k+'|ok" aria-label="'+(x.miss?'טופל':'אישור ופרסום')+': '+att(x.t)+'">'+(x.miss?'✓ טופל':'✓ אישור ופרסום')+'</button><button type="button" class="b sm ghost" data-inbox="'+k+'|no" aria-label="דחייה: '+att(x.t)+'">✕ דחייה</button>')+'</div></div>'}
+  function iss(x){var k=att('iss|'+x.r+'|'+x.at),done=x.st!=='פתוח';
+    return '<div class="ib'+(done?' done':'')+'"><span class="ico" aria-hidden="true">🛠️</span><div style="min-width:0">'+lnk(x.u,x.t)+
+      '<div class="meta"><span>👤 '+esc(x.name||'בלי שם')+'</span><span>'+esc(ago(x.at))+'</span>'+(x.o?'<span>אחראי: '+esc(x.o)+'</span>':'')+(done?'<span class="tag t-live">טופל</span>':'')+'</div>'+
+      '<p class="msgt">'+esc(x.msg)+'</p></div><div class="la">'+(done?'<button type="button" class="b sm ghost" data-inbox="'+k+'|open">↩️ פתיחה מחדש</button>':'<button type="button" class="b sm pri" data-inbox="'+k+'|done" aria-label="טופל: '+att(x.t)+'">✓ טופל</button>')+'</div></div>'}
+  h+='<h3 class="subh2">📨 הצעות ממתינות <span class="tag">'+rp.length+'</span></h3>'+(rp.length?'<div class="list">'+rp.map(req).join('')+'</div>':'<div class="empty"><p>אין הצעות שמחכות. 👌</p></div>');
+  h+='<h3 class="subh2">🛠️ דיווחים פתוחים <span class="tag">'+ip.length+'</span></h3>'+(ip.length?'<div class="list">'+ip.map(iss).join('')+'</div>':'<div class="empty"><p>אין דיווחים פתוחים. 👌</p></div>');
+  if(rd.length||id.length)h+='<h3 class="subh2">✔️ טופלו לאחרונה</h3><div class="list">'+rd.map(req).join('')+id.map(iss).join('')+'</div>';
+  return h;
+}
+// כלים
+function tool(name,arg,cb){TS.busy=name;if(TAB==='tools')render();
+  api('adminTool',[name,arg||{}],function(x){TS.busy='';
+    if(name==='status')TS.status=x;else if(name==='digest')TS.digest=x.digest;else if(name==='perm')TS.perm=x.perm;
+    else if(name==='rekey'){TS.rekey=x;TOK=x.tok;st('gesharim_tok',x.tok)}
+    if(x.msg){TS.out=x.msg;toast(x.msg.split('\n')[0])}
+    if(x.reload)reload();else if(TAB==='tools')render();cb&&cb(x)},function(){TS.busy='';if(TAB==='tools')render()})}
+function tb(name,label,cls){return '<button type="button" class="b'+(cls?' '+cls:'')+'" data-tool="'+name+'"'+(TS.busy?' disabled':'')+'>'+(TS.busy===name?'⏳ רגע...':label)+'</button>'}
+function rTools(){
+  var h='<h2>⚙️ כלים</h2><p class="lead">כל מה שהיה בתפריט הגיליון. הגיליון הוא רק מאגר הנתונים.</p><div class="cards">';
+  h+='<section class="card tool"><h3>⚡ עדכון ורענון הכל</h3><p>אחרי כל גרסה חדשה, או כשמשהו נראה תקוע: הרשאות וטריגרים, עמודות, ניקוי שורות ריקות, מחיקה לפי מדיניות הפרטיות, סריקה ובניית נתוני הפורטל. לוקח עד כמה דקות.</p>'+tb('update','⚡ להריץ עכשיו','pri')+(TS.out?'<pre>'+esc(TS.out)+'</pre>':'')+'</section>';
+  var x=TS.status;
+  h+='<section class="card tool"><h3>🩺 מצב המערכת</h3>'+(x?'<ul class="tl">'+x.triggers.map(function(t){return '<li>'+(t.on?'✅':'❌')+' '+esc(t.n)+'</li>'}).join('')+'</ul>'+
+    (x.triggers.some(function(t){return !t.on})?'<p style="margin-top:10px">❗ חסר טריגר: להריץ "⚡ עדכון ורענון הכל".</p>':'')+(x.quota>=0?'<p style="margin-top:10px">📧 מכסת מיילים שנשארה היום: '+x.quota+'</p>':''):'<p>טוען...</p>')+tb('status','🔄 בדיקה','sm ghost')+'</section>';
+  h+='<section class="card tool"><h3>🛟 גיבוי ורענון</h3><p>גיבוי: עותק של הגיליון לתיקיית הגיבויים בדרייב (נשמרים 8 אחרונים, וגיבוי אוטומטי כל שישי). רענון: בונה מחדש את נתוני הפורטל, למשל אחרי שינוי צבעים בגיליון.</p><div class="row">'+tb('backup','🛟 גיבוי עכשיו')+tb('refresh','🔄 רענון הפורטל')+'</div></section>';
+  h+='<section class="card tool"><h3>✉️ טיוטת עדכון שבועי</h3><p>נוסח מוכן להעתקה לוואטסאפ או למייל: מה חדש השבוע ומה למילוי. שום דבר לא נשלח.</p>'+tb('digest',TS.digest?'🔄 בנייה מחדש':'✉️ לבנות טיוטה')+
+    (TS.digest?TS.digest.map(function(d,i){return '<p style="margin:12px 0 4px"><b>ל'+esc(d.name)+'</b></p><textarea id="dg'+i+'" readonly>'+esc(d.body)+'</textarea><button type="button" class="b sm" data-copy="dg'+i+'">📋 העתקה</button>'}).join(''):'')+'</section>';
+  h+='<section class="card tool"><h3>📥 ייבוא מתיקייה בדרייב</h3><p>כל הקבצים בתיקייה נוספים ל"מחכים למיון" (בלי לפרסם). מה שכבר בגיליון לא נוסף שוב.</p><div class="row"><input class="in" id="ti-url" dir="ltr" placeholder="https://drive.google.com/drive/folders/..." aria-label="קישור לתיקייה"><select class="sel" id="ti-cat" aria-label="קטגוריה">'+catOpts('','קטגוריה (כללי)')+'</select>'+tb('import','📥 ייבוא')+'</div></section>';
+  h+='<section class="card tool"><h3>🔐 דוח הרשאות</h3><p>מי יכול לערוך כל מסמך מפורסם, ואיפה השיתוף פתוח מדי או סגור מדי. רק קורא, לא משנה הרשאות. לוקח עד 4 דקות.</p>'+tb('perm',TS.perm?'🔄 בדיקה מחדש':'🔐 להפיק דוח');
+  if(TS.perm){var pr=TS.perm.rows||[];h+=pr.length?'<div style="overflow:auto;margin-top:10px"><table class="ptab"><tr><th>מסמך</th><th>שיתוף</th><th>עורכים</th><th>מה לבדוק</th></tr>'+pr.map(function(r){return '<tr><td>'+lnk(r[8],r[0])+'</td><td>'+esc(r[6])+'</td><td>'+esc(r[4])+'</td><td>'+esc(r[7])+'</td></tr>'}).join('')+'</table></div>':'<p>לא נמצאו מסמכים מפורסמים מהדרייב.</p>';
+    if(TS.perm.skipped)h+='<p>⚠️ '+TS.perm.skipped+' מסמכים לא נבדקו בגלל מגבלת זמן. להריץ שוב.</p>'}
+  h+='</section>';
+  h+='<section class="card tool"><h3>🔑 החלפת מפתח הכניסה</h3><p>אם הקישור האישי דלף: הקישור הישן מפסיק לעבוד, וכל המכשירים האחרים מתנתקים. המכשיר הזה נשאר מחובר.</p>'+tb('rekey','🔑 להחליף מפתח','warn')+
+    (TS.rekey?'<p style="margin-top:10px">הקישור האישי החדש (לשמור במועדפים, לא לשתף):</p><textarea id="rk" readonly dir="ltr" style="min-height:60px">'+esc(TS.rekey.link)+'</textarea><button type="button" class="b sm" data-copy="rk">📋 העתקה</button>':'')+'</section>';
+  return h+'</div>';
+}
+
 // ---- פעולה על כמה מסמכים
 function bulkBar(){
   var b=$('bulk'),L=TAB==='pend'||TAB==='ign'?pendList():[],sel=L.filter(function(it){return SEL[it.u]});
@@ -3148,6 +3611,7 @@ function bulkBar(){
   b.hidden=false;document.body.classList.add('hasbulk');
   b.innerHTML='<b>נבחרו '+sel.length+'</b><div class="seg3" role="group" aria-label="למי לפרסם את הנבחרים (בלי בחירה: לפי ההצעה)">'+['m','n','all'].map(function(a){return '<button type="button" data-baud="'+a+'" aria-pressed="'+(BULK.a===a)+'">'+AUDN[a]+'</button>'}).join('')+'</div>'+
     '<select class="sel" id="bc" aria-label="קטגוריה לנבחרים">'+catOpts(BULK.c,'קטגוריה (לפי ההצעה)')+'</select><input class="in" id="bs" list="subs" placeholder="תת-קטגוריה" value="'+att(BULK.s)+'" aria-label="תת-קטגוריה לנבחרים">'+
+    (F.view==='ign'?'':'<select class="sel" id="bw" aria-label="סיבת דחייה לנבחרים">'+opt('','סיבת דחייה (אוטומטית)',BULK.why)+REJ.map(function(w){return opt(w,w,BULK.why)}).join('')+'</select>')+
     '<span class="push"><button type="button" class="b pri" data-bulk="pub">✓ פרסום '+sel.length+'</button>'+(F.view==='ign'?'<button type="button" class="b" data-bulk="unign">↩️ החזרה למיון</button>':'<button type="button" class="b" data-bulk="ign">🚫 לא לפורטל</button>')+'<button type="button" class="b" data-bulk="clear" aria-label="ניקוי בחירה">✕</button></span>';
 }
 
@@ -3155,8 +3619,9 @@ function bulkBar(){
 function find(k){return BYU[k]}
 function applyLocal(op){var it=null;S.items.forEach(function(x){if(x.u===op.u&&(x.r===op.r||!it))it=x});if(!it)return;
   var k=op.k;
-  if(k==='pub'){if(!it.m&&!it.n)it.add=Date.now();it.m=op.a==='m'||op.a==='all';it.n=op.a==='n'||op.a==='all';if(op.c!=null)it.c=op.c;if(op.s!=null)it.s=op.s;it.ig=false}
-  else if(k==='draft'){it.m=it.n=false}else if(k==='ign'){it.m=it.n=false;it.ig=true}else if(k==='unign')it.ig=false;
+  if(k==='pub'){if(!it.m&&!it.n)it.add=Date.now();it.m=op.a==='m'||op.a==='all';it.n=op.a==='n'||op.a==='all';if(op.c!=null)it.c=op.c;if(op.s!=null)it.s=op.s;it.ig=false;it.rj=0;it.why=''}
+  else if(k==='draft'){it.m=it.n=false}else if(k==='ign'){it.m=it.n=false;it.ig=true;it.rj=Date.now();it.why=op.why||''}else if(k==='unign'){it.ig=false;it.rj=0;it.why=''}
+  else if(k==='why')it.why=op.why||'';
   else if(k==='arch')it.x=true;else if(k==='unarch')it.x=false;
   else if(k==='edit'){var f=op.f;['t','c','s','d','o','p','x','due'].forEach(function(n){if(f[n]!=null)it[n]=f[n]});if(f.a!=null){it.m=f.a==='m'||f.a==='all';it.n=f.a==='n'||f.a==='all';if(f.a)it.ig=false}}}
 function run(ops,msg,undo){
@@ -3169,14 +3634,24 @@ function ref(it){return {r:it.r,u:it.u}}
 function opOf(k,it,extra){var o=ref(it);o.k=k;for(var n in extra)o[n]=extra[n];return o}
 var UNDO={pub:'draft',ign:'unign',unign:'ign',arch:'unarch',unarch:'arch',draft:'draft'};
 
+// Best guess for why a document is rejected (editable later in the "rejected" tab)
+function autoWhy(it){
+  if(COPYRE.test(it.t))return 'כפול';
+  var y=yearOf(it.t);if(y&&y<curYear()-1)return 'ישן';
+  var g=it.sg&&!it.sg.def?it.sg:null;
+  if(g&&g.rec==='n'){var w=g.why||'';return /פנימי|אישי|תוצר|שיבוץ|תובנות|גלם|ניהול/.test(w)?'אישי / פנימי':/שעברה|ישן|הסתיים|תשפ"ו|ארכיון/.test(w)?'ישן':/כבר בפורטל/.test(w)?'כפול':'לא רלוונטי'}
+  return '';
+}
 function single(k,it){
   if(k==='pub'){var c=choice(it);if(!c.a)return toast('בחרו למי לפרסם: מש"קיות, מנה"דים או שניהם');if(!c.c)return toast('בחרו קטגוריה');
     var was=it.ig;run([opOf('pub',it,{a:c.a,c:c.c,s:c.s})],'✓ פורסם ל'+AUDN[c.a]+': '+it.t,[opOf(was?'ign':'draft',it)]);return}
   var msg={ign:'🚫 הועבר ל"לא לפורטל"',unign:'↩️ הוחזר למיון',arch:'🗄️ הועבר לארכיון',unarch:'↩️ הוחזר מהארכיון'}[k];
+  if(k==='ign'){var w=autoWhy(it);return run([opOf('ign',it,{why:w})],msg+(w?' ('+w+')':'')+': '+it.t,[opOf('unign',it)])}
+  if(k==='unign'){var ow=it.why;return run([opOf('unign',it)],msg+': '+it.t,[opOf('ign',it,{why:ow})])}
   run([opOf(k,it)],msg+': '+it.t,[opOf(UNDO[k],it)]);
 }
 function keepOnly(g,it){
-  var ops=[],und=[];g.ms.forEach(function(o){if(o===it)return;var s=stat(o);if(s==='live'){if(!o.x){ops.push(opOf('arch',o));und.push(opOf('unarch',o))}}else if(s==='draft'){ops.push(opOf('ign',o));und.push(opOf('unign',o))}});
+  var ops=[],und=[];g.ms.forEach(function(o){if(o===it)return;var s=stat(o);if(s==='live'){if(!o.x){ops.push(opOf('arch',o));und.push(opOf('unarch',o))}}else if(s==='draft'){ops.push(opOf('ign',o,{why:'כפול'}));und.push(opOf('unign',o))}});
   if(!ops.length)return toast('אין מה לשנות בקבוצה הזו');
   run(ops,'✓ נשאר: '+it.t+' · '+ops.length+' הוסרו מהתצוגה',und);
 }
@@ -3218,6 +3693,16 @@ var main=$('main');
 main.addEventListener('click',function(e){
   var t=e.target,b;
   if((b=t.closest('[data-scan]')))return scan();
+  if((b=t.closest('[data-inbox]'))){var p=b.getAttribute('data-inbox').split('|'),act=p[3];
+    if(act==='no'&&!window.confirm('לדחות את ההצעה?'))return;
+    b.disabled=true;return api('adminInbox',[p[0],Number(p[1]),Number(p[2]),act],function(x){S=x;prep();render();
+      toast({ok:p[0]==='req'?'✓ אושר':'',no:'✕ נדחה',reopen:'↩️ הוחזר להמתנה',done:'✓ סומן כטופל',open:'↩️ נפתח מחדש'}[act]||'✓ אושר')},function(){b.disabled=false})}
+  if((b=t.closest('[data-tool]'))){var tn=b.getAttribute('data-tool');
+    if(tn==='rekey'&&!window.confirm('להחליף את המפתח? הקישור הישן יפסיק לעבוד וכל המכשירים האחרים יתנתקו.'))return;
+    if(tn==='update'&&!window.confirm('להריץ עדכון ורענון הכל? זה יכול לקחת כמה דקות.'))return;
+    if(tn==='import'){var iu=$('ti-url').value.trim();if(!/^https:\/\/drive\.google\.com\/.*folders\//.test(iu))return toast('הדביקו קישור לתיקייה בדרייב');return tool('import',{url:iu,cat:$('ti-cat').value})}
+    return tool(tn)}
+  if((b=t.closest('[data-copy]'))){var ta=$(b.getAttribute('data-copy'));if(ta){ta.select();try{navigator.clipboard.writeText(ta.value)}catch(err){document.execCommand('copy')}b.textContent='הועתק ✓'}return}
   if((b=t.closest('[data-go]'))){var g=b.getAttribute('data-go');if(b.hasAttribute('data-flag')){LF.flag=b.getAttribute('data-flag');LF.arch=false}return setTab(g)}
   if((b=t.closest('[data-folder]'))){F.folder=b.getAttribute('data-folder');F.view='wait';return setTab('pend')}
   if((b=t.closest('[data-more]'))){LIMIT+=60;return render()}
@@ -3237,13 +3722,15 @@ main.addEventListener('click',function(e){
 main.addEventListener('change',function(e){
   var t=e.target,id=t.id;
   if(id==='pf'){F.folder=t.value;LIMIT=60;return render()}if(id==='pt'){F.type=t.value;LIMIT=60;return render()}
-  if(id==='pp'){F.per=t.value;LIMIT=60;return render()}if(id==='pr'){F.rec=t.value;LIMIT=60;return render()}if(id==='ps'){F.sort=t.value;return render()}if(id==='pg'){F.sig=t.value;LIMIT=60;return render()}
+  if(id==='pp'){F.per=t.value;LIMIT=60;return render()}if(id==='pr'){F.rec=t.value;LIMIT=60;return render()}if(id==='ps'){F.sort=t.value;return render()}if(id==='pg'){F.sig=t.value;LIMIT=60;return render()}if(id==='pw'){F.why=t.value;LIMIT=60;return render()}
+  if(id==='ti-cat')return;
   if(id==='lc'){LF.cat=t.value;return render()}if(id==='la'){LF.aud=t.value;return render()}if(id==='lfl'){LF.flag=t.value;return render()}
   if(id==='ls'){LF.sort=t.value;return render()}if(id==='larch'){LF.arch=t.checked;return render()}
   if(id==='selall'){pendList().forEach(function(it){if(t.checked)SEL[it.u]=1;else delete SEL[it.u]});return render()}
   var host=t.closest('[data-k]'),it=host&&find(host.getAttribute('data-k'));if(!it)return;
   if(t.hasAttribute('data-sel')){if(t.checked)SEL[it.u]=1;else delete SEL[it.u];host.classList.toggle('on',t.checked);bulkBar();
     var all=$('selall');if(all){var L=pendList();all.checked=L.every(function(x){return SEL[x.u]})}return}
+  if(t.hasAttribute('data-why')){var old=it.why;return run([opOf('why',it,{why:t.value})],'✓ סיבה: '+(t.value||'(בלי)'),[opOf('why',it,{why:old})])}
   if(t.hasAttribute('data-cat'))choice(it).c=t.value;
   if(t.hasAttribute('data-sub'))choice(it).s=t.value.trim();
 });
@@ -3259,8 +3746,8 @@ $('bulk').addEventListener('click',function(e){
   var k=b.getAttribute('data-bulk'),sel=pendList().filter(function(it){return SEL[it.u]});
   if(k==='clear'){SEL={};return render()}
   if(!sel.length)return;
-  if(k==='unign')return run(sel.map(function(it){return opOf('unign',it)}),'↩️ '+sel.length+' הוחזרו למיון',sel.map(function(it){return opOf('ign',it)}));
-  if(k==='ign')return run(sel.map(function(it){return opOf('ign',it)}),'🚫 '+sel.length+' הועברו ל"לא לפורטל"',sel.map(function(it){return opOf('unign',it)}));
+  if(k==='unign')return run(sel.map(function(it){return opOf('unign',it)}),'↩️ '+sel.length+' הוחזרו למיון',sel.map(function(it){return opOf('ign',it,{why:it.why})}));
+  if(k==='ign')return run(sel.map(function(it){return opOf('ign',it,{why:BULK.why||autoWhy(it)})}),'🚫 '+sel.length+' הועברו ל"לא לפורטל"',sel.map(function(it){return opOf('unign',it)}));
   if(k==='pub'){
     var miss=0,noa=0,ops=sel.map(function(it){var ch=choice(it),c=BULK.c||ch.c,a=BULK.a||ch.a;if(!c)miss++;if(!a)noa++;return opOf('pub',it,{a:a,c:c,s:BULK.s||ch.s})});
     if(noa)return toast('ל-'+noa+' מסמכים אין קהל. בחרו למי לפרסם בסרגל');
@@ -3271,16 +3758,16 @@ $('bulk').addEventListener('click',function(e){
   }
 });
 $('logout').addEventListener('click',logout);
-$('bulk').addEventListener('change',function(e){if(e.target.id==='bc')BULK.c=e.target.value;if(e.target.id==='bs')BULK.s=e.target.value.trim()});
-window.addEventListener('hashchange',function(){var h=String(location.hash).slice(1);if(['ov','pend','ign','dup','live'].indexOf(h)>-1&&h!==TAB){TAB=h;render()}});
+$('bulk').addEventListener('change',function(e){if(e.target.id==='bc')BULK.c=e.target.value;if(e.target.id==='bs')BULK.s=e.target.value.trim();if(e.target.id==='bw')BULK.why=e.target.value});
+window.addEventListener('hashchange',function(){var h=String(location.hash).slice(1);if(TABS.indexOf(h)>-1&&h!==TAB){TAB=h;render()}});
 
 render();
-reload();
+boot();
 </script></body></html>`;
 
-// ---------------------------------------------------------------- מיון טיוטות
-// מסך בתפריט שמציג את כל הטיוטות מקובצות לפי המלצה, קטגוריה ותת-קטגוריה, עם החלטה לקבוצה שלמה בלחיצה.
-// ההמלצה מחושבת מהתיקייה בדרייב (עמודה T) ומהשם, לפי REVIEW_RULES_ (הכלל הראשון שמתאים קובע).
+// ---------------------------------------------------------------- כללי המלצה למיון
+// מסך הניהול ממליץ לכל טיוטה לפי התיקייה בדרייב (עמודה T) והשם, לפי REVIEW_RULES_ (הכלל הראשון שמתאים קובע).
+// (חלון "מיון טיוטות" שהיה בתפריט הגיליון הוסר: מסך הניהול מחליף אותו.)
 // rec: y = מומלץ, m = לבדוק, n = לא מומלץ. aud: b = שניהם, m = מש"קיות, n = מנה"דים.
 var REVIEW_RULES_ = [
   // לפי השם: כמעט אף פעם לא רלוונטי לפורטל
@@ -3337,113 +3824,3 @@ function reviewSuggest_(folder, title) {
     return { rec: r[2], cat: r[3], sub: r[4], aud: r[5], why: r[6] };
   }
 }
-
-// המסך נפתח רק מתפריט הגיליון, ומקבל קוד חד-פעמי לשעתיים. כך אי אפשר לקרוא לפונקציות האלה מאתר הפורטל
-function reviewAllowed_(key) {
-  return !!key && CacheService.getScriptCache().get('rv_' + key) === '1';
-}
-
-function reviewData(key) {
-  if (!reviewAllowed_(key)) throw new Error('המסך פג תוקף. סגרו ופתחו שוב מהתפריט.');
-  var ss = SpreadsheetApp.getActiveSpreadsheet(), L = ss.getSheetByName(SHEET_LINKS), S = ss.getSheetByName(SHEET_SET);
-  var last = nextLinkRow_(L) - 1, items = [];
-  if (last >= 2) L.getRange(2, 1, last - 1, COL_IGNORE).getValues().forEach(function (v) {
-    if (!v[1] || v[3] === true || v[4] === true || v[18] === true || v[20] === true) return;
-    var s = reviewSuggest_(v[19], v[0]);
-    items.push({ id: driveId_(v[1]) || String(v[1]), t: String(v[0]), u: String(v[1]), f: String(v[19] || ''),
-      rec: s.rec, cat: v[2] || s.cat, sub: v[17] || s.sub, aud: s.aud, why: s.why });
-  });
-  var cats = S.getLastRow() > 1 ? S.getRange(2, 4, S.getLastRow() - 1, 1).getValues().map(function (x) { return String(x[0]); }).filter(String) : [];
-  return { items: items, cats: cats };
-}
-
-// d: [{id, act:'in'|'out', cat, sub, m, n}]. מאתרים שורה לפי הקישור, כי השורות יכולות לזוז בזמן המיון.
-// 'out' לא מוחק: מסמן "לא לפורטל" (עמודה U), כדי שאפשר יהיה לראות ולהחזיר ממסך הניהול
-function applyReview(d, key) {
-  if (!reviewAllowed_(key)) throw new Error('המסך פג תוקף. סגרו ופתחו שוב מהתפריט.');
-  var lock = LockService.getScriptLock();
-  if (!lock.tryLock(20000)) throw new Error('הגיליון עסוק, נסו שוב בעוד רגע');
-  try {
-    var L = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_LINKS), last = nextLinkRow_(L) - 1;
-    if (last < 2) return { inn: 0, out: 0 };
-    var n = last - 1, B = L.getRange(2, 2, n, 1).getValues(), CDE = L.getRange(2, 3, n, 3).getValues(), R = L.getRange(2, 18, n, 1).getValues();
-    var U = L.getRange(2, COL_IGNORE, n, 1).getValues();
-    var row = {};
-    B.forEach(function (x, i) { var id = driveId_(x[0]) || String(x[0]); if (id && !(id in row)) row[id] = i; });
-    var inn = 0, out = 0;
-    (d || []).forEach(function (x) {
-      var i = row[x.id];
-      if (i === undefined) return;
-      if (x.act === 'in' && (x.m || x.n)) {
-        CDE[i] = [clean_(x.cat, 80) || 'כללי', !!x.m, !!x.n];
-        R[i] = [clean_(x.sub, 80)];
-        U[i] = [false];
-        inn++;
-      } else if (x.act === 'out') {
-        CDE[i][1] = false; CDE[i][2] = false;
-        U[i] = [true];
-        out++;
-      }
-    });
-    L.getRange(2, 3, n, 3).setValues(CDE);
-    L.getRange(2, 18, n, 1).setValues(R);
-    L.getRange(2, COL_IGNORE, n, 1).setValues(U);
-    clearPortalCache_();
-    return { inn: inn, out: out };
-  } finally { lock.releaseLock(); }
-}
-
-function openReview(e) {
-  ownerOnly_(e);
-  var key = Utilities.getUuid();
-  CacheService.getScriptCache().put('rv_' + key, '1', 7200);
-  SpreadsheetApp.getUi().showModalDialog(HtmlService.createHtmlOutput(REVIEW_PAGE_.replace('__KEY__', key)).setWidth(1100).setHeight(760), '🗂️ מיון טיוטות');
-}
-
-var REVIEW_PAGE_ = '<!DOCTYPE html><html lang="he" dir="rtl"><head><meta charset="utf-8"><style>' +
-  'body{font-family:Arial,sans-serif;font-size:14px;margin:0;color:#1e293b;background:#f8fafc}' +
-  '#top{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid #e2e8f0;padding:10px 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}' +
-  '.tab{border:1px solid #cbd5e1;background:#fff;border-radius:16px;padding:5px 12px;cursor:pointer;font-size:13px}.tab.on{background:#0f766e;color:#fff;border-color:#0f766e}' +
-  '#save{margin-inline-start:auto;background:#0f766e;color:#fff;border:0;border-radius:8px;padding:8px 16px;font-size:14px;cursor:pointer}#save:disabled{opacity:.5;cursor:default}' +
-  '#sum{font-size:13px;color:#475569}#help{padding:8px 14px;font-size:13px;color:#475569;background:#f1f5f9;line-height:1.6}' +
-  '.g{background:#fff;margin:10px 14px;border:1px solid #e2e8f0;border-radius:10px}' +
-  '.gh{display:flex;gap:8px;align-items:center;padding:9px 12px;cursor:pointer;flex-wrap:wrap}.gh b{font-size:14px}.gh .c{color:#64748b;font-size:12px}' +
-  '.gh .why{color:#94a3b8;font-size:12px}.gb{margin-inline-start:auto;display:flex;gap:6px}' +
-  '.btn{border:1px solid #cbd5e1;background:#fff;border-radius:6px;padding:3px 9px;cursor:pointer;font-size:12px}' +
-  '.btn.in.on{background:#16a34a;color:#fff;border-color:#16a34a}.btn.out.on{background:#dc2626;color:#fff;border-color:#dc2626}.btn.later.on{background:#64748b;color:#fff;border-color:#64748b}' +
-  '.btn.a.on{background:#2563eb;color:#fff;border-color:#2563eb}' +
-  '.it{display:none;border-top:1px solid #f1f5f9;padding:6px 12px;gap:8px;align-items:center;flex-wrap:wrap}.g.open .it{display:flex}' +
-  '.it a{color:#0f172a;text-decoration:none;flex:1 1 260px;min-width:200px}.it a:hover{text-decoration:underline}.it .f{color:#94a3b8;font-size:11px;display:block}' +
-  '.it select,.it input{font-size:12px;padding:3px;border:1px solid #cbd5e1;border-radius:5px}.it input{width:130px}' +
-  '.it.d-out{background:#fef2f2}.it.d-in{background:#f0fdf4}#msg{padding:30px;text-align:center;color:#64748b}' +
-  '</style></head><body><div id="top"><span class="tab on" data-r="y">✅ מומלצים</span><span class="tab" data-r="m">🤔 לבדוק</span><span class="tab" data-r="n">❌ לא מומלצים</span>' +
-  '<span id="sum"></span><button id="save" disabled>שמירה</button></div>' +
-  '<div id="help">בכל קבוצה: <b>✓ הכל נכנס</b> / <b>✗ הכל לא נכנס</b>, או החלטה לכל מסמך. לחיצה על שם פותחת את המסמך בלשונית חדשה. ' +
-  '"נכנס" מפרסם עם הקטגוריה והקהל שבחרתם. "לא נכנס" מעביר ל"לא לפורטל" (רואים ומחזירים במסך הניהול), והסריקה לא תציע אותו שוב. "אח״כ" משאיר טיוטה. אפשר לשמור בכל שלב ולהמשיך אחר כך.</div>' +
-  '<div id="list"><div id="msg">טוען...</div></div><script>' +
-  'var KEY="__KEY__",D,CATS,cur="y",dec={};var REC={y:"✅",m:"🤔",n:"❌"};' +
-  'function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",\'"\':"&quot;"}[c]})}' +
-  'function load(){document.getElementById("list").innerHTML="<div id=msg>טוען...</div>";google.script.run.withSuccessHandler(function(r){D=r.items;CATS=r.cats;dec={};' +
-  'D.forEach(function(x){dec[x.id]={act:x.rec=="y"?"in":x.rec=="n"?"out":"later",cat:x.cat,sub:x.sub,m:x.aud!="n",n:x.aud!="m"}});render()}).withFailureHandler(fail).reviewData(KEY)}' +
-  'function fail(e){document.getElementById("list").innerHTML="<div id=msg>⚠️ "+esc(e.message||e)+"</div>";document.getElementById("save").disabled=false}' +
-  'function groups(){var g={},o=[];D.forEach(function(x){if(x.rec!=cur)return;var k=(x.cat||"")+"|"+(x.sub||"")+"|"+(x.why||"");if(!g[k]){g[k]=[];o.push(k)}g[k].push(x)});return o.map(function(k){return[k,g[k]]})}' +
-  'function opt(v){var c=CATS.slice();if(v&&c.indexOf(v)<0)c.push(v);return c.map(function(x){return"<option"+(x==v?" selected":"")+">"+esc(x)+"</option>"}).join("")}' +
-  'function item(x){var d=dec[x.id];return"<div class=\\"it d-"+d.act+"\\" data-id=\\""+esc(x.id)+"\\"><a href=\\""+esc(x.u)+"\\" target=_blank>"+esc(x.t)+"<span class=f>📁 "+esc(x.f)+"</span></a>"+' +
-  '"<select data-k=cat aria-label=\\"קטגוריה\\">"+opt(d.cat)+"</select><input data-k=sub aria-label=\\"תת-קטגוריה\\" placeholder=\\"תת-קטגוריה\\" value=\\""+esc(d.sub)+"\\">"+' +
-  '"<span class=\\"btn a"+(d.m?" on":"")+"\\" data-k=m>מש״ק</span><span class=\\"btn a"+(d.n?" on":"")+"\\" data-k=n>מנה״ד</span>"+' +
-  '"<span class=\\"btn in"+(d.act=="in"?" on":"")+"\\" data-a=in>✓ נכנס</span><span class=\\"btn out"+(d.act=="out"?" on":"")+"\\" data-a=out>✗ לא</span><span class=\\"btn later"+(d.act=="later"?" on":"")+"\\" data-a=later>אח״כ</span></div>"}' +
-  'function render(){var h=groups().map(function(p,i){var k=p[0].split("|"),xs=p[1];return"<div class=\\"g"+(cur=="n"?"":" open")+"\\" data-g="+i+"><div class=gh><b>"+REC[cur]+" "+esc(k[0]||k[2]||"בלי קטגוריה")+(k[1]?" › "+esc(k[1]):"")+"</b>"+' +
-  '"<span class=c>"+xs.length+" מסמכים</span>"+(k[0]&&k[2]?"<span class=why>"+esc(k[2])+"</span>":"")+"<span class=gb><span class=btn data-ga=in>✓ הכל נכנס</span><span class=btn data-ga=out>✗ הכל לא נכנס</span><span class=btn data-ga=later>אח״כ</span></span></div>"+xs.map(item).join("")+"</div>"}).join("");' +
-  'document.getElementById("list").innerHTML=h||"<div id=msg>אין כאן מסמכים 🎉</div>";sum()}' +
-  'function sum(){var a=0,b=0,c={y:0,m:0,n:0};D.forEach(function(x){c[x.rec]++;var d=dec[x.id];if(d.act=="in"&&(d.m||d.n))a++;if(d.act=="out")b++});' +
-  'document.querySelectorAll(".tab").forEach(function(t){t.innerHTML=t.innerHTML.replace(/ \\(\\d+\\)$/,"")+" ("+c[t.dataset.r]+")";t.classList.toggle("on",t.dataset.r==cur)});' +
-  'document.getElementById("sum").textContent="ייכנסו לפורטל: "+a+" · לא לפורטל: "+b+" · נשארים טיוטה: "+(D.length-a-b);document.getElementById("save").disabled=!(a||b)}' +
-  'document.getElementById("top").addEventListener("click",function(e){var t=e.target.closest(".tab");if(t){cur=t.dataset.r;render()}});' +
-  'document.getElementById("list").addEventListener("click",function(e){var b=e.target.closest("[data-ga]");if(b){var g=b.closest(".g");g.querySelectorAll(".it").forEach(function(it){dec[it.dataset.id].act=b.dataset.ga});render();return}' +
-  'if(e.target.closest(".gh")){e.target.closest(".g").classList.toggle("open");return}var it=e.target.closest(".it");if(!it)return;var d=dec[it.dataset.id];' +
-  'var a=e.target.closest("[data-a]");if(a){d.act=a.dataset.a;it.outerHTML=item(D.filter(function(x){return x.id==it.dataset.id})[0]);sum();return}' +
-  'var k=e.target.closest("[data-k=m],[data-k=n]");if(k){d[k.dataset.k]=!d[k.dataset.k];k.classList.toggle("on",d[k.dataset.k]);sum()}});' +
-  'document.getElementById("list").addEventListener("change",function(e){var it=e.target.closest(".it");if(it)dec[it.dataset.id][e.target.dataset.k]=e.target.value});' +
-  'document.getElementById("save").onclick=function(){var out=[];D.forEach(function(x){var d=dec[x.id];if(d.act=="out"||(d.act=="in"&&(d.m||d.n)))out.push({id:x.id,act:d.act,cat:d.cat,sub:d.sub,m:d.m,n:d.n})});' +
-  'this.disabled=true;this.textContent="שומר...";var btn=this;google.script.run.withSuccessHandler(function(r){btn.textContent="שמירה";alert("✅ נכנסו לפורטל: "+r.inn+"\\nלא לפורטל: "+r.out);load()}).withFailureHandler(function(e){btn.textContent="שמירה";fail(e)}).applyReview(out,KEY)};' +
-  'load();</script></body></html>';

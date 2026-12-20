@@ -17,8 +17,8 @@ function pick(js,names){
 // ---- 1. public surface: every top-level server function without _ is callable by anyone through google.script.run
 const server=src.split('var PAGE_ = String.raw')[0];
 const pub=[...server.matchAll(/^function ([A-Za-z0-9]+[^_\W])\(/gm)].map(m=>m[1]).sort();
-const OPEN=['doGet','logClick','logSearch','submitDoc','reportIssue','adminData','adminApply','adminScan','adminDupOk','reviewData','applyReview','onEditInstalled'];
-const GUARD=['setup','importFolder','permissionsReport','viewsReport','onOpen','openPortal','openRequests','authorize','dailyScan','scanNow','updateAndScan','openIssues','backupNow','weeklyBackup','refreshPortal','weeklyDigest','showAdminLink','resetAdminKey','openReview','warmCache'];
+const OPEN=['doGet','logClick','logSearch','submitDoc','reportIssue','adminData','adminApply','adminScan','adminDupOk','adminInbox','adminTool','adminLogin','adminLogout','onEditInstalled'];
+const GUARD=['setup','importFolder','permissionsReport','viewsReport','onOpen','openPortal','openRequests','authorize','dailyScan','scanNow','updateAndScan','openIssues','backupNow','weeklyBackup','refreshPortal','weeklyDigest','showAdminLink','resetAdminKey','mailDigest','warmCache'];
 const tail=src.split('var REVIEW_PAGE_')[1]||'';
 const pubAll=pub.concat([...tail.matchAll(/^function ([A-Za-z0-9]+[^_\W])\(/gm)].map(m=>m[1])).filter((x,i,a)=>a.indexOf(x)===i).sort();
 const known=OPEN.concat(GUARD).sort();

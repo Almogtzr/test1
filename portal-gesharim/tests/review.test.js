@@ -1,4 +1,4 @@
-// בדיקת מיון הטיוטות: המלצות לפי תיקייה ושם, ושמירה (פרסום ו"לא לפורטל") לפי קישור, והחזרת נדחים שנמחקו
+// כללי ההמלצה למיון (תיקייה ושם), והחזרת נדחים שנמחקו. (חלון "מיון טיוטות" הוסר בגל 2: מסך הניהול מחליף אותו)
 const fs=require('fs'),{makeEnv}=require('./mock');
 const src=fs.readFileSync(process.argv[2],'utf8');
 let pass=0,fail=0;const ok=(c,n,x)=>{if(c)pass++;else{fail++;console.log('❌',n,x!==undefined?JSON.stringify(x):'')}};
@@ -25,46 +25,16 @@ function env(){
   e.g.Utilities=Object.assign({},e.g.Utilities,{getUuid:()=>'KEY1'});
   e.g.SpreadsheetApp.getUi=()=>({showModalDialog:h=>{e.dialog=h.html}});
   const names=Object.keys(e.g);
-  e.A=new Function(...names,src+';return {reviewData,applyReview,reviewSuggest_,openReview,restoreRejected_,REVIEW_PAGE_}')(...names.map(n=>e.g[n]));
+  e.A=new Function(...names,src+';return {reviewSuggest_,restoreRejected_}')(...names.map(n=>e.g[n]));
   return e;
 }
 const E=env(),A=E.A;
-A.openReview();const K='KEY1';
-ok(/var KEY="KEY1"/.test(E.dialog),'המסך מקבל קוד חד-פעמי');
 const S=(f,t)=>A.reviewSuggest_(f,t);
 ok(S('גשרים מדמח - שטח / ספריית ידע  / מסמכי לינקים לתלמידים','x').rec==='y','רווחים כפולים בנתיב לא משנים את ההמלצה');
 ok(S('גשרים מדמח - שטח / תשפ"ו / צפון / עכו','x').rec==='n','בית ספר משנה שעברה: לא מומלץ');
 ok(S('מדידה והערכה / מדידה והערכה של התלמידים','שאלון (תגובות)').rec==='n','תגובות לטופס: לא מומלץ, גם בתיקייה מומלצת');
 ok(S('ניהול הדרכה / זה"ת תשפ"ז / שנה א','זה״ת 1.1').sub==="זה\"ת שנה א'",'זה"ת שנה א מקבל תת-קטגוריה');
 ok(S('תיקייה שלא קיימת','x').rec==='m'&&S('','x').cat==='כללי','תיקייה לא מוכרת: לבדוק, קטגוריה כללי');
-const d=A.reviewData(K),ids=d.items.map(x=>x.t);
-ok(d.items.length===6&&!ids.includes('מפורסם')&&!ids.includes('בארכיון')&&!ids.includes('כבר לא לפורטל'),'רק טיוטות (לא מפורסם, לא ארכיון, לא "לא לפורטל")',ids);
-ok(d.cats.length===3&&d.cats[0]==='תוכן ושיעורים','רשימת הקטגוריות מההגדרות',d.cats);
-const it=t=>d.items.find(x=>x.t===t);
-ok(it('גשרים פלוס - יחידה 3.2').rec==='y'&&it('גשרים פלוס - יחידה 3.2').cat==='תוכן ושיעורים','המלצה מצורפת לכל טיוטה');
-const L=E.sheets['קישורים'];
-const r=A.applyReview([
-  {id:it('גשרים פלוס - יחידה 3.2').id,act:'in',cat:'תוכן ושיעורים',sub:'קישורים לכל שיעור',m:true,n:true},
-  {id:it('זה״ת + מפגש 1.1').id,act:'in',cat:'זה"ת והכשרות',sub:"זה\"ת שנה א'",m:false,n:true},
-  {id:it('משהו בשורש').id,act:'in',cat:'כללי',sub:'',m:false,n:false}, // בלי קהל: לא מתפרסם
-  {id:it('אילת רבין קבוצה 1').id,act:'out'},{id:it('שאלון (תגובות)').id,act:'out'},{id:it('טופס תיעוד אופיר').id,act:'out'},
-  {id:'לא-קיים',act:'out'}
-],K);
-ok(r.inn===2&&r.out===3,'2 נכנסו, 3 ל"לא לפורטל", מזהה לא קיים מדולג',r);
-const t=L.filter(x=>x&&x[0]).map(x=>x[0]);
-const rej=['אילת רבין קבוצה 1','שאלון (תגובות)','טופס תיעוד אופיר'].map(n=>L.find(x=>x[0]===n));
-ok(rej.every(x=>x&&x[20]===true&&x[3]===false&&x[4]===false),'השורות שנדחו נשארו בגיליון, מסומנות "לא לפורטל" (U)',rej.map(x=>x&&x[20]));
-ok(L.find(x=>x[0]==='גשרים פלוס - יחידה 3.2')[20]===false,'מה שנכנס לא מסומן "לא לפורטל"');
-ok(A.reviewData(K).items.length===1,'אחרי השמירה במיון נשאר רק מה שלא הוחלט');
-ok(t.includes('מפורסם')&&t.includes('בארכיון')&&t.includes('משהו בשורש'),'שאר השורות נשארו',t);
-const z=L.find(x=>x[0]==='זה״ת + מפגש 1.1');
-ok(z[2]==='זה"ת והכשרות'&&z[3]===false&&z[4]===true&&z[17]==="זה\"ת שנה א'",'פורסם עם קטגוריה, קהל ותת-קטגוריה',z.slice(0,5));
-ok(L.find(x=>x[0]==='משהו בשורש')[3]===false,'נכנס בלי קהל נשאר טיוטה');
-ok(L.find(x=>x[0]==='מפורסם')[2]==='שיווק והורים','מסמך שלא נבחר לא השתנה');
-let threw=false;try{A.applyReview([{id:'x',act:'out'}],'ניחוש')}catch(e){threw=true}
-ok(threw,'בלי הקוד של המסך (קריאה מאתר הפורטל): חסום');
-let threw2=false;try{A.reviewData()}catch(e){threw2=true}
-ok(threw2,'גם קריאת הנתונים חסומה בלי קוד');
 // החזרת נדחים: מסמך ב"נסרקו" בלי שורה חוזר מסומן "לא לפורטל". קיים / נמחק מהדרייב / בפח: לא
 {
   const E2=env(),L2=E2.sheets['קישורים'];
@@ -86,8 +56,5 @@ ok(threw2,'גם קריאת הנתונים חסומה בלי קוד');
   const ix=L2.indexOf(g),firstBlank=L2.findIndex((x,i)=>i>0&&!x[0]&&!x[1]);
   ok(firstBlank===-1||ix<firstBlank,'נכתב בשורה הפנויה הבאה, לא אחרי שורות ריקות',[ix,firstBlank]);
 }
-// הדף עצמו: JS תקין
-const js=A.REVIEW_PAGE_.split('<script>')[1].split('</script>')[0];
-let bad=null;try{new Function(js)}catch(e){bad=e.message}
-ok(!bad,'הסקריפט של מסך המיון תקין',bad);
+ok(!/function (openReview|reviewData|applyReview)\(/.test(src),'חלון המיון הישן הוסר');
 console.log('\nמיון: '+pass+' עברו, '+fail+' נכשלו');process.exit(fail?1:0);

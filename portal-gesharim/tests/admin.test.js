@@ -124,9 +124,7 @@ ok(A.adminData('').items.length===5,'בעל הגיליון המחובר נכנס
 ({env,A}=setupEnv('Other@X'));
 throws(()=>A.adminData(''),/אין גישה/,'חשבון אחר: אין גישה');
 env.sheets['הגדרות'][2][7]='other@x';
-ok(A.adminData('').items.length===5,'מייל שהוסף בהגדרות H נכנס (בלי תלות באותיות גדולות)');
-env.sheets['הגדרות'][2][7]='';
-throws(()=>A.adminData(''),/אין גישה/,'אחרי שהמייל הוסר: אין גישה');
+throws(()=>A.adminData(''),/אין גישה/,'מייל שמישהו הוסיף לגיליון (עמודה H) לא נותן גישה: רק הבעלים');
 
 // ---- הדפים
 ({env,A}=setupEnv(''));const k4=A.adminKey_();
