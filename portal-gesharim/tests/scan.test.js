@@ -27,7 +27,7 @@ env.sheets['הגדרות'][0][6]='🚫';env.sheets['הגדרות'][1][6]='https:
 env.g.MimeType={SHORTCUT:'shortcut'};
 env.g.DriveApp=Object.assign({},env.g.DriveApp,{getFolderById:i=>{const f=all[i];if(!f||!f.subs)throw new Error('no');return mkFolder(f)},getFileById:i=>{const x=all[i];if(!x||x.subs)throw new Error('no');return mkFile(x)}});
 const names=Object.keys(env.g);
-const A=new Function(...names,src+';return {scanDrive_,dailyScan,removeEmptyLinkRows_,nextLinkRow_}')(...names.map(n=>env.g[n]));
+const A=new Function(...names,src+';return {scanDrive_,dailyScan:dailyScan_,removeEmptyLinkRows_,nextLinkRow_}')(...names.map(n=>env.g[n]));
 let r=A.dailyScan();
 const L=env.sheets['קישורים'],added=L.slice(2).map(x=>x[0]).filter(Boolean);
 ok(L[2][0]!=='','החדשים נכתבים מיד אחרי השורה האחרונה, לא אחרי תיבות סימון ריקות',L.slice(0,4).map(x=>x[0]));

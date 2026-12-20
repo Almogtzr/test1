@@ -18,7 +18,7 @@ const env=makeEnv({'קישורים':[['כותרת','קישור']],'הגדרות'
 const names=Object.keys(env.g);
 const A=new Function(...names,src+';return {PAGE_,ADMIN_,logSearch,searchSummary_}')(...names.map(n=>env.g[n]));
 const pjs=A.PAGE_.split('<script>')[1].split('</script>')[0];
-const P=new Function(pick(pjs,['FIN','norm','PRE','variants','ed1','lev','hayOf','wordHit','TOFIN','didYouMean'])+';return {norm,variants,wordHit,didYouMean}')();
+const P=new Function(pick(pjs,['FIN','norm','PRE','SYN','variants','score','ed1','lev','hayOf','wordHit','TOFIN','didYouMean'])+';return {norm,variants,wordHit,didYouMean,score}')();
 
 const L=t=>({t,d:'',c:'תוכן ושיעורים',s:'',o:''});
 const docs=[L('מחוון הערכה לשיעור'),L('תצפית מנה"ד - טופס'),L('מערך שיעור 3.2'),L('אקזיט טיקט שבועי')];
@@ -37,6 +37,16 @@ ok(dm('מחון')==='מחוון','מילה קצרה עם אות חסרה, מוצ
 ok(dm('מחון שבועים')==='מחוון שבועים'||dm('מחון שבועים')==='','צירוף: הצעה רק אם יש מסמך שמתאים לשתיהן',dm('מחון שבועים'));
 ok(dm('מנהד טופז')==='מנה"ד טופס','ההצעה כתובה כמו במסמך (עם גרשיים)',dm('מנהד טופז'));
 ok(P.didYouMean(['זברה'],docs)==='','מילה רחוקה: אין הצעה',P.didYouMean(['זברה'],docs));
+// plurals, synonyms and ranking (wave 1)
+const docs2=[L('אקזיט טיקט שבועי'),L('מצגת פתיחה'),{t:'מחוון',d:'נספח לאקזיט',c:'תוכן ושיעורים',s:'',o:''},L('טופס תצפית')];
+const find2=q=>{const w=P.norm(q).split(' ').filter(String);return docs2.filter(l=>w.every(x=>P.wordHit(l,x))).map(l=>l.t)};
+ok(find2('טיקטים').includes('אקזיט טיקט שבועי'),'רבים: "טיקטים" מוצא "טיקט"',find2('טיקטים'));
+ok(find2('מצגות').includes('מצגת פתיחה'),'רבים: "מצגות" מוצא "מצגת"',find2('מצגות'));
+ok(find2('exit').includes('אקזיט טיקט שבועי'),'מילה נרדפת: exit מוצא אקזיט',find2('exit'));
+ok(find2('יציאה').length>=1,'מילה נרדפת: יציאה מוצא אקזיט',find2('יציאה'));
+const w=['אקזיט'];
+ok(P.score(docs2[0],w)>P.score(docs2[2],w),'דירוג: התאמה בכותרת לפני התאמה בתיאור',[P.score(docs2[0],w),P.score(docs2[2],w)]);
+ok(P.score({t:'טופס כללי',d:'',c:'תצפיות ומשוב',s:'',o:''},['תצפית'])<10,'התאמה רק בשם הקטגוריה לא נחשבת התאמה מובילה');
 
 // search log
 A.logSearch('מחוון','m',3);A.logSearch('  מחוון ','all',3);A.logSearch('קורונה','n',0);A.logSearch('קורונה','n',0);
