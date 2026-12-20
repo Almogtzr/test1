@@ -786,3 +786,37 @@ body.stale .busy::after{content:"";position:absolute;inset-block:0;width:40%;bac
 .ins-t{flex:1;font-size:15px;line-height:1.5}
 .ins .btn{flex:0 0 auto}
 @media(max-width:600px){.ins{flex-wrap:wrap}.ins .btn{margin-inline-start:32px}}
+
+/* מתגברות נוספות וציטוטים */
+.bx-list{margin-top:6px}
+.bx{border:1px solid var(--rule);border-radius:var(--r);padding:12px 14px;margin-bottom:10px;background:var(--wash)}
+.bx-hd{display:flex;align-items:center;gap:8px;justify-content:space-between;margin-bottom:6px}
+.q-row{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.q-row .in{flex:1}
+.q-star{white-space:nowrap}
+.q-star.on{background:var(--yellow-wash);border-color:#E9C46A;color:var(--ink)}
+.quotes{margin:0;padding-inline-start:20px}
+.quotes li{margin:4px 0;font-style:italic}
+.quotes li.share{font-weight:600}
+
+/* סינון לכל מסך */
+.fbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 14px}
+.fbar svg{width:15px;height:15px}
+.fparts{display:flex;gap:6px;flex-wrap:wrap;font-size:13.5px}
+.fchip{background:var(--blue-wash);color:var(--blue);border-radius:99px;padding:2px 10px;font-weight:600}
+.fdlg .fdims{flex-wrap:wrap;margin-bottom:10px}
+.fdlg .frow{display:flex;gap:8px;align-items:center;margin:8px 0}
+.fchips{display:flex;flex-wrap:wrap;gap:6px;max-height:46vh;overflow:auto;padding:2px}
+.fopt{border:1px solid var(--rule);background:var(--sheet);border-radius:99px;padding:6px 12px;font-size:14px;color:var(--ink)}
+.fopt.on{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+[data-theme="dark"] .fopt.on{background:var(--btn);border-color:var(--btn)}
+/* מסקנות */
+.clist{list-style:none;margin:0;padding:4px 16px 8px}
+.clist li{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--rule-2)}
+.clist li:first-child{border-top:0}
+.clist .ct{flex:1;line-height:1.5}
+.cons{margin:0;padding-inline-start:20px;line-height:1.7}
+.cons li{margin:4px 0}
+.ch3{font-size:14px;color:var(--ink-2);margin:4px 0 6px}
+.models{list-style:none;margin:0;padding:0}
+.models li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:5px 0}

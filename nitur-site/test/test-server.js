@@ -73,7 +73,7 @@ ok(sv.obs.mz === ro.mahoz, 'מחוז נגזר מהפלוגה');
 ok(sv.obs.st === true && sv.obs.dn === false, 'טיוטה: התחילה, לא הסתיימה');
 ok(sv.obs.by === OBS, 'נרשם מי הזין');
 const hdr = main.getRange(4, 1, 1, main.getLastColumn()).getValues()[0];
-ok(hdr[99] === 'הוזן באתר' && hdr[100] === 'אתר: מעקב שיפור' && hdr[103] === 'אתר: יעדים למש"קית' && main.getMaxColumns() === 104, 'עמודות האתר נוספו בסוף, בסדר קבוע');
+ok(hdr[99] === 'הוזן באתר' && hdr[100] === 'אתר: מעקב שיפור' && hdr[103] === 'אתר: יעדים למש"קית' && hdr[104] === 'אתר: מתגברות נוספות' && hdr[105] === 'אתר: ציטוטים מהשיעור' && main.getMaxColumns() === 106, 'עמודות האתר נוספו בסוף, בסדר קבוע');
 ok(main.getRange(4, 1, 1, 99).getValues()[0].every((h, i) => h === hdr[i]), 'הכותרות הקיימות לא זזו');
 ok(main.formulas[sv.obs.r + ',32'] === '=SCORE', 'נוסחת הציון לא נדרסה');
 ok(String(main.getRange(sv.obs.r, 4).getValue()) === ro.pid, 'מספר אישי נכתב לגיליון');
@@ -154,6 +154,25 @@ section('שימוש באתר');
   ok(d.n === 3 && d.m === 2 && d.w === 1 && d.u[OBS] === 2 && d.u[ADMIN] === 1, 'ספירה ליום, למשתמש ולמכשיר');
   ok(!us.days.some(x => x.d === '2020-01-01'), 'ימים ישנים (מעל 60) נמחקים');
   throws(() => S.call(OBS, 'apiUsage'), /מנהל|הרשאה/, 'רק מנהל רואה את נתוני השימוש');
+}
+
+section('כמה מתגברות וציטוטים מהשיעור');
+{
+  const ro = T.roster[6];
+  const extra = [{ n: T.roster[7].name, f: 'טוב', note: 'עזרה בקבוצה האחורית' }, { n: T.roster[8].name, f: 'בינוני', note: '' }];
+  const quotes = [{ t: 'עכשיו אני מבין למה צריך תכנון', s: true }, { t: 'אפשר לנסות שוב?', s: false }];
+  const sv2 = S.call(ADMIN, 'apiSave', [{ f: { mashakit: ro.name, date: a.today, boost: T.roster[9].name, boostFn: 'מעולה', boosts: extra, quotes: quotes } }]);
+  ok(sv2.ok && sv2.obs.bx.length === 2 && sv2.obs.bx[0].n === T.roster[7].name && sv2.obs.bx[1].f === 'בינוני', 'מתגברות נוספות נשמרות, עם תפקוד לכל אחת');
+  ok(sv2.obs.bo === T.roster[9].name && sv2.obs.bf === 'מעולה', 'המתגברת הראשונה נשארת בעמודות הקיימות');
+  const x2 = S.call(ADMIN, 'apiObservation', [sv2.obs.r, sv2.obs.m + '|' + sv2.obs.d]).x;
+  ok(x2.boosts[0].note === 'עזרה בקבוצה האחורית' && x2.boosts[1].note === '', 'הערה נפרדת לכל מתגברת');
+  ok(x2.quotes.length === 2 && x2.quotes[0].s === true && x2.quotes[1].s === false && x2.quotes[0].t === 'עכשיו אני מבין למה צריך תכנון', 'ציטוטים נשמרים, עם סימון "להפצה"');
+  ok(sv2.obs.qn === 2, 'מספר הציטוטים מגיע ברשימת התצפיות');
+  throws(() => S.call(ADMIN, 'apiSave', [{ row: sv2.obs.r, fp: sv2.obs.m + '|' + sv2.obs.d, f: { mashakit: ro.name, date: a.today, boosts: [{ n: 'x', f: 'מצוין מאוד' }] } }]), /תפקוד מתגברת לא תקין/, 'תפקוד לא מוכר נדחה');
+  const sv3 = S.call(ADMIN, 'apiSave', [{ row: sv2.obs.r, fp: sv2.obs.m + '|' + sv2.obs.d, f: { mashakit: ro.name, date: a.today, keep: 'שינוי אחר' } }]);
+  ok(sv3.obs.bx.length === 2 && sv3.obs.qn === 2, 'שמירה בלי השדות האלה לא מוחקת אותם');
+  const sv4 = S.call(ADMIN, 'apiSave', [{ row: sv2.obs.r, fp: sv2.obs.m + '|' + sv2.obs.d, f: { mashakit: ro.name, date: a.today, boosts: [], quotes: [] } }]);
+  ok(sv4.obs.bx.length === 0 && sv4.obs.qn === 0, 'אפשר להסיר את כולן');
 }
 
 section('תקלות והצעות');

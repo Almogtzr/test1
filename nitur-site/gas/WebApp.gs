@@ -76,7 +76,7 @@
 const WEB = {
   // חייב להיות זהה ל-UI_VERSION ב-src/js/core.js. האתר מזהיר כשהם שונים
   // (למשל כשהודבק רק אחד משני הקבצים).
-  VERSION: '3.8',
+  VERSION: '3.9',
   TITLE: 'ניטור תצפיות',
 
   // אתר פתוח: כל מי שנכנס (גם בלי חשבון מזוהה) מקבל את OPEN_ROLE —
@@ -112,7 +112,8 @@ const WEB = {
   // עמודות נוספות שהאתר מנהל, בסוף גיליון ההזנה. נוצרות בשמירה הראשונה.
   // הקידומת "אתר:" מונעת התנגשות עם כותרות קיימות בחיפוש לפי שם.
   SITE_COLS: ['הוזן באתר', 'אתר: מעקב שיפור', 'אתר: הערת מעקב',
-              'אתר: תאריך שיחת משוב', 'אתר: יעדים למש"קית'],
+              'אתר: תאריך שיחת משוב', 'אתר: יעדים למש"קית',
+              'אתר: מתגברות נוספות', 'אתר: ציטוטים מהשיעור'],
 
   // אייקון האתר (גם האייקון במסך הבית בטלפון). קובץ PNG ציבורי במאגר.
   ICON_URL: 'https://raw.githubusercontent.com/Almogtzr/test1/claude/affectionate-maxwell-lyf33a/nitur-site/src/assets/icon-512.png',
@@ -302,7 +303,9 @@ const W_FIELDS = [
   ['follow',    'אתר: מעקב שיפור'],
   ['followNote','אתר: הערת מעקב'],
   ['fbDate',    'אתר: תאריך שיחת משוב'],
-  ['goals',     'אתר: יעדים למש"קית']
+  ['goals',     'אתר: יעדים למש"קית'],
+  ['boosts',    'אתר: מתגברות נוספות'],
+  ['quotes',    'אתר: ציטוטים מהשיעור']
 ];
 
 /* שמות השדות כפי שהם מוצגים למשתמש בהודעות */
@@ -999,6 +1002,9 @@ function wRowToObs_(r, C, rowNum, tz) {
     mf: wS_(g('mefakedet')),
     bo: wS_(g('boost')),
     bf: wS_(g('boostFn')),
+    bx: wBoostsParse_(g('boosts')).map(function (b) { return { n: b.n, f: b.f }; }),
+    qn: wQuotesParse_(g('quotes')).length,
+    qs: wQuotesParse_(g('quotes')).filter(function (q) { return q.s; }).map(function (q) { return q.t; }),
     fb: wS_(g('feedback')),
     c: c,
     s: s,
@@ -1373,7 +1379,9 @@ function wDetail_(r, C, o) {
     boostNote: t('boostNote'),
     docStatus: t('docStatus'),
     followNote: t('followNote'),
-    goals: t('goals')
+    goals: t('goals'),
+    boosts: wBoostsParse_(F.boosts >= 0 ? r[F.boosts] : ''),
+    quotes: wQuotesParse_(F.quotes >= 0 ? r[F.quotes] : '')
   };
 }
 
@@ -1623,6 +1631,8 @@ function apiSave(p) {
     if (f.follow !== undefined) put(F.follow, follow, 'מעקב שיפור');
     if (f.followNote !== undefined) put(F.followNote, wS_(f.followNote), 'הערת מעקב');
     if (f.goals !== undefined) put(F.goals, wS_(f.goals), 'יעדים למש"קית');
+    if (f.boosts !== undefined) put(F.boosts, wBoostsText_(f.boosts), 'מתגברות נוספות');
+    if (f.quotes !== undefined) put(F.quotes, wQuotesText_(f.quotes), 'ציטוטים מהשיעור');
     if (f.fbDate !== undefined) {
       const fd = wS_(f.fbDate) ? wDate_(f.fbDate, tz) : '';
       if (fd === null) throw new Error('תאריך שיחת המשוב לא תקין.');
@@ -3200,4 +3210,40 @@ function apiKeepExamples() {
   wNeed_();
   const ex = wCached_('KEEPEX', wKeepExamples_);
   return { ok: true, crit: ex.crit, general: ex.general };
+}
+
+
+/* ===================== מתגברות נוספות וציטוטים מהשיעור =====================
+   המתגברת הראשונה נשארת בעמודות הקיימות (מש"קית מתגברת / תפקוד / הערות).
+   מתגברות נוספות: עמודת האתר "אתר: מתגברות נוספות", שורה לכל אחת: שם | תפקוד | הערה.
+   ציטוטים: עמודת האתר "אתר: ציטוטים מהשיעור", שורה לכל ציטוט; ★ בתחילת שורה = ראוי להפצה. */
+function wBoostsParse_(v) {
+  return wS_(v).split(/\n+/).map(function (l) {
+    const p = l.split('|').map(function (x) { return x.trim(); });
+    return { n: p[0] || '', f: p[1] || '', note: p.slice(2).join(' | ') };
+  }).filter(function (b) { return b.n; }).slice(0, 10);
+}
+function wBoostsText_(list) {
+  if (!Array.isArray(list)) return '';
+  return list.slice(0, 10).map(function (b) {
+    const n = wS_(b && b.n).replace(/[|\n]/g, ' ').trim(), f = wS_(b && b.f).replace(/[|\n]/g, ' ').trim();
+    const note = wS_(b && b.note).replace(/\n+/g, ' ').trim();
+    if (!n) return '';
+    if (f && WEB.BOOST_FN.indexOf(f) === -1) throw new Error('תפקוד מתגברת לא תקין: ' + f);
+    return n + ' | ' + f + (note ? ' | ' + note : '');
+  }).filter(Boolean).join('\n');
+}
+function wQuotesParse_(v) {
+  return wS_(v).split(/\n+/).map(function (l) {
+    l = l.trim();
+    const star = l.charAt(0) === '★';
+    return { t: (star ? l.slice(1) : l).trim(), s: star };
+  }).filter(function (q) { return q.t; }).slice(0, 20);
+}
+function wQuotesText_(list) {
+  if (!Array.isArray(list)) return '';
+  return list.slice(0, 20).map(function (q) {
+    const t = wS_(q && q.t).replace(/\n+/g, ' ').replace(/^★\s*/, '').trim().slice(0, 400);
+    return t ? (q.s ? '★ ' : '') + t : '';
+  }).filter(Boolean).join('\n');
 }

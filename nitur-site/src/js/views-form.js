@@ -9,7 +9,7 @@ function formBlank() {
   for (var i = 0; i < n; i++) { sc.push(null); de.push(''); }
   return { mashakit: '', rashut: '', school: '', klass: '', shift: '', lesson: '', boost: '', boostFn: '', boostNote: '',
     role: '', observer: '', date: D.today, scores: sc, details: de, keep: '', improve: '', personal: '', feedback: '',
-    follow: '', followNote: '', goals: '', fbDate: '' };
+    follow: '', followNote: '', goals: '', fbDate: '', boosts: [], quotes: [] };
 }
 function guessRole() {
   var saved = lsGet('my_role'), roles = D.lists.roles || [];
@@ -44,6 +44,8 @@ function formInit() {
       f.keep = x.keep || ''; f.improve = x.improve || '';
       f.personal = x.personal === '-' ? '' : (x.personal || ''); f.boostNote = x.boostNote || '';
       f.followNote = x.followNote || ''; f.goals = x.goals || '';
+      f.boosts = (x.boosts || []).map(function (b) { return { n: b.n, f: b.f, note: b.note || '' }; });
+      f.quotes = (x.quotes || []).map(function (q) { return { t: q.t, s: !!q.s }; });
       f.details.forEach(function (t, i) { if (t) FORM.open[i] = true; });
     };
     if (DETAIL[o.r] && !DETAIL[o.r].err) fillTexts(DETAIL[o.r]);
@@ -155,6 +157,7 @@ VIEWS.form = function () {
     h += '<div class="fld"><span class="lb">תפקוד המתגברת</span><div class="seg" role="group">' +
       cfg.boostFn.filter(function (x) { return x !== cfg.noBoostFn; }).map(function (x) { return '<button type="button" class="' + (f.boostFn === x ? 'on' : '') + '" data-act="fSeg" data-k="boostFn" data-val="' + esc(x) + '" aria-pressed="' + (f.boostFn === x) + '">' + esc(x) + '</button>'; }).join('') + '</div></div>' +
       '<div class="fld"><label for="fBn">הערות על המתגברת <span class="opt">רשות</span></label><textarea id="fBn" class="in" data-f="boostNote">' + esc(f.boostNote) + '</textarea></div>';
+    h += boostsExtraHtml(f);
   }
   h += '</div></div>';
 
@@ -190,6 +193,7 @@ VIEWS.form = function () {
   h += '<div class="fld"><div class="lbl-row"><label for="fKeep">נקודות לשימור</label><button type="button" class="btn ghost sm" data-act="bankOpen" data-f="keep">' + ic('list') + 'בנק ניסוחים</button></div><textarea id="fKeep" class="in' + (M.keep ? ' err' : '') + '" data-f="keep" placeholder="מה עבד טוב ושווה שתמשיך לעשות">' + esc(f.keep) + '</textarea></div>';
   h += '<div class="fld"><div class="lbl-row"><label for="fImp">נקודות לשיפור</label><button type="button" class="btn ghost sm" data-act="bankOpen" data-f="improve">' + ic('list') + 'בנק המלצות</button></div><textarea id="fImp" class="in' + (M.improve ? ' err' : '') + '" data-f="improve" placeholder="מה כדאי לעשות אחרת בשיעור הבא">' + esc(f.improve) + '</textarea></div>';
   h += '<div class="fld"><label for="fPers">התייחסות אישית <span class="opt">רשות</span></label><textarea id="fPers" class="in" data-f="personal">' + esc(f.personal) + '</textarea></div>';
+  h += quotesHtml(f);
   h += '<div class="fld"><span class="lb">המשוב הועבר למש"קית?</span><div class="seg" role="group">' +
     cfg.feedback.map(function (x) { return '<button type="button" class="' + (f.feedback === x ? 'on' : '') + '" data-act="fSeg" data-k="feedback" data-val="' + esc(x) + '" aria-pressed="' + (f.feedback === x) + '">' + esc(x) + '</button>'; }).join('') + '</div></div>';
   h += '<div class="g2"><div class="fld"><label for="fFbDate">תאריך שיחת המשוב <span class="opt">רשות</span></label><input id="fFbDate" class="in" type="date" data-f="fbDate" value="' + esc(f.fbDate) + '" max="' + esc(D.today) + '"></div></div>';
@@ -211,6 +215,8 @@ document.addEventListener('input', function (ev) {
   if (!FORM || ST.view !== 'form' || !el.dataset) return;
   if (el.dataset.f) { FORM.f[el.dataset.f] = el.value; if (FORM.miss[el.dataset.f] && el.value.trim()) { delete FORM.miss[el.dataset.f]; el.classList.remove('err'); } formTouch(); }
   else if (el.dataset.d !== undefined) { FORM.f.details[+el.dataset.d] = el.value; formTouch(); }
+  else if (el.dataset.bxn !== undefined) { var b = FORM.f.boosts[+el.dataset.bxn]; if (b) { b.note = el.value; formTouch(); } }
+  else if (el.dataset.qt !== undefined) { var q = FORM.f.quotes[+el.dataset.qt]; if (q) { q.t = el.value; formTouch(); } }
 });
 CH.fShift = function (el) {
   var f = FORM.f;
@@ -640,4 +646,60 @@ function focusCrit(name) {
 ACT.fJumpCrit = function (el) {
   var r = $('.rub[data-rub="' + el.dataset.i + '"]');
   if (r) { r.scrollIntoView({ block: 'center', behavior: 'smooth' }); r.classList.add('flash'); setTimeout(function () { r.classList.remove('flash'); }, 1600); }
+};
+
+
+/* ---------- מתגברות נוספות: תפקוד והערה לכל אחת ---------- */
+function boostsExtraHtml(f) {
+  var cfg = D.cfg, fns = cfg.boostFn.filter(function (x) { return x !== cfg.noBoostFn; });
+  var h = '<div class="bx-list">';
+  (f.boosts || []).forEach(function (b, i) {
+    h += '<div class="bx" data-bx="' + i + '"><div class="bx-hd"><b>מתגברת נוספת: ' + esc(b.n) + '</b>' +
+      '<button type="button" class="btn ghost sm" data-act="bxDel" data-i="' + i + '" aria-label="הסר את ' + esc(b.n) + '">' + ic('x') + 'הסר</button></div>' +
+      '<div class="fld"><span class="lb" id="bxl' + i + '">התפקוד של ' + esc(b.n) + '</span><div class="seg" role="group" aria-labelledby="bxl' + i + '">' +
+      fns.map(function (x) { return '<button type="button" class="' + (b.f === x ? 'on' : '') + '" data-act="bxFn" data-i="' + i + '" data-val="' + esc(x) + '" aria-pressed="' + (b.f === x) + '">' + esc(x) + '</button>'; }).join('') + '</div></div>' +
+      '<div class="fld"><label for="bxn' + i + '">הערות על ' + esc(b.n) + ' <span class="opt">רשות</span></label><textarea id="bxn' + i + '" class="in" data-bxn="' + i + '">' + esc(b.note || '') + '</textarea></div></div>';
+  });
+  if ((f.boosts || []).length < 10) h += '<button type="button" class="btn ghost sm bx-add" data-act="bxAdd">' + ic('plus') + 'הוסף מתגברת נוספת</button>';
+  return h + '</div>';
+}
+ACT.bxAdd = function () {
+  var f = FORM.f, taken = [f.mashakit, f.boost].concat((f.boosts || []).map(function (b) { return b.n; })), items = [];
+  heSort(Object.keys(X.people)).forEach(function (n) { if (taken.indexOf(n) === -1) items.push({ v: n, t: n, s: X.people[n].ra.join(' / ') }); });
+  pick({ title: 'מתגברת נוספת', items: items, cur: '', custom: true, customLabel: 'שם שאינו ברשימה:' }).then(function (v) {
+    if (v === null || !v || taken.indexOf(v) !== -1) return;
+    (f.boosts = f.boosts || []).push({ n: v, f: '', note: '' });
+    formTouch(); render();
+  });
+};
+ACT.bxDel = function (el) { FORM.f.boosts.splice(+el.dataset.i, 1); formTouch(); render(); };
+ACT.bxFn = function (el) {
+  var b = FORM.f.boosts[+el.dataset.i]; if (!b) return;
+  b.f = b.f === el.dataset.val ? '' : el.dataset.val;
+  formTouch();
+  $$('button', el.parentNode).forEach(function (x) { var on = b.f === x.dataset.val; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
+};
+
+/* ---------- ציטוטים נבחרים מהשיעור ---------- */
+function quotesHtml(f) {
+  var q = f.quotes || [];
+  var h = '<div class="fld qs"><div class="lbl-row"><span class="lb">ציטוטים נבחרים מהשיעור <span class="opt">רשות · מה נאמר בכיתה, על ידי המש"קית או התלמידים</span></span></div>';
+  q.forEach(function (x, i) {
+    h += '<div class="q-row"><input class="in" id="qt' + i + '" data-qt="' + i + '" value="' + esc(x.t) + '" maxlength="400" aria-label="ציטוט ' + (i + 1) + '" placeholder="לדוגמה: &quot;אני רוצה לנסות לבד&quot; — תלמיד, אחרי המשימה">' +
+      '<button type="button" class="btn sm q-star' + (x.s ? ' on' : '') + '" data-act="qStar" data-i="' + i + '" aria-pressed="' + !!x.s + '" title="ראוי להפצה לכל המנה&quot;דים והמפקדות">' + (x.s ? '★ להפצה' : '☆ להפצה') + '</button>' +
+      '<button type="button" class="btn ghost sm" data-act="qDel" data-i="' + i + '" aria-label="מחק ציטוט ' + (i + 1) + '">' + ic('x') + '</button></div>';
+  });
+  if (q.length < 20) h += '<button type="button" class="btn ghost sm" data-act="qAdd">' + ic('plus') + 'הוסף ציטוט</button>';
+  return h + '</div>';
+}
+ACT.qAdd = function () {
+  (FORM.f.quotes = FORM.f.quotes || []).push({ t: '', s: false });
+  formTouch(); render();
+  var i = FORM.f.quotes.length - 1, el = document.getElementById('qt' + i); if (el) el.focus();
+};
+ACT.qDel = function (el) { FORM.f.quotes.splice(+el.dataset.i, 1); formTouch(); render(); };
+ACT.qStar = function (el) {
+  var q = FORM.f.quotes[+el.dataset.i]; if (!q) return;
+  q.s = !q.s; formTouch();
+  el.classList.toggle('on', q.s); el.setAttribute('aria-pressed', q.s); el.textContent = q.s ? '★ להפצה' : '☆ להפצה';
 };

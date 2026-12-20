@@ -4,7 +4,7 @@
 var _loadedAt = 0;
 var NAV = [
   ['home', 'בית', 'home'], ['list', 'תצפיות', 'list'], ['mash', 'מש"קיות', 'people'],
-  ['rep', 'דוחות', 'chart'], ['care', 'טיפול', 'care'], ['adm', 'ניהול', 'gear']
+  ['rep', 'דוחות', 'chart'], ['concl', 'מסקנות', 'bulb'], ['care', 'טיפול', 'care'], ['adm', 'ניהול', 'gear']
 ];
 /* הלוגו נטמע פעם אחת בדף (במסך הכניסה) ומשם משוכפל */
 function logoSrc() { var i = document.getElementById('logoSrc'); return i ? i.getAttribute('src') : ''; }
@@ -39,6 +39,7 @@ function buildChrome() {
   $('#tabbar').innerHTML = tb;
 }
 function afterRender() {
+  if (typeof fltPlace === 'function') fltPlace();
   twInit();
   printHead();
   if (ST.view === 'form' && typeof updSteps === 'function') updSteps();
@@ -49,11 +50,11 @@ function afterRender() {
     el.hidden = !crit; el.textContent = crit || '';
   });
   var more = $('[data-nav=more]');
-  if (more) more.classList.toggle('on', ['rep', 'care', 'adm'].indexOf(ST.view) !== -1);
+  if (more) more.classList.toggle('on', ['rep', 'concl', 'care', 'adm'].indexOf(ST.view) !== -1);
 }
 ACT.moreMenu = function () {
   var crit = X.alerts.filter(function (a) { return a.sev === 1; }).length;
-  var rows = [['rep', 'דוחות', 'תמונת מצב, פילוחים, אחריות, מתצפתים'], ['care', 'טיפול', crit ? crit + ' התראות קריטיות' : 'התראות, המלצות, בקרת נתונים']];
+  var rows = [['rep', 'דוחות', 'תמונת מצב, פילוחים, אחריות, מתצפתים'], ['concl', 'מסקנות', 'דגלים אדומים, מסקנות ונקודות להפצה'], ['care', 'טיפול', crit ? crit + ' התראות קריטיות' : 'התראות, המלצות, בקרת נתונים']];
   if (D.user.isAdmin) rows.push(['adm', 'ניהול', 'משתמשים, סנכרון שיוך, מצגת']);
   openDlg({
     title: 'עוד',

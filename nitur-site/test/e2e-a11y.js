@@ -33,7 +33,7 @@ async function check(p, where) {
     for (const t of ['alerts', 'reco', 'risk', 'quality', 'log']) { await nav('care', { care: t }); await p.waitForTimeout(150); await check(p, dev + ': טיפול/' + t); }
     for (const t of ['users', 'reports', 'lists', 'usage', 'sys']) { await nav('adm', { adm: t }); await p.waitForTimeout(300); await check(p, dev + ': ניהול/' + t); }
     await nav('form'); await check(p, dev + ': טופס');
-    await p.evaluate(() => { [1, 2, 3, 4, 5, 3].forEach((v, i) => { FORM.f.scores[i] = v; }); render(); }); await settle(p); await check(p, dev + ': טופס עם ציונים');
+    await p.evaluate(() => { [1, 2, 3, 4, 5, 3].forEach((v, i) => { FORM.f.scores[i] = v; }); FORM.f.boost = Object.keys(X.people)[0]; FORM.f.boosts = [{ n: Object.keys(X.people)[1], f: 'טוב', note: '' }]; FORM.f.quotes = [{ t: 'ציטוט', s: true }]; render(); }); await settle(p); await check(p, dev + ': טופס עם ציונים, מתגברות וציטוטים');
     await p.evaluate(() => ACT.bankOpen()); await settle(p); await check(p, dev + ': בנק המלצות');
     await p.evaluate(() => closeDlg(null));
     await p.evaluate(() => ACT.bankOpen({ dataset: { f: 'keep' } })); await settle(p); await check(p, dev + ': בנק ניסוחים לשימור');
@@ -42,6 +42,9 @@ async function check(p, where) {
     await p.evaluate(() => ACT.appHow()); await settle(p); await check(p, dev + ': התקנה כאפליקציה');
     await p.evaluate(() => closeDlg(null));
     await p.evaluate(() => ACT.reportOpen()); await settle(p); await check(p, dev + ': דיווח תקלה');
+    await p.evaluate(() => closeDlg(null));
+    await nav('concl'); await p.waitForTimeout(150); await check(p, dev + ': מסקנות');
+    await nav('rep', { rep: 'nat' }); await p.evaluate(() => ACT.fltOpen()); await settle(p); await check(p, dev + ': חלון סינון');
     await p.evaluate(() => closeDlg(null));
     await p.evaluate(() => ACT.gSearch()); await p.fill('#gsQ', 'מק'); await p.waitForTimeout(150); await check(p, dev + ': חיפוש');
     await p.evaluate(() => closeDlg(null));

@@ -1058,6 +1058,83 @@ async function rateAll(p, vals) {
     allErrors.push(...s39.errors); await s39.ctx.close();
   }
 
+  sec('סינון לכל מסך, כמה מתגברות, ציטוטים, מסקנות');
+  {
+    const T40 = build(), S40 = new Server(T40.wb, [OUT + 'gas/SheetCode.gs', OUT + 'gas/WebApp.gs']);
+    const s40 = await open({ browser, T: T40, S: S40 }); const p = s40.page;
+    // --- סינון בדוחות: כמה רשויות ---
+    await p.evaluate(() => { ST.tab.rep = 'nat'; go('rep'); }); await settle(p);
+    ok(await p.locator('.fbar [data-act="fltOpen"]').count() === 1 && /כל הנתונים/.test(await txt(p, '.fbar')), 'בכל דוח יש פס סינון');
+    const ras = await p.evaluate(() => [...new Set(X.valid.map(o => o.ra))].filter(Boolean).slice(0, 2));
+    const nAll = await p.evaluate(() => X.valid.length);
+    const nTwo = await p.evaluate(r => X.valid.filter(o => r.indexOf(o.ra) !== -1).length, ras);
+    await p.click('[data-act="fltOpen"]'); await settle(p);
+    for (const r of ras) await p.click('.fdlg [data-act="fltTog"][data-v="' + r + '"]');
+    ok(/רשות \(2\)/.test(await txt(p, '.fdims')), 'בחירה מרובה: מספר הנבחרים מוצג');
+    await p.click('[data-act="fltApply"]'); await settle(p);
+    ok(/סינון \(1\)/.test(await txt(p, '.fbar')) && (await txt(p, '.fbar')).includes(ras[0]), 'הפס מראה מה מסונן');
+    ok((await txt(p, '.ledger .cell:first-child .v')).trim().startsWith(String(nTwo)), 'הדוח מחושב רק על הרשויות שנבחרו (' + nTwo + ' מתוך ' + nAll + ')');
+    ok(await p.evaluate(n => X.valid.length === n, nAll), 'אחרי הציור הנתונים המלאים חוזרים (אין דליפה למסכים אחרים)');
+    await p.evaluate(() => { ST.tab.rep = 'crit'; go('rep'); }); await settle(p);
+    ok(/כל הנתונים/.test(await txt(p, '.fbar')), 'לשונית אחרת — סינון נפרד, לא מושפעת');
+    await p.evaluate(() => { ST.tab.rep = 'nat'; go('rep'); }); await settle(p);
+    ok(/סינון \(1\)/.test(await txt(p, '.fbar')), 'חזרה ללשונית — הסינון שלה נשמר');
+    await p.click('[data-act="fltClear"]'); await settle(p);
+    ok(/כל הנתונים/.test(await txt(p, '.fbar')), '"נקה" מבטל את הסינון');
+    // --- סינון מש"קיות ספציפיות ברשימת התצפיות ---
+    await p.evaluate(() => go('list')); await settle(p);
+    const two = await p.evaluate(() => Object.keys(X.byMash).slice(0, 2));
+    await p.click('[data-act="fltOpen"]'); await settle(p);
+    await p.click('.fdims [data-k="m"]'); await settle(p);
+    await p.fill('#fltQ', two[0]); await p.waitForTimeout(150);
+    ok(await p.locator('.fdlg [data-act="fltTog"]').count() >= 1, 'חיפוש בתוך רשימת הערכים');
+    await p.click('.fdlg [data-act="fltTog"][data-v="' + two[0] + '"]');
+    await p.fill('#fltQ', two[1]); await p.waitForTimeout(150);
+    await p.click('.fdlg [data-act="fltTog"][data-v="' + two[1] + '"]');
+    await p.click('[data-act="fltApply"]'); await settle(p);
+    const shown = await p.evaluate(() => [...document.querySelectorAll('#main tr[data-v="obs"]')].length);
+    const expect = await p.evaluate(t => X.valid.filter(o => t.indexOf(o.m) !== -1).length, two);
+    ok(shown === Math.min(expect, 50), 'רשימת התצפיות: רק של שתי המש"קיות שנבחרו (' + shown + ')');
+    await p.click('[data-act="fltClear"]'); await settle(p);
+    // --- כמה מתגברות + ציטוטים בטופס ---
+    await p.evaluate(() => go('form', {})); await settle(p);
+    const ro = T40.roster[14];
+    await pickOpt(p, 'pkMash', ro.name.split(' ')[1], ro.name);
+    await pickOpt(p, 'pkBoost', T40.roster[15].name.split(' ')[1], T40.roster[15].name);
+    await p.click('[data-act="fSeg"][data-k="boostFn"][data-val="מעולה"]');
+    ok(await p.locator('[data-act="bxAdd"]').count() === 1, 'אחרי בחירת מתגברת — כפתור "הוסף מתגברת נוספת"');
+    await pickOpt(p, 'bxAdd', T40.roster[16].name.split(' ')[1], T40.roster[16].name);
+    await p.click('.bx [data-act="bxFn"][data-val="בינוני"]');
+    await p.fill('[data-bxn="0"]', 'עבדה עם הקבוצה האחורית');
+    ok(await p.locator('.bx').count() === 1 && await p.evaluate(() => FORM.f.boosts[0].f === 'בינוני' && FORM.f.boosts[0].note === 'עבדה עם הקבוצה האחורית'), 'מתגברת נוספת: תפקוד והערה משלה');
+    await p.click('[data-act="qAdd"]'); await p.fill('#qt0', 'אפשר להציג את זה לכיתה?');
+    await p.click('[data-act="qStar"][data-i="0"]');
+    await p.click('[data-act="qAdd"]'); await p.fill('#qt1', 'סוף סוף הבנתי');
+    ok(await p.evaluate(() => FORM.f.quotes.length === 2 && FORM.f.quotes[0].s === true && FORM.f.quotes[1].s === false), 'ציטוטים מהשיעור, עם סימון "להפצה"');
+    await p.click('[data-act="fSave"][data-fin="0"]'); await settle(p); await p.waitForTimeout(300);
+    const r40 = await p.evaluate(() => ST.p.r);
+    ok(/מתגברת 2/.test(await txt(p, '#main')) && (await txt(p, '#main')).includes(T40.roster[16].name), 'דף התצפית: כל המתגברות');
+    ok(/ציטוטים מהשיעור/.test(await txt(p, '#main')) && await p.locator('.quotes li.share').count() === 1, 'דף התצפית: הציטוטים, והמסומן להפצה מודגש');
+    await p.click('[data-act="editObs"]'); await settle(p); await p.waitForTimeout(300);
+    ok(await p.locator('.bx').count() === 1 && await p.inputValue('#qt1') === 'סוף סוף הבנתי', 'עריכה: המתגברות והציטוטים נטענים');
+    await p.evaluate(() => { FORM.dirty = false; ST.tab.rep = 'boost'; go('rep'); }); await settle(p);
+    ok((await txt(p, '#main')).includes(T40.roster[16].name), 'דוח המתגברות כולל גם מתגברות נוספות');
+    // --- מסקנות ---
+    await p.click('.rail [data-nav="concl"]'); await settle(p);
+    ok(await p.evaluate(() => ST.view === 'concl') && /דגלים אדומים/.test(await txt(p, '#main')) && /מסקנות/.test(await txt(p, '#main')) && /נושאים שחוזרים לשיפור/.test(await txt(p, '#main')), 'מסך מסקנות: דגלים, מסקנות, נושאים חוזרים');
+    ok(await p.locator('.clist li').count() >= 1 && await p.locator('.cons li').count() >= 2, 'יש דגלים ומסקנות');
+    ok((await txt(p, '.quotes')).includes('אפשר להציג את זה לכיתה?') && !(await txt(p, '.quotes')).includes('סוף סוף הבנתי'), 'להפצה: רק הציטוט שסומן');
+    await p.click('[data-act="cPer"][data-val="all"]'); await settle(p);
+    ok(await p.evaluate(() => ST.cper === 'all'), 'בורר תקופה');
+    await p.click('[data-act="conclCopy"]'); await settle(p);
+    const sum = await p.inputValue('#cTxt');
+    ok(/מסקנות:/.test(sum) && sum.includes('אפשר להציג את זה לכיתה?'), 'סיכום להפצה: טקסט מוכן להעתקה');
+    await p.click('.dlg [data-act="dlgClose"]'); await settle(p);
+    const flag = p.locator('.clist .btn').first();
+    if (await flag.count()) { await flag.click(); await settle(p); ok(await p.evaluate(() => ST.view !== 'concl'), 'דגל מוביל לפירוט'); }
+    allErrors.push(...s40.errors); await s40.ctx.close();
+  }
+
   sec('הזרקת קוד');
   const T2 = build({ obs: 4, edge: false });
   T2.wb.getSheetByName('ניטור תצפיות').getRange(5, 3).setValue('<img src=x onerror="window.__xss=1">');

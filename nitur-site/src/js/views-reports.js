@@ -515,37 +515,46 @@ REP.sc = function () {
   return h;
 };
 
-/* ---------- 23: מתגברות ---------- */
-function hasBooster(o) { return o.bo && o.bo !== D.cfg.noBoost && o.bf !== D.cfg.noBoostFn; }
+/* ---------- 23: מתגברות (כולל מתגברות נוספות באותה תצפית) ---------- */
+function boostEntries(o) {
+  var out = [];
+  if (o.bo && o.bo !== D.cfg.noBoost && o.bf !== D.cfg.noBoostFn) out.push({ n: o.bo, f: o.bf });
+  (o.bx || []).forEach(function (b) { if (b.n) out.push({ n: b.n, f: b.f }); });
+  return out;
+}
+function hasBooster(o) { return boostEntries(o).length > 0; }
 REP.boost = function () {
   var cfg = D.cfg, fns = (cfg.boostFn || []).filter(function (x) { return x !== cfg.noBoostFn; });
   var withB = X.valid.filter(hasBooster), without = X.valid.filter(function (o) { return !hasBooster(o); });
   if (!withB.length) return '<div class="sheet"><div class="empty"><b>אין תצפיות עם מתגברת</b>כשיוזנו תצפיות שהייתה בהן מש"קית מתגברת, יופיע כאן הדוח.</div></div>';
+  var ent = [];
+  withB.forEach(function (o) { boostEntries(o).forEach(function (b) { ent.push({ o: o, n: b.n, f: b.f }); }); });
   var aW = agg(withB), aN = agg(without), names = {};
-  withB.forEach(function (o) { names[o.bo] = 1; });
+  ent.forEach(function (e) { names[e.n] = 1; });
+  var multi = withB.filter(function (o) { return boostEntries(o).length > 1; }).length;
   var cells = [
-    '<div class="cell"><div class="k">תצפיות עם מתגברת</div><div class="v">' + withB.length + '</div><div class="f">' + pct(withB.length / X.valid.length) + ' מהתצפיות</div></div>',
-    '<div class="cell"><div class="k">מתגברות שונות</div><div class="v">' + Object.keys(names).length + '</div><div class="f">&nbsp;</div></div>',
+    '<div class="cell"><div class="k">תצפיות עם מתגברת</div><div class="v">' + withB.length + '</div><div class="f">' + pct(withB.length / X.valid.length) + ' מהתצפיות' + (multi ? ' · ' + multi + ' עם כמה מתגברות' : '') + '</div></div>',
+    '<div class="cell"><div class="k">מתגברות שונות</div><div class="v">' + Object.keys(names).length + '</div><div class="f">' + ent.length + ' משובים למתגברות</div></div>',
     '<div class="cell"><div class="k">ממוצע שיעור עם מתגברת</div><div class="v">' + f1(aW.avg) + '</div><div class="f">' + (aN.avg !== null ? 'בלי מתגברת: ' + f1(aN.avg) : '&nbsp;') + '</div></div>'
   ];
   var dist = function (list) {
     var c = {}; fns.forEach(function (f) { c[f] = 0; });
-    list.forEach(function (o) { if (c[o.bf] !== undefined) c[o.bf]++; });
+    list.forEach(function (e) { if (c[e.f] !== undefined) c[e.f]++; });
     return c;
   };
-  var all = dist(withB), tot = fns.reduce(function (s, f) { return s + all[f]; }, 0) || 1;
+  var all = dist(ent), tot = fns.reduce(function (s, f) { return s + all[f]; }, 0) || 1;
   var cls = ['s5', 's4', 's3', 's1'];
-  var bar = '<div class="sheet"><div class="hd"><h2>איך תפקדו המתגברות</h2><span class="note">לפי דירוג המתצפת</span></div><div class="bd">' +
+  var bar = '<div class="sheet"><div class="hd"><h2>איך תפקדו המתגברות</h2><span class="note">לפי דירוג המתצפת, לכל מתגברת בנפרד</span></div><div class="bd">' +
     '<div class="stack-legend">' + fns.map(function (f, i) { return '<span><i class="' + (cls[i] || 's0') + '"></i>' + esc(f) + ' (' + all[f] + ')</span>'; }).join('') + '</div>' +
     '<div class="stack big" role="img" aria-label="התפלגות תפקוד המתגברות">' + fns.map(function (f, i) {
-      var p = all[f] / tot; return p ? '<i class="' + (cls[i] || 's0') + '" style="width:' + (p * 100).toFixed(1) + '%" data-tip="' + esc(all[f] + ' תצפיות|' + f) + '">' + (p >= 0.08 ? Math.round(p * 100) + '%' : '') + '</i>' : '';
+      var p = all[f] / tot; return p ? '<i class="' + (cls[i] || 's0') + '" style="width:' + (p * 100).toFixed(1) + '%" data-tip="' + esc(all[f] + ' משובים|' + f) + '">' + (p >= 0.08 ? Math.round(p * 100) + '%' : '') + '</i>' : '';
     }).join('') + '</div></div></div>';
-  var byName = pivot(withB, function (o) { return o.bo; }).map(function (r) {
-    var l = withB.filter(function (o) { return o.bo === r.key; }), d = dist(l), ras = {};
-    l.forEach(function (o) { if (o.ra) ras[o.ra] = 1; });
-    r.ras = Object.keys(ras).join(', '); r.d = d;
-    r.good = l.length ? (d[fns[0]] + (fns[1] ? d[fns[1]] : 0)) / l.length : null;
-    return r;
+  var byName = Object.keys(names).map(function (n) {
+    var l = ent.filter(function (e) { return e.n === n; }), d = dist(l), ras = {};
+    l.forEach(function (e) { if (e.o.ra) ras[e.o.ra] = 1; });
+    var a = agg(l.map(function (e) { return e.o; }));
+    return { key: n, n: l.length, ras: Object.keys(ras).join(', '), d: d, avg: a.avg === null ? null : r1(a.avg),
+      good: l.length ? (d[fns[0]] + (fns[1] ? d[fns[1]] : 0)) / l.length : null };
   });
   var fnCols = fns.map(function (f) { return { k: 'f_' + f, t: f, n: 1, v: function (r) { return r.d[f]; }, f: function (r) { return r.d[f] || '—'; } }; });
   var t1 = '<div class="sheet"><div class="hd"><h2>לפי מתגברת</h2></div>' + table('rboost', [
@@ -555,7 +564,8 @@ REP.boost = function () {
   ].concat(fnCols).concat([{ k: 'avg', t: 'ממוצע השיעור', n: 1, f: function (r) { return scHtml(r.avg); } }]), byName, { sort: { k: 'n', d: 'd' } }) + '</div>';
   var byRa = pivot(X.valid, function (o) { return o.ra; }).map(function (r) {
     var l = X.valid.filter(function (o) { return o.ra === r.key; }), b = l.filter(hasBooster);
-    r.bn = b.length; r.bshare = l.length ? b.length / l.length : 0; r.d = dist(b); return r;
+    var e = []; b.forEach(function (o) { boostEntries(o).forEach(function (x) { e.push(x); }); });
+    r.bn = b.length; r.bshare = l.length ? b.length / l.length : 0; r.d = dist(e); return r;
   }).filter(function (r) { return r.bn; });
   var t2 = '<div class="sheet"><div class="hd"><h2>לפי רשות</h2><span class="note">באיזה חלק מהשיעורים הייתה מתגברת</span></div>' + table('rboostRa', [
     { k: 'key', t: 'רשות', f: function (r) { return '<b>' + esc(r.key) + '</b>'; } },
