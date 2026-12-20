@@ -294,6 +294,10 @@ async function rateAll(p, vals) {
   sec('מנה"ד');
   s = await open({ browser, T, S, email: 'aviya@cyber.org.il' }); p = s.page;
   ok(!(await p.isVisible('.rail [data-nav="adm"]')), 'אין "ניהול"');
+  ok(!(await p.isVisible('.rail [data-nav="concl"]')), 'אין "מסקנות" (רק למנהל)');
+  await p.evaluate(() => go('concl')); await settle(p);
+  ok(/למנהל המערכת בלבד/.test(await txt(p, '#main')) && !(await p.locator('.clist').count()), 'מסך המסקנות חסום גם בגישה ישירה');
+  await p.evaluate(() => go('home')); await settle(p);
   ok(/מש"קיות באחריותך/.test(await txt(p, '.hero .lead')), 'שורת ההיקף מסבירה מה מוצג');
   const scopeOk = await p.evaluate(() => D.obs.every(o => D.mine.indexOf(o.m) !== -1 || o.mn === 'אביה בצלאל' || o.ob === 'אביה בצלאל'));
   ok(scopeOk && await p.evaluate(() => D.obs.length) > 0, 'רואה רק את שבאחריותה');

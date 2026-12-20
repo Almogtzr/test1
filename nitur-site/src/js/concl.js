@@ -89,6 +89,7 @@ function conclData(per) {
 }
 
 VIEWS.concl = function () {
+  if (!D.user.isAdmin) return '<div class="sheet"><div class="empty"><b>המסך הזה פתוח למנהל המערכת בלבד</b></div></div>';
   var per = ST.cper || '90';
   return withFilter(fltOf('concl'), function () {
     var h = ph('מסקנות', 'מה התצפיות אומרות, מה דורש תשומת לב, ומה כדאי להפיץ לכל המנה"דים והמפקדות.',

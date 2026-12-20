@@ -9,7 +9,7 @@ var NAV = [
 /* הלוגו נטמע פעם אחת בדף (במסך הכניסה) ומשם משוכפל */
 function logoSrc() { var i = document.getElementById('logoSrc'); return i ? i.getAttribute('src') : ''; }
 function logoImg(cls) { var s = logoSrc(); return s ? '<img class="' + cls + '" src="' + s + '" alt="גשרים">' : ''; }
-function navItems() { return NAV.filter(function (n) { return n[0] !== 'adm' || D.user.isAdmin; }); }
+function navItems() { return NAV.filter(function (n) { return (n[0] !== 'adm' && n[0] !== 'concl') || D.user.isAdmin; }); }
 
 function buildChrome() {
   var u = D.user, who = u.name || (u.email ? u.email.split('@')[0] : 'אורח');
@@ -54,7 +54,8 @@ function afterRender() {
 }
 ACT.moreMenu = function () {
   var crit = X.alerts.filter(function (a) { return a.sev === 1; }).length;
-  var rows = [['rep', 'דוחות', 'תמונת מצב, פילוחים, אחריות, מתצפתים'], ['concl', 'מסקנות', 'דגלים אדומים, מסקנות ונקודות להפצה'], ['care', 'טיפול', crit ? crit + ' התראות קריטיות' : 'התראות, המלצות, בקרת נתונים']];
+  var rows = [['rep', 'דוחות', 'תמונת מצב, פילוחים, אחריות, מתצפתים'], ['care', 'טיפול', crit ? crit + ' התראות קריטיות' : 'התראות, המלצות, בקרת נתונים']];
+  if (D.user.isAdmin) rows.splice(1, 0, ['concl', 'מסקנות', 'דגלים אדומים, מסקנות ונקודות להפצה']);
   if (D.user.isAdmin) rows.push(['adm', 'ניהול', 'משתמשים, סנכרון שיוך, מצגת']);
   openDlg({
     title: 'עוד',
