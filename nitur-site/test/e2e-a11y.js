@@ -23,7 +23,7 @@ async function check(p, where) {
   const T = build(); const S = new Server(T.wb, [OUT + 'gas/SheetCode.gs', OUT + 'gas/WebApp.gs']);
   for (const [dev, vp] of [['מחשב', { width: 1366, height: 900 }], ['נייד', { width: 390, height: 844 }]]) {
     const s = await open({ T, S, viewport: vp, touch: vp.width < 500 }); const p = s.page;
-    const nav = async (v, extra) => { await p.evaluate(([v, e]) => { if (e) Object.assign(ST.tab, e); if (window.FORM) FORM.dirty = false; go(v); }, [v, extra || null]); await settle(p); };
+    const nav = async (v, extra) => { await p.evaluate(([v, e]) => { if (e) Object.assign(ST.tab, e); if (window.FORM) { FORM.dirty = false; FORM.saved = true; } go(v); }, [v, extra || null]); await settle(p); };
     await check(p, dev + ': בית');
     await nav('list'); await check(p, dev + ': תצפיות');
     await p.evaluate(() => go('obs', { r: X.valid.filter(o => o.dn)[0].r })); await settle(p); await p.waitForTimeout(250); await check(p, dev + ': תצפית');
@@ -42,7 +42,7 @@ async function check(p, where) {
     await p.evaluate(() => closeDlg(null));
     await p.evaluate(() => { FORM.f.mashakit = Object.keys(X.byMash)[0]; draftWrite(); FORM.saved = true; go('home'); }); await settle(p); await check(p, dev + ': בית עם "תצפית באמצע"');
     await p.evaluate(() => { lsDel(DRAFT_KEY); go('form'); }); await settle(p);
-    await p.evaluate(() => { FORM.dirty = false; go('a11y'); }); await settle(p); await check(p, dev + ': הצהרת נגישות');
+    await p.evaluate(() => { FORM.dirty = false; FORM.saved = true; go('a11y'); }); await settle(p); await check(p, dev + ': הצהרת נגישות');
     await p.evaluate(() => ACT.appHow()); await settle(p); await check(p, dev + ': התקנה כאפליקציה');
     await p.evaluate(() => closeDlg(null));
     await p.evaluate(() => ACT.reportOpen()); await settle(p); await check(p, dev + ': דיווח תקלה');

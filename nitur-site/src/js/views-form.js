@@ -135,6 +135,7 @@ function draftWrite(F) {
   F = F || FORM;
   if (!F || F.saved) return;
   lsSet(DRAFT_KEY, { f: F.f, row: F.row, fp: F.fp, v: F.v, t: Date.now(), dirty: !!F.dirty, done: !!F.wasDone });
+  if (F === FORM) hereSave();
 }
 function formTouch() {
   if (!FORM) return;
@@ -149,8 +150,69 @@ function formTouch() {
   if (Date.now() - FORM.dirtyAt >= SAVE_MAX) autoSave();
   else _srvT = setTimeout(function () { autoSave(); }, SAVE_IDLE);
 }
+/* יש בטופס משהו ששווה להזהיר לפני שיוצאים ממנו? */
+function formHasWork(F) {
+  if (!F || F.saved) return false;
+  // תצפית שהוגשה: רק שינויים. טיוטה: כל טיוטה שכבר קיימת, או טופס חדש שהתחילו למלא
+  return F.wasDone ? !!F.dirty : !!(F.dirty || F.autoBusy || F.row || (F.restored && draftHasContent(F.f)));
+}
+/* יציאה מהתצפית בתוך האתר: חלון אישור. מחזיר true אם היציאה נעצרה לטובת החלון */
+function formLeaveAsk(view, p, o) {
+  if (!formHasWork(FORM)) return false;
+  var F = FORM;
+  var text = F.wasDone
+    ? 'השינויים שעשית עוד לא נשמרו בתצפית. הם יישמרו במכשיר הזה, ואפשר להמשיך אותם ממסך הבית.'
+    : (F.f.mashakit
+      ? 'התצפית נשמרת כטיוטה. אפשר להמשיך אותה בכל רגע ממסך הבית, מאותה נקודה.'
+      : 'מה שכתבת נשמר במכשיר הזה. אפשר להמשיך ממסך הבית, מאותה נקודה.');
+  confirmBox({ title: 'לצאת מהתצפית?', text: text, ok: F.wasDone ? 'צא בינתיים' : 'צא ושמור כטיוטה', cancel: 'הישאר בתצפית' })
+    .then(function (yes) {
+      if (FORM !== F || ST.view !== 'form') return;
+      if (yes) go(view, p, Object.assign({}, o || {}, { force: true }));
+      else if (o && o.silent) { try { google.script.history.push({ v: 'form', p: ST.p }); } catch (e) {} }   // כפתור "חזרה" של הדפדפן
+    });
+  return true;
+}
+/* איפה הייתי: אם הדף מתרענן באמצע תצפית, חוזרים ישר אליה ולאותו מקום בדף */
+var HERE_KEY = 'nitur_inform', HERE_HOURS = 12, _hereT = null;
+function hereSave() {
+  if (ST.view !== 'form' || !FORM || FORM.saved || FORM.gone) return;
+  lsSet(HERE_KEY, { r: FORM.row || null, n: (!FORM.row && ST.p.n) || '', y: Math.round(window.scrollY || 0), t: Date.now() });
+}
+function hereClear() { lsDel(HERE_KEY); }
+window.addEventListener('scroll', function () {
+  if (ST.view !== 'form') return;
+  clearTimeout(_hereT); _hereT = setTimeout(hereSave, 400);
+}, { passive: true });
+/* בפתיחת האתר: לאן לחזור. null = לא חוזרים לטופס; 'wait' = לחכות לנתונים מהשרת */
+function hereTarget(fromSnap) {
+  var h = lsGet(HERE_KEY);
+  if (!h || !h.t || Date.now() - h.t > HERE_HOURS * 3600000) { if (h) hereClear(); return null; }
+  if (!D.user.canWrite) return null;
+  var d = draftLive();
+  if (h.r) {
+    if (X.byRow[h.r]) return { p: { r: h.r }, y: h.y };
+    if (fromSnap) return 'wait';                       // ייתכן שהתצפית נוצרה אחרי הנתונים השמורים במכשיר
+    return d && !d.row ? { p: { resume: 1 }, y: h.y } : null;
+  }
+  if (d && d.row) {
+    if (X.byRow[d.row]) return { p: { r: d.row }, y: h.y };
+    if (fromSnap) return 'wait';
+  }
+  if (d && !d.row) return { p: { resume: 1 }, y: h.y };
+  return { p: h.n ? { n: h.n } : {}, y: h.y };   // טופס ריק — חוזרים אליו
+}
+function hereGo(t) {
+  ST.view = 'form'; ST.p = t.p;
+  render();
+  try { google.script.history.replace({ v: 'form', p: ST.p }); } catch (e) {}
+  var y = t.y || 0;
+  if (y) setTimeout(function () { window.scrollTo(0, y); }, 60);
+  toast('חזרת לתצפית — מאותה נקודה');
+}
 function formLeave() {
   var F = FORM;
+  hereClear();
   FORM = null;
   if (F && F.dirty && !F.saved) {
     draftWrite(F);
@@ -161,8 +223,9 @@ function formLeave() {
 }
 /* לפני רענון או סגירה: שומרים במכשיר, ומזהירים אם יש שינויים שעוד לא הגיעו לשרת */
 window.addEventListener('beforeunload', function (ev) {
-  if (!FORM || FORM.saved || !(FORM.dirty || FORM.autoBusy)) return;
-  draftWrite();
+  if (ST.view !== 'form' || !formHasWork(FORM)) return;
+  if (FORM.dirty) draftWrite();
+  hereSave();
   ev.preventDefault(); ev.returnValue = '';
   return '';
 });
@@ -289,6 +352,7 @@ VIEWS.form = function () {
       ? '<button type="button" class="btn pri" data-act="fSave" data-fin="1"' + dis + '>שמור שינויים</button>'
       : '<button type="button" class="btn pri" data-act="fSave" data-fin="1"' + dis + '>הגש תצפית</button>') +
     '</div></div></div>';
+  setTimeout(hereSave, 0);
   return h;
 };
 
@@ -318,7 +382,7 @@ ACT.fKeepExit = function () {
   closeDlg(null);
   if (!FORM) return;
   if (FORM.f.mashakit && FORM.f.date) { FORM.miss = {}; formSend(false, false); return; }
-  go('home');   // בלי מש"קית: נשמר במכשיר (formLeave), וממשיכים מהבית
+  go('home', {}, { force: true });   // בלי מש"קית: נשמר במכשיר (formLeave), וממשיכים מהבית
 };
 ACT.fDiscard = function () {
   closeDlg(null);

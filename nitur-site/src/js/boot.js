@@ -189,11 +189,18 @@ ACT.refresh = function () {
 ACT.retry = function () { start(); };
 
 function start() {
-  var snap = snapLoad(), fromSnap = false;
+  var snap = snapLoad(), fromSnap = false, hereWait = false;
+  // הדף התרענן באמצע תצפית? חוזרים ישר אליה
+  var here = function (fs) {
+    if (typeof hereTarget !== 'function') return;
+    var t = hereTarget(fs);
+    hereWait = t === 'wait';
+    if (t && !hereWait) hereGo(t);
+  };
   if (snap) {
     // מציגים מיד, ומסמנים שמתעדכן
     D = snap; D.fromSnap = true; DETAIL = {}; recompute(); fromSnap = true;
-    showApp();
+    showApp(); here(true);
     document.body.classList.add('stale');
   } else {
     showGate('מתחבר…');
@@ -204,12 +211,13 @@ function start() {
     var same = fromSnap && D && D.fromSnap && D.stamp === res.stamp && D.user.email === res.user.email;
     applyData(res);
     call('apiPing', isWide() ? 'w' : 'm').catch(function () { });
-    if (!fromSnap) showApp();
+    if (!fromSnap) { showApp(); here(false); }
     else if (!same) {
       // הגיעו נתונים חדשים: מציירים מחדש, אבל לא באמצע טופס או חלון
       buildChrome();
       if (ST.view !== 'form' && !_dlg) render();
     }
+    if (fromSnap && hereWait && ST.view === 'home' && !_dlg) here(false);
     try {
       google.script.history.setChangeHandler(function (e) {
         var s = e && e.state;

@@ -16,7 +16,7 @@ var ST = {
 };
 var ACT = {}, VIEWS = {}, CH = {}, INP = {};
 /* גרסת הממשק — חייבת להיות זהה ל-WEB.VERSION בשרת. BUILD נכתב בזמן הבנייה. */
-var UI_VERSION = '3.10', BUILD = '%%BUILD%%';
+var UI_VERSION = '3.11', BUILD = '%%BUILD%%';
 
 function $(s, el) { return (el || document).querySelector(s); }
 function $$(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }
@@ -296,6 +296,8 @@ function crCell(v) {
 /* ---------- ניווט ---------- */
 function go(view, p, o) {
   if (_dlg) closeDlg(null);
+  // יציאה מתצפית: קודם שואלים (התצפית נשמרת כטיוטה), ורק אז יוצאים
+  if (ST.view === 'form' && view !== 'form' && !(o && o.force) && typeof formLeaveAsk === 'function' && formLeaveAsk(view, p, o)) return;
   if (ST.view === 'form' && view !== 'form' && typeof formLeave === 'function') formLeave();
   ST.view = view; ST.p = p || {};
   render();

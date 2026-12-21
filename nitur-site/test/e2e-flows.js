@@ -184,7 +184,14 @@ async function rateAll(p, vals) {
   await p.fill('#fKeep', 'טקסט שלא נשמר');
   await p.waitForTimeout(650);
   await p.click('.rail [data-nav="list"]'); await settle(p);
-  ok(/נשמרת כטיוטה/.test(await toastText(p)), 'יציאה באמצע — הודעה שהתצפית נשמרת כטיוטה');
+  ok(await p.isVisible('.dlg') && /לצאת מהתצפית/.test(await txt(p, '.dlg')) && /נשמרת כטיוטה/.test(await txt(p, '.dlg')), 'יציאה באמצע — חלון: התצפית נשמרת כטיוטה');
+  ok(/צא ושמור כטיוטה/.test(await txt(p, '.dlg [data-act="dlgOk"]')) && /הישאר בתצפית/.test(await txt(p, '.dlg .df [data-act="dlgClose"]')), 'שני כפתורים: צא ושמור כטיוטה / הישאר בתצפית');
+  await p.click('.dlg .df [data-act="dlgClose"]'); await settle(p);
+  ok(await p.evaluate(() => ST.view) === 'form' && (await p.inputValue('#fKeep')) === 'טקסט שלא נשמר', '"הישאר בתצפית" — נשארים בטופס, הטקסט במקומו');
+  await p.click('.rail [data-nav="list"]'); await settle(p);
+  await p.click('.dlg [data-act="dlgOk"]'); await settle(p);
+  ok(await p.evaluate(() => ST.view) === 'list' && /נשמרת כטיוטה/.test(await toastText(p)), '"צא ושמור כטיוטה" — יוצאים, והודעה שהתצפית נשמרת');
+  ok(await p.evaluate(() => !lsGet('nitur_inform')), 'אחרי יציאה מסודרת — לא חוזרים לטופס ברענון');
   await p.click('.rail [data-act="newObs"]'); await settle(p);
   ok(/תצפית שלא הסתיימה/.test(await txt(p, '.callout')), 'בחזרה לטופס — מוצעת הטיוטה');
   await p.click('[data-act="draftUse"]'); await settle(p);
@@ -194,7 +201,7 @@ async function rateAll(p, vals) {
   sec('מש"קית שאינה בקובץ השיוך');
   await pickOpt(p, 'pkMash', 'שם חדש לגמרי', 'שם חדש לגמרי');
   ok(/לא נמצאה בקובץ השיוך/.test(await txt(p, '.auto.warn')), 'אזהרה ברורה');
-  await p.evaluate(() => { FORM.dirty = false; });
+  await p.evaluate(() => { FORM.dirty = false; FORM.saved = true; });
 
   sec('רשימה: חיפוש, סינון, מיון');
   await p.click('.rail [data-nav="list"]'); await settle(p);
@@ -349,7 +356,7 @@ async function rateAll(p, vals) {
   await p.tap('.tabbar .plus'); await settle(p);
   ok((await txt(p, '[data-act="pkObserver"] .v')).trim() === 'ישראל ישראלי', 'השם נזכר לתצפית הבאה');
   for (const v of ['home', 'list', 'mash', 'rep', 'care']) {
-    await p.evaluate(v => { if (window.FORM) FORM.dirty = false; go(v); }, v); await settle(p);
+    await p.evaluate(v => { if (window.FORM) { FORM.dirty = false; FORM.saved = true; } go(v); }, v); await settle(p);
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'בלי גלילה אופקית: ' + v);
   }
   await p.evaluate(() => window.__histCb({ state: { v: 'list', p: {} } })); await settle(p);
@@ -421,13 +428,13 @@ async function rateAll(p, vals) {
   await pickOpt(p, 'pkObserver', 'ישראל ישראלי', 'ישראל ישראלי');
   await saveDraft(p, true); await settle(p);
   ok(await p.evaluate(() => D.obs.length) === nObs + 1, 'משתמש gmail שמר תצפית');
-  await p.evaluate(() => { if (window.FORM) FORM.dirty = false; go('home'); }); await settle(p);
+  await p.evaluate(() => { if (window.FORM) { FORM.dirty = false; FORM.saved = true; } go('home'); }); await settle(p);
   const my = await p.$$eval('.my3 .my b', b => b.map(x => x.innerText.trim()));
   ok(my[0] === '1' && my[1] === '1', 'האזור האישי: הזנתי 1, טיוטה פתוחה 1');
   await p.tap('.my3 .my[data-st="mydraft"]'); await settle(p);
   ok(await p.evaluate(() => ST.view === 'list' && document.querySelectorAll('#main .li').length === 1), '"טיוטות פתוחות" מציג רק את הטיוטה שלי');
   for (const v of ['home', 'list', 'mash', 'rep', 'care']) {
-    await p.evaluate(v => { if (window.FORM) FORM.dirty = false; go(v); }, v); await settle(p);
+    await p.evaluate(v => { if (window.FORM) { FORM.dirty = false; FORM.saved = true; } go(v); }, v); await settle(p);
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'בלי גלילה אופקית: ' + v);
   }
   await p.evaluate(() => go('list')); await settle(p);
@@ -513,7 +520,7 @@ async function rateAll(p, vals) {
     ok(/^5:/.test((await txt(p, '.rub[data-rub="0"] .rb-now')).trim()), 'אחרי בחירת 5 — מוצג מה אומר 5');
     await p.click('.rub[data-rub="0"] [data-act="fRub"]');
     ok(await p.locator('.rub[data-rub="0"] .rb dd').count() === 4 && await p.locator('.rub[data-rub="0"] .rb dd.on').count() === 1, 'המחוון המלא נפתח, והציון שנבחר מודגש');
-    await p.evaluate(() => { FORM.dirty = false; go('obs', { r: X.valid.filter(o => o.dn && o.fb !== 'כן')[0].r }); }); await settle(p);
+    await p.evaluate(() => { FORM.dirty = false; FORM.saved = true; go('obs', { r: X.valid.filter(o => o.dn && o.fb !== 'כן')[0].r }); }); await settle(p);
     await p.click('[data-act="sendFb"]'); await settle(p);
     await p.fill('#sfTo', 'mash.two@gmail.com');
     await p.click('[data-act="sendFbGo"]'); await settle(p);
@@ -976,13 +983,30 @@ async function rateAll(p, vals) {
     // רענון באמצע הקלדה, לפני שהשרת הספיק לשמור
     await p.evaluate(() => { SAVE_IDLE = 6e6; });
     await p.fill('#fImp', 'לשתף יותר תלמידים');
-    await p.waitForTimeout(400);
+    await p.evaluate(() => document.getElementById('fImp').scrollIntoView({ block: 'center' }));
+    await p.waitForTimeout(700);
+    const y0 = await p.evaluate(() => window.scrollY);
     ok(await p.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; }), 'יש שינויים שלא נשמרו — הדפדפן מזהיר לפני רענון או סגירה');
     await p.reload(); await p.waitForFunction(() => window.D && window.X && document.querySelector('.sheet'));
-    await settle(p);
-    ok(await p.isVisible('.resume') && (await txt(p, '.resume')).includes(nm), 'אחרי רענון: במסך הבית "יש לך תצפית באמצע", עם שם המש"קית');
+    await p.waitForFunction(() => ST.view === 'form' && window.FORM && FORM.f.mashakit, null, { timeout: 8000 }).catch(() => {});
+    await settle(p); await p.waitForTimeout(300);
+    ok(await p.evaluate(r => ST.view === 'form' && FORM.row === r, row), 'אחרי רענון: חוזרים ישר לתצפית, בלי לעבור במסך הבית');
+    ok(await p.inputValue('#fKeep') === 'פתיחה ברורה של השיעור' && await p.inputValue('#fImp') === 'לשתף יותר תלמידים', 'גם מה שנכתב רגע לפני הרענון חזר');
+    const y1 = await p.evaluate(() => window.scrollY);
+    ok(y0 > 300 && Math.abs(y1 - y0) < 80, 'ובאותו מקום בדף (' + y0 + ' → ' + y1 + ')');
+    ok(/חזרת לתצפית/.test(await toastText(p)), 'הודעה: "חזרת לתצפית — מאותה נקודה"');
+    await p.waitForFunction(() => FORM && !FORM.dirty && !FORM.autoBusy, null, { timeout: 8000 }).catch(() => {});
+    ok(await p.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; }), 'גם כשהכל כבר נשמר — רענון באמצע תצפית מזהיר');
+    // יציאה בתוך האתר: חלון, ואחריו מסך הבית עם "המשך מאיפה שעצרת"
+    await p.tap('.tabbar [data-nav="list"]'); await settle(p);
+    ok(/לצאת מהתצפית/.test(await txt(p, '.dlg')) && /נשמרת כטיוטה/.test(await txt(p, '.dlg')), 'יציאה לתפריט — חלון "לצאת מהתצפית? התצפית נשמרת כטיוטה"');
+    await p.tap('.dlg [data-act="dlgOk"]'); await settle(p);
+    await p.evaluate(() => go('home')); await settle(p);
+    ok(await p.isVisible('.resume') && (await txt(p, '.resume')).includes(nm), 'במסך הבית: "יש לך תצפית באמצע", עם שם המש"קית');
+    await p.reload(); await p.waitForFunction(() => window.D && window.X && document.querySelector('.sheet')); await settle(p); await p.waitForTimeout(300);
+    ok(await p.evaluate(() => ST.view === 'home'), 'רענון אחרי יציאה מסודרת — נשארים בבית');
     await p.tap('.resume [data-act="resumeDraft"]'); await settle(p); await p.waitForTimeout(300);
-    ok(await p.evaluate(r => ST.view === 'form' && FORM.row === r, row) && await p.inputValue('#fKeep') === 'פתיחה ברורה של השיעור' && await p.inputValue('#fImp') === 'לשתף יותר תלמידים', '"המשך מאיפה שעצרת": גם מה שנכתב רגע לפני הרענון חזר');
+    ok(await p.evaluate(r => ST.view === 'form' && FORM.row === r, row) && await p.inputValue('#fImp') === 'לשתף יותר תלמידים', '"המשך מאיפה שעצרת" מחזיר את התצפית');
     // ביטול ← מחיקה (שני שלבים)
     await p.tap('.savebar [data-act="fCancel"]'); await settle(p);
     ok(await p.isVisible('.dlg [data-act="fKeepExit"]') && await p.isVisible('.dlg [data-act="fDiscard"]'), 'ביטול: אפשר לשמור כטיוטה ולצאת, או למחוק');
@@ -1184,7 +1208,7 @@ async function rateAll(p, vals) {
     ok(/ציטוטים מהשיעור/.test(await txt(p, '#main')) && await p.locator('.quotes li.share').count() === 1, 'דף התצפית: הציטוטים, והמסומן להפצה מודגש');
     await p.click('[data-act="editObs"]'); await settle(p); await p.waitForTimeout(300);
     ok(await p.locator('.bx').count() === 1 && await p.inputValue('#qt1') === 'סוף סוף הבנתי', 'עריכה: המתגברות והציטוטים נטענים');
-    await p.evaluate(() => { FORM.dirty = false; ST.tab.rep = 'boost'; go('rep'); }); await settle(p);
+    await p.evaluate(() => { FORM.dirty = false; FORM.saved = true; ST.tab.rep = 'boost'; go('rep'); }); await settle(p);
     ok((await txt(p, '#main')).includes(T40.roster[16].name), 'דוח המתגברות כולל גם מתגברות נוספות');
     // --- מסקנות ---
     await p.click('.rail [data-nav="concl"]'); await settle(p);

@@ -15,7 +15,7 @@ fs.mkdirSync(DIR, { recursive: true });
   let s = await open({ T, S, email: 'mefakedet@gmail.com', viewport: { width: 390, height: 844 }, touch: true }); let p = s.page;
   await shot(p, 'm-home', true);
   await p.evaluate(() => go('form', {})); await shot(p, 'm-form', true);
-  await p.evaluate(() => { FORM.dirty = false; go('list'); }); await shot(p, 'm-list');
+  await p.evaluate(() => { FORM.dirty = false; FORM.saved = true; go('list'); }); await shot(p, 'm-list');
   await p.evaluate(() => go('obs', { r: X.valid.filter(o => o.dn)[0].r })); await p.waitForTimeout(300); await shot(p, 'm-obs', true);
   await p.evaluate(() => go('talk', { r: X.valid.filter(o => o.dn)[0].r })); await p.waitForTimeout(300); await shot(p, 'm-talk', true);
   await p.evaluate(() => go('mash')); await shot(p, 'm-mash');
