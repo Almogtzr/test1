@@ -72,8 +72,10 @@ function formInit() {
 /* הטיוטה שבמכשיר — רק אם יש בה תוכן, ועדיין רלוונטית */
 function draftHasContent(f) {
   if (!f) return false;
-  if (f.mashakit || String(f.keep || '').trim() || String(f.improve || '').trim() || String(f.personal || '').trim() || String(f.goals || '').trim()) return true;
-  return (f.scores || []).some(function (x) { return x !== null && x !== undefined; }) || (f.details || []).some(function (t) { return String(t || '').trim(); }) || (f.quotes || []).length > 0;
+  // תפקיד, שם המתצפת ותאריך מתמלאים לבד — לא נחשבים תוכן
+  if (['mashakit', 'rashut', 'school', 'klass', 'shift', 'lesson', 'boost', 'boostNote', 'keep', 'improve', 'personal', 'goals', 'feedback', 'followNote']
+    .some(function (k) { return String(f[k] || '').trim(); })) return true;
+  return (f.boosts || []).length > 0 || (f.scores || []).some(function (x) { return x !== null && x !== undefined; }) || (f.details || []).some(function (t) { return String(t || '').trim(); }) || (f.quotes || []).length > 0;
 }
 function draftLive() {
   var d = lsGet(DRAFT_KEY);
@@ -108,6 +110,7 @@ function resumeCardHtml() {
     '<button type="button" class="btn pri" data-act="resumeDraft">' + ic('edit') + 'המשך מאיפה שעצרת</button></div>';
 }
 ACT.resumeDraft = function () {
+  if (_leaveP) { _leaveP.then(function () { ACT.resumeDraft(); }); return; }
   var d = draftLive(); if (!d) return render();
   if (d.row && X.byRow[d.row]) go('form', { r: d.row });
   else go('form', { resume: 1 });
@@ -126,7 +129,7 @@ function formSetMash(name, quiet) {
       שמפסיקים להקליד, ולפחות כל 20 שניות בזמן הקלדה רצופה.
    3. העותק במכשיר נמחק רק כשהתצפית הוגשה, נשמרה ונסגרה, או בוטלה.
       אחרי רענון, סגירת דפדפן או ניתוק — מסך הבית מציע להמשיך. */
-var _draftT = null, _srvT = null;
+var _draftT = null, _srvT = null, _leaveP = null;   // _leaveP: שמירה של טופס שיצאו ממנו, עדיין בדרך
 var SAVE_IDLE = window.__SAVE_IDLE_MS || 3000, SAVE_MAX = window.__SAVE_MAX_MS || 20000;
 function draftWrite(F) {
   F = F || FORM;
@@ -152,7 +155,7 @@ function formLeave() {
   if (F && F.dirty && !F.saved) {
     draftWrite(F);
     var srv = canAutoSave(F);
-    if (srv) autoSave(F);
+    if (srv) { _leaveP = autoSave(F); if (_leaveP) _leaveP.then(function () { _leaveP = null; }); }
     toast(srv ? 'התצפית נשמרת כטיוטה. אפשר להמשיך אותה ממסך הבית.' : 'מה שמילאת נשמר במכשיר הזה. אפשר להמשיך ממסך הבית.');
   }
 }
@@ -389,6 +392,8 @@ ACT.fOpen = function (el) {
   var t = $('[data-d="' + i + '"]'); if (t) t.focus();
 };
 ACT.draftUse = function () {
+  // הטיוטה עוד בדרך לשרת (יצאו מהטופס לפני רגע)? מחכים, כדי לא ליצור שורה כפולה
+  if (_leaveP) { _leaveP.then(function () { if (FORM) { FORM.offer = draftLive(); ACT.draftUse(); } }); return; }
   var d = FORM.offer; if (!d) return;
   if (d.row && X.byRow[d.row]) { FORM = null; go('form', { r: d.row }); return; }
   draftApply(d);

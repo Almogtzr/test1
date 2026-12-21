@@ -156,7 +156,7 @@ async function rateAll(p, vals) {
   await p.click('.rail [data-nav="home"]'); await settle(p);
   ok((await txt(p, '.act[data-k="drafts"] .an')).trim() === '1', 'מסך הבית מזכיר את הטיוטה');
   await p.click('.act[data-k="drafts"]'); await settle(p);
-  ok(/עריכת תצפית/.test(await txt(p, '.ph h1')) && (await txt(p, '[data-act="pkMash"] .v')).trim() === ro2.name, 'הטופס נפתח עם הנתונים');
+  ok(/המשך טיוטה/.test(await txt(p, '.ph h1')) && (await txt(p, '[data-act="pkMash"] .v')).trim() === ro2.name, 'הטופס נפתח עם הנתונים');
   await pickOpt(p, 'pkSchool', 'בית ספר חדש לגמרי', 'בית ספר חדש לגמרי');
   ok((await txt(p, '[data-act="pkSchool"] .v')).trim() === 'בית ספר חדש לגמרי', 'ערך שאינו ברשימה מתקבל');
   await p.fill('#fKlass', "ז'1");
@@ -184,9 +184,9 @@ async function rateAll(p, vals) {
   await p.fill('#fKeep', 'טקסט שלא נשמר');
   await p.waitForTimeout(650);
   await p.click('.rail [data-nav="list"]'); await settle(p);
-  ok(/נשמר במכשיר/.test(await toastText(p)), 'יציאה באמצע — הודעה שהטקסט נשמר במכשיר');
+  ok(/נשמרת כטיוטה/.test(await toastText(p)), 'יציאה באמצע — הודעה שהתצפית נשמרת כטיוטה');
   await p.click('.rail [data-act="newObs"]'); await settle(p);
-  ok(/יש טיוטה שלא נשמרה/.test(await txt(p, '.callout')), 'בחזרה לטופס — מוצעת הטיוטה');
+  ok(/תצפית שלא הסתיימה/.test(await txt(p, '.callout')), 'בחזרה לטופס — מוצעת הטיוטה');
   await p.click('[data-act="draftUse"]'); await settle(p);
   ok((await p.inputValue('#fKeep')) === 'טקסט שלא נשמר' && (await txt(p, '[data-act="pkMash"] .v')).trim() === T.roster[22].name, 'הטיוטה שוחזרה');
   await p.evaluate(() => { FORM.dirty = false; lsDel(DRAFT_KEY); });

@@ -38,6 +38,10 @@ async function check(p, where) {
     await p.evaluate(() => closeDlg(null));
     await p.evaluate(() => ACT.bankOpen({ dataset: { f: 'keep' } })); await settle(p); await check(p, dev + ': בנק ניסוחים לשימור');
     await p.evaluate(() => closeDlg(null));
+    await p.evaluate(() => ACT.fCancel()); await settle(p); await check(p, dev + ': ביטול תצפית');
+    await p.evaluate(() => closeDlg(null));
+    await p.evaluate(() => { FORM.f.mashakit = Object.keys(X.byMash)[0]; draftWrite(); FORM.saved = true; go('home'); }); await settle(p); await check(p, dev + ': בית עם "תצפית באמצע"');
+    await p.evaluate(() => { lsDel(DRAFT_KEY); go('form'); }); await settle(p);
     await p.evaluate(() => { FORM.dirty = false; go('a11y'); }); await settle(p); await check(p, dev + ': הצהרת נגישות');
     await p.evaluate(() => ACT.appHow()); await settle(p); await check(p, dev + ': התקנה כאפליקציה');
     await p.evaluate(() => closeDlg(null));
@@ -58,6 +62,8 @@ async function check(p, where) {
     for (const t of ['alerts', 'quality']) { await nav('care', { care: t }); await p.waitForTimeout(150); await check(p, dev + ' כהה: טיפול/' + t); }
     await nav('adm', { adm: 'sys' }); await p.waitForTimeout(300); await check(p, dev + ' כהה: ניהול/sys');
     await nav('form'); await check(p, dev + ' כהה: טופס');
+    await p.evaluate(() => { FORM.f.klass = 'ז1'; draftWrite(); FORM.saved = true; go('home'); }); await settle(p); await check(p, dev + ' כהה: בית עם "תצפית באמצע"');
+    await p.evaluate(() => { lsDel(DRAFT_KEY); go('form'); }); await settle(p);
     await p.evaluate(() => { FORM.dirty = false; ACT.theme(); });
     await s.browser.close();
   }
