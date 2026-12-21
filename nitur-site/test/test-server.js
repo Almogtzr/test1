@@ -381,6 +381,18 @@ section('אתר פתוח: מנהל אחד, כל השאר "משתמש"');
   const e4 = S4.call('stranger@gmail.com', 'apiSave', [{ row: other.r, fp: other.m + '|' + other.d, f: { mashakit: other.m, date: other.d, keep: 'נקודה טובה' } }]);
   ok(e4.ok, 'כשהעריכה פתוחה — "משתמש" יכול לערוך כל תצפית');
   throws(() => S4.call(GU, 'apiDelete', [other.r, other.m + '|' + other.d]), /מנהלי המערכת/, '"משתמש" לא מוחק');
+  // ביטול טיוטה מהטופס ("ביטול" ← "מחק את התצפית")
+  const d4 = S4.call(GU, 'apiSave', [{ f: { mashakit: T4.roster[6].name, date: g.today, keep: 'טיוטה לביטול', goals: 'יעד לבדיקה', quotes: [{ t: 'ציטוט לבדיקה', s: true }] } }]);
+  const fpd = d4.obs.m + '|' + d4.obs.d;
+  throws(() => S4.call('stranger@gmail.com', 'apiDiscard', [d4.obs.r, fpd]), /רק טיוטה שהזנת/, 'אי אפשר לבטל טיוטה של מישהו אחר, גם כשהעריכה פתוחה לכולם');
+  throws(() => S4.call(GU, 'apiDiscard', [other.r, other.m + '|' + other.d]), /כבר הוגשה/, 'אי אפשר לבטל תצפית שהוגשה');
+  throws(() => S4.call(GU, 'apiDiscard', [d4.obs.r, 'x|y']), /השורה השתנתה/, 'ביטול עם טביעת אצבע שגויה נדחה');
+  const siteCol = name => { for (let c = 1; c <= 120; c++) if (m4.getRange(4, c).getValue() === name) return c; return -1; };
+  ok(m4.getRange(d4.obs.r, siteCol('אתר: ציטוטים מהשיעור')).getValue() !== '', 'לפני הביטול: הציטוט שמור בגיליון');
+  const dd = S4.call(GU, 'apiDiscard', [d4.obs.r, fpd]);
+  ok(dd.ok && S4.call(ADMIN, 'apiInit').obs.every(o => o.r !== d4.obs.r), 'מי שהזין מבטל את הטיוטה שלו, והיא נעלמת');
+  ok(['אתר: ציטוטים מהשיעור', 'אתר: יעדים למש"קית', 'הוזן באתר'].every(n => m4.getRange(d4.obs.r, siteCol(n)).getValue() === ''), 'גם עמודות האתר מתרוקנות, כדי שהשורה תחזור נקייה למאגר');
+  ok(JSON.stringify(log4.cells).indexOf('טיוטה בוטלה') !== -1, 'הביטול נרשם ביומן השינויים');
   // שני אנשים עורכים את אותה תצפית
   const fp4 = other.m + '|' + other.d;
   const vA = S4.call(GU, 'apiObservation', [other.r, fp4]).x.v;

@@ -59,9 +59,14 @@ async function open(opts) {
     try { return { value: S.call(email, fn, args) }; }
     catch (e) { return { err: e.message }; }
   });
+  // אזהרת "לצאת מהדף?" (beforeunload): מאשרים, וסופרים כמה פעמים הופיעה
+  page.beforeUnload = 0;
+  page.on('dialog', d => { if (d.type() === 'beforeunload') { page.beforeUnload++; d.accept(); } else d.dismiss(); });
   await page.addInitScript(SHIM);
   // בבדיקות: הודעות נשארות על המסך יותר זמן, כדי שמחשב איטי לא יפספס אותן
   await page.addInitScript(() => { window.__TOAST_MS = 20000; });
+  // שמירה אוטומטית לשרת כבויה כברירת מחדל, כדי שלא תתערב בבדיקות אחרות. נבדקת בנפרד
+  await page.addInitScript(() => { window.__SAVE_IDLE_MS = 6e6; window.__SAVE_MAX_MS = 6e6; window.__AUTOSAVE_MS = 6e6; });
   if (opts.init) await page.addInitScript(opts.init);
   await page.addInitScript(e => { window.__EMAIL = e; }, opts.email === undefined ? 'almogt@cyber.org.il' : opts.email);
   await page.goto('file://' + HTML);

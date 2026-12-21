@@ -9,7 +9,8 @@ const path = require('path');
 const OUT = path.join(__dirname, '..') + '/';
 
 const USERS = +(process.env.LOAD_USERS || 20), MINUTES = +(process.env.LOAD_MIN || 60);
-const AUTO_MIN = +(process.env.LOAD_AUTO || 2);       // שמירה אוטומטית כל כמה דקות
+// שמירה אוטומטית: 3 שניות אחרי שמפסיקים להקליד, ולפחות כל 20 שניות — כלומר עד 3 בדקה למי שמקליד
+const SAVES_PER_MIN = +(process.env.LOAD_SAVES || 3);
 const COST = { bigRead: 2500, col: 300, smallOp: 60, cell: 40, drive: 500, base: 150 };  // מילישניות, הערכה
 
 // ---- מונים: נספרים בכל קריאה ----
@@ -62,13 +63,13 @@ for (let m = 0; m < MINUTES; m++) {
     let F = forms[e];
     if (!F) F = forms[e] = { start: m, row: null, fp: null, v: null, f: { mashakit: roster[(m * 7 + i * 3) % roster.length], date: today, klass: 'ז' + (i + 1) } };
     const age = m - F.start;
-    F.f.keep = 'פתיחה טובה '.repeat(age + 1);
     const finish = age >= 12;
-    if (finish || (age > 0 && age % AUTO_MIN === 0)) {
+    for (let k = 0; k < (finish ? 1 : SAVES_PER_MIN); k++) {
+      F.f.keep = 'פתיחה טובה '.repeat(age * SAVES_PER_MIN + k + 1);
       const res = run(e, 'apiSave', [{ row: F.row, fp: F.fp, v: F.v, finish: false, f: F.f }]);
       if (res && res.obs) { F.row = res.obs.r; F.fp = res.obs.m + '|' + res.obs.d; F.v = res.obs.x.v; }
-      if (finish) delete forms[e];
     }
+    if (finish) delete forms[e];
   });
   if (R() < 0.3) { const o = init.obs.filter(x => x.dn)[Math.floor(R() * 50)]; if (o) run(emails[0], 'apiSetFeedback', [o.r, o.m + '|' + o.d, 'כן']); }
 }
@@ -82,7 +83,7 @@ console.log((same ? '✓' : '✗') + ' המטמון זהה לגיליון אחר
 
 // ---- דוח ----
 const pct = (a, p) => { const s = a.slice().sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(s.length * p))]; };
-console.log('\nעומס: ' + USERS + ' משתמשים, ' + MINUTES + ' דקות, שמירה אוטומטית כל ' + AUTO_MIN + ' דקות');
+console.log('\nעומס: ' + USERS + ' משתמשים, ' + MINUTES + ' דקות, עד ' + SAVES_PER_MIN + ' שמירות אוטומטיות בדקה לכל מי שמזין');
 console.log('פעולה'.padEnd(18) + 'קריאות'.padStart(8) + 'חציון'.padStart(9) + 'p95'.padStart(9) + 'קריאות גיליון מלאות'.padStart(22) + 'שגיאות'.padStart(8));
 let all = [];
 Object.keys(stats).forEach(k => {

@@ -22,6 +22,13 @@ async function finishAnyway(p) {
   }
   await p.waitForFunction(() => !document.querySelector('#busy.on'), null, { timeout: 15000 }); await p.waitForTimeout(120);
 }
+/* "ביטול" ← "שמור כטיוטה וצא" (הדרך לשמור טיוטה ולצאת, מגרסה 3.10) */
+async function saveDraft(p, tap) {
+  const act = s => tap ? p.tap(s) : p.click(s);
+  await act('[data-act="fCancel"]');
+  await p.waitForSelector('.dlg [data-act="fKeepExit"]');
+  await act('.dlg [data-act="fKeepExit"]');
+}
 async function rateAll(p, vals) {
   for (let i = 0; i < vals.length; i++) await p.click(`.rub[data-rub="${i}"] .rate button[data-val="${vals[i]}"]`);
 }
@@ -132,7 +139,7 @@ async function rateAll(p, vals) {
   await pickOpt(p, 'pkLesson', '3', 'מפגש 3');
   await p.selectOption('#fRole', 'מנהד אזורי'); await settle(p);
   await pickOpt(p, 'pkObserver', '', ro.manhad);
-  await p.click('[data-act="fSave"][data-fin="0"]'); await settle(p);
+  await saveDraft(p); await settle(p);
   ok(await p.isVisible('.dlg') && /זהה כבר קיימת/.test(await txt(p, '.dlg')), 'חלון אזהרת כפילות');
   await p.click('.dlg [data-act="dlgClose"]'); await settle(p);
   ok(await p.evaluate(() => Number(ST.p.r)) === newRow && await p.evaluate(() => ST.view) === 'obs', '"פתח את הקיימת" מוביל לתצפית הקיימת');
@@ -142,7 +149,7 @@ async function rateAll(p, vals) {
   await p.click('.rail [data-act="newObs"]'); await settle(p);
   const ro2 = T.roster[21];
   await pickOpt(p, 'pkMash', '', ro2.name);
-  await p.click('[data-act="fSave"][data-fin="0"]'); await settle(p);
+  await saveDraft(p); await settle(p);
   const draftRow = await p.evaluate(() => Number(ST.p.r));
   ok(/הטיוטה נשמרה/.test(await toastText(p)) && /לא הסתיימה/.test(await txt(p, '.callout')), 'טיוטה נשמרה ומסומנת');
   ok(main.getRange(draftRow, 39).getValue() === false && main.getRange(draftRow, 2).getValue() === true, 'בגיליון: התחילה, לא הסתיימה');
@@ -330,7 +337,7 @@ async function rateAll(p, vals) {
   await p.tap('.tabbar .plus'); await settle(p);
   await pickOpt(p, 'pkMash', '', T.roster[25].name);
   await pickOpt(p, 'pkObserver', 'ישראל ישראלי', 'ישראל ישראלי');
-  await p.tap('[data-act="fSave"][data-fin="0"]'); await settle(p);
+  await saveDraft(p, true); await settle(p);
   ok(await p.evaluate(() => D.obs.length) === 1 && await p.evaluate(() => ST.view) === 'obs', 'טיוטה נשמרה מהנייד');
   const noScroll = await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
   ok(noScroll, 'אין גלילה אופקית בנייד');
@@ -412,7 +419,7 @@ async function rateAll(p, vals) {
   await p.tap('.tabbar .plus'); await settle(p);
   await pickOpt(p, 'pkMash', '', T.roster[30].name);
   await pickOpt(p, 'pkObserver', 'ישראל ישראלי', 'ישראל ישראלי');
-  await p.tap('[data-act="fSave"][data-fin="0"]'); await settle(p);
+  await saveDraft(p, true); await settle(p);
   ok(await p.evaluate(() => D.obs.length) === nObs + 1, 'משתמש gmail שמר תצפית');
   await p.evaluate(() => { if (window.FORM) FORM.dirty = false; go('home'); }); await settle(p);
   const my = await p.$$eval('.my3 .my b', b => b.map(x => x.innerText.trim()));
@@ -488,7 +495,7 @@ async function rateAll(p, vals) {
     await p.fill('#fFollowNote', 'שיפור בניהול הזמן');
     await p.fill('#fGoals', 'סיכום בסוף כל שיעור');
     await pickOpt(p, 'pkObserver', 'ישראל ישראלי', 'ישראל ישראלי');
-    await p.click('[data-act="fSave"][data-fin="0"]'); await settle(p);
+    await saveDraft(p); await settle(p);
     const nr = await p.evaluate(() => ST.p.r);
     const saved = S7.call('almogt@cyber.org.il', 'apiObservation', [nr]);
     ok(saved.fo === 'השתפרה חלקית' && saved.x.followNote === 'שיפור בניהול הזמן' && saved.x.goals === 'סיכום בסוף כל שיעור', 'המעקב והיעדים נשמרו בגיליון');
@@ -929,15 +936,71 @@ async function rateAll(p, vals) {
     await p.fill('#fKlass', 'ח2');
     await p.waitForFunction(() => FORM && FORM.row && FORM.autoAt, null, { timeout: 5000 }).catch(() => {});
     ok(await p.evaluate(n => D.obs.length === n + 1 && FORM.row && ST.view === 'form', n0), 'נשמרה טיוטה בגיליון בלי לצאת מהטופס');
-    ok(/נשמר אוטומטית/.test(await txt(p, '#fAuto')), 'מוצג "נשמר אוטומטית"');
+    ok(/נשמר כטיוטה/.test(await txt(p, '#fAuto')), 'מוצג "נשמר כטיוטה"');
     const row = await p.evaluate(() => FORM.row);
     await p.fill('#fKlass', 'ח3');
     await p.waitForFunction(() => FORM && !FORM.dirty, null, { timeout: 5000 }).catch(() => {});
     ok(await p.evaluate(n => D.obs.length === n + 1, n0) && await p.evaluate(r => X.byRow[r].k === 'ח3', row), 'שמירה נוספת מעדכנת את אותה שורה, לא יוצרת חדשה');
     await rateAll(p, [4, 4, 4, 4, 4, 4]);
-    await p.click('[data-act="fSave"][data-fin="0"]'); await settle(p);
+    await saveDraft(p); await settle(p);
     ok(await p.evaluate(n => D.obs.length === n + 1 && ST.view === 'obs', n0), 'שמירה ידנית אחרי שמירה אוטומטית — אין כפילות');
     allErrors.push(...s35.errors); await s35.ctx.close();
+  }
+
+  sec('שום דבר לא הולך לאיבוד: טיוטה מיידית, רענון, ביטול');
+  {
+    const T41 = build(), S41 = new Server(T41.wb, [OUT + 'gas/SheetCode.gs', OUT + 'gas/WebApp.gs']);
+    const s41 = await open({ browser, T: T41, S: S41, viewport: { width: 390, height: 844 }, touch: true,
+      init: () => { window.__SAVE_IDLE_MS = 300; window.__AUTOSAVE_MS = 5000; } });
+    const p = s41.page;
+    ok(await p.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorY === 'contain' && getComputedStyle(document.body).overscrollBehaviorY === 'contain'), 'משיכה לרענון חסומה בתוך האתר');
+    const n0 = await p.evaluate(() => D.obs.length);
+    await p.tap('.tabbar .plus'); await settle(p);
+    ok(/בחר מש"קית, ומאותו רגע/.test(await txt(p, '#fAuto')), 'לפני בחירת מש"קית: מוסבר מתי מתחילה השמירה');
+    ok(await p.locator('.savebar [data-act="fCancel"]').count() === 1 && /הגש תצפית/.test(await txt(p, '.savebar')) && !(await p.locator('.savebar [data-fin="0"]').count()), 'בסוף הטופס: "ביטול" ו"הגש תצפית"');
+    const nm = T41.roster[7].name;
+    await pickOpt(p, 'pkMash', nm.split(' ')[1], nm);
+    await p.waitForFunction(() => FORM && FORM.row && !FORM.dirty, null, { timeout: 5000 }).catch(() => {});
+    const row = await p.evaluate(() => FORM.row);
+    ok(row && await p.evaluate(n => D.obs.length === n + 1, n0), 'מיד אחרי בחירת מש"קית — יש טיוטה בגיליון');
+    ok(/✓ נשמר כטיוטה/.test(await txt(p, '#fAuto')), 'סטטוס: "✓ נשמר כטיוטה"');
+    await p.fill('#fKeep', 'פתיחה ברורה של השיעור');
+    await p.waitForFunction(() => FORM && !FORM.dirty, null, { timeout: 5000 }).catch(() => {});
+    ok(await p.evaluate(r => DETAIL[r] && DETAIL[r].keep === 'פתיחה ברורה של השיעור', row), 'טקסט נשמר בשרת שניות אחרי שמפסיקים להקליד');
+    // הבאג של תומר: ציור מחדש של הטופס אחרי שמירה אוטומטית פתח טופס ריק
+    const sh = await p.evaluate(() => (D.lists.shifts || [])[0]);
+    await p.selectOption('#fShift', sh); await settle(p);
+    await p.click('.rub[data-rub="0"] [data-act="fRub"]').catch(() => {}); await settle(p);
+    ok(await p.evaluate(nm => FORM.f.mashakit === nm && FORM.f.keep === 'פתיחה ברורה של השיעור' && FORM.row, nm) && await p.inputValue('#fKeep') === 'פתיחה ברורה של השיעור', 'אחרי שמירה אוטומטית, בחירת שיפט ופתיחת המחוון — שום דבר לא נמחק');
+    ok(await p.evaluate(r => D.obs.filter(o => o.r === r).length === 1, row) && await p.evaluate(n => D.obs.length === n + 1, n0), 'עדיין שורה אחת בלבד');
+    // רענון באמצע הקלדה, לפני שהשרת הספיק לשמור
+    await p.evaluate(() => { SAVE_IDLE = 6e6; });
+    await p.fill('#fImp', 'לשתף יותר תלמידים');
+    await p.waitForTimeout(400);
+    ok(await p.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; }), 'יש שינויים שלא נשמרו — הדפדפן מזהיר לפני רענון או סגירה');
+    await p.reload(); await p.waitForFunction(() => window.D && window.X && document.querySelector('.sheet'));
+    await settle(p);
+    ok(await p.isVisible('.resume') && (await txt(p, '.resume')).includes(nm), 'אחרי רענון: במסך הבית "יש לך תצפית באמצע", עם שם המש"קית');
+    await p.tap('.resume [data-act="resumeDraft"]'); await settle(p); await p.waitForTimeout(300);
+    ok(await p.evaluate(r => ST.view === 'form' && FORM.row === r, row) && await p.inputValue('#fKeep') === 'פתיחה ברורה של השיעור' && await p.inputValue('#fImp') === 'לשתף יותר תלמידים', '"המשך מאיפה שעצרת": גם מה שנכתב רגע לפני הרענון חזר');
+    // ביטול ← מחיקה (שני שלבים)
+    await p.tap('.savebar [data-act="fCancel"]'); await settle(p);
+    ok(await p.isVisible('.dlg [data-act="fKeepExit"]') && await p.isVisible('.dlg [data-act="fDiscard"]'), 'ביטול: אפשר לשמור כטיוטה ולצאת, או למחוק');
+    await p.tap('.dlg [data-act="fDiscard"]'); await settle(p);
+    ok(/אי אפשר יהיה לשחזר/.test(await txt(p, '.dlg')), 'מחיקה מבקשת אישור נוסף');
+    await p.tap('.dlg [data-act="dlgOk"]'); await settle(p); await p.waitForTimeout(200);
+    ok(await p.evaluate(r => ST.view === 'home' && !X.byRow[r], row) && S41.call('almogt@cyber.org.il', 'apiInit').obs.every(o => o.r !== row), 'הטיוטה נמחקה מהמסך ומהגיליון');
+    ok(!(await p.isVisible('.resume')) && await p.evaluate(() => !localStorage.getItem('obs_draft_v2')), 'ואין יותר "תצפית באמצע"');
+    // בלי מש"קית: נשמר במכשיר, ו"שמור כטיוטה וצא" חוזר לבית עם אפשרות להמשיך
+    await p.tap('.tabbar .plus'); await settle(p);
+    await p.fill('#fKlass', 'ט3');
+    await p.waitForTimeout(400);
+    ok(/נשמר במכשיר/.test(await txt(p, '#fAuto')), 'בלי מש"קית: "נשמר במכשיר"');
+    await saveDraft(p, true); await settle(p);
+    ok(await p.evaluate(() => ST.view === 'home') && /עוד לא נבחרה מש"קית/.test(await txt(p, '.resume')), 'יציאה בלי מש"קית — ההמשך מחכה בבית');
+    await p.tap('.resume [data-act="resumeDraft"]'); await settle(p);
+    ok(await p.inputValue('#fKlass') === 'ט3', 'וההמשך מחזיר את מה שנכתב');
+    allErrors.push(...s41.errors); await s41.ctx.close();
   }
 
   sec('מפה, רשימות, שימוש באתר, מצגת חודשית');
@@ -1115,7 +1178,7 @@ async function rateAll(p, vals) {
     await p.click('[data-act="qStar"][data-i="0"]');
     await p.click('[data-act="qAdd"]'); await p.fill('#qt1', 'סוף סוף הבנתי');
     ok(await p.evaluate(() => FORM.f.quotes.length === 2 && FORM.f.quotes[0].s === true && FORM.f.quotes[1].s === false), 'ציטוטים מהשיעור, עם סימון "להפצה"');
-    await p.click('[data-act="fSave"][data-fin="0"]'); await settle(p); await p.waitForTimeout(300);
+    await saveDraft(p); await settle(p); await p.waitForTimeout(300);
     const r40 = await p.evaluate(() => ST.p.r);
     ok(/מתגברת 2/.test(await txt(p, '#main')) && (await txt(p, '#main')).includes(T40.roster[16].name), 'דף התצפית: כל המתגברות');
     ok(/ציטוטים מהשיעור/.test(await txt(p, '#main')) && await p.locator('.quotes li.share').count() === 1, 'דף התצפית: הציטוטים, והמסומן להפצה מודגש');

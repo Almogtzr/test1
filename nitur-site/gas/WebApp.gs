@@ -76,7 +76,7 @@
 const WEB = {
   // חייב להיות זהה ל-UI_VERSION ב-src/js/core.js. האתר מזהיר כשהם שונים
   // (למשל כשהודבק רק אחד משני הקבצים).
-  VERSION: '3.9',
+  VERSION: '3.10',
   TITLE: 'ניטור תצפיות',
 
   // אתר פתוח: כל מי שנכנס (גם בלי חשבון מזוהה) מקבל את OPEN_ROLE —
@@ -715,7 +715,7 @@ const W_AUTH = { email: '' };
 function wApiMap_() {
   return {
     apiInit: apiInit, apiRefresh: apiRefresh, apiObservation: apiObservation, apiSave: apiSave,
-    apiSetFeedback: apiSetFeedback, apiDelete: apiDelete, apiLog: apiLog, apiUsers: apiUsers,
+    apiSetFeedback: apiSetFeedback, apiDelete: apiDelete, apiDiscard: apiDiscard, apiLog: apiLog, apiUsers: apiUsers,
     apiUserSave: apiUserSave, apiUserDelete: apiUserDelete, apiSyncRoster: apiSyncRoster,
     apiPresentation: apiPresentation, apiSendFeedback: apiSendFeedback,
     apiAutoStatus: apiAutoStatus, apiAutoSet: apiAutoSet, apiAutoRun: apiAutoRun,
@@ -1753,7 +1753,24 @@ function apiSetFeedback(row, fp, value) {
  * נשארות, והשורה חוזרת להיות שורה פנויה במאגר.
  */
 function apiDelete(row, fp) {
-  const u = wNeedAdmin_();
+  return wClearObs_(wNeedAdmin_(), row, fp, 'תצפית נמחקה', null);
+}
+
+/**
+ * ביטול טיוטה מהטופס ("ביטול" ← "מחק את הטיוטה").
+ * מותר רק על טיוטה (תצפית שלא הוגשה), ורק למי שהזין אותה או למנהל.
+ */
+function apiDiscard(row, fp) {
+  const u = wNeed_();
+  if (!u.canWrite) throw new Error('לתפקיד "' + u.role + '" אין הרשאת הזנה.');
+  return wClearObs_(u, row, fp, 'טיוטה בוטלה', function (o) {
+    if (o.dn) throw new Error('התצפית כבר הוגשה, ולכן אי אפשר למחוק אותה מכאן. אפשר לפנות למנהל המערכת.');
+    if (!u.isAdmin && !wIsOwn_(u, o)) throw new Error('אפשר לבטל רק טיוטה שהזנת בעצמך.');
+  });
+}
+
+/** מרוקן את התאים שהאתר כותב אליהם בשורה. check(o) זורק שגיאה אם אסור. */
+function wClearObs_(u, row, fp, what, check) {
   const n = Number(row);
   if (!(n >= CFG.FIRST_ROW)) throw new Error('שורה לא תקינה.');
 
@@ -1768,6 +1785,7 @@ function apiDelete(row, fp) {
     const o = wRowToObs_(r, C, n, tz);
     if (!o) throw new Error('התצפית לא נמצאה.');
     wCheckFp_(o, fp);
+    if (check) check(o);
 
     const formulas = sh.getRange(n, 1, 1, C.width).getFormulas()[0];
     const F = C.F;
@@ -1775,7 +1793,8 @@ function apiDelete(row, fp) {
     ['mashakit', 'pid', 'mahoz', 'machzor', 'plugah', 'manhad', 'mefakedet',
      'mefPid', 'boost', 'rashut', 'school', 'klass', 'shift', 'lesson', 'role',
      'observer', 'date', 'keep', 'improve', 'personal', 'boostFn', 'boostNote',
-     'feedback', 'by'].forEach(function (k) { if (F[k] >= 0) idxs.push(F[k]); });
+     'feedback', 'by', 'follow', 'followNote', 'fbDate', 'goals', 'boosts', 'quotes'
+    ].forEach(function (k) { if (F[k] >= 0) idxs.push(F[k]); });
     C.crit.forEach(function (x) {
       if (x.k >= 0) idxs.push(x.k);
       if (x.d >= 0) idxs.push(x.d);
@@ -1791,7 +1810,7 @@ function apiDelete(row, fp) {
     if (F.done >= 0) sh.getRange(n, F.done + 1).setValue(false);
 
     SpreadsheetApp.flush();
-    wLog_(u, n, [{ a1: 'שורה ' + n, field: 'תצפית נמחקה',
+    wLog_(u, n, [{ a1: 'שורה ' + n, field: what,
                    oldV: o.m + ' — ' + o.d + ' — ' + o.ob, newV: '' }]);
     wObsChanged_(function (list) { return list.filter(function (x) { return x.r !== n; }); });
     return { ok: true, row: n, stamp: wStampAll_() };

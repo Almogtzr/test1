@@ -49,7 +49,8 @@ async function who(p, email) { await p.selectOption('#demoWho', email); await re
     await p.click('[data-act="newObs"]'); await settle(p);
     await pickFirst(p, 'pkMash');
     await pickFirst(p, 'pkObserver', 'ישראל ישראלי', 'ישראל ישראלי');
-    await p.click('[data-act="fSave"][data-fin="0"]'); await settle(p);
+    await p.click('[data-act="fCancel"]'); await p.waitForSelector('.dlg [data-act="fKeepExit"]');
+    await p.click('.dlg [data-act="fKeepExit"]'); await settle(p);
     ok(await p.evaluate(() => D.obs.length) === before + 1, 'טיוטה נשמרה');
     await p.evaluate(() => { window.__n = D.obs.length; });
 
