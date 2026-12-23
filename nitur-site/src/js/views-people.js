@@ -40,9 +40,9 @@ VIEWS.mash = function () {
   if (!names.length) return h + '<div class="sheet"><div class="empty"><b>עוד אין כאן מש"קיות</b>אחרי שתזין תצפית, המש"קית תופיע כאן עם ההיסטוריה שלה.</div></div>';
   if (!rows.length) return h + '<div class="sheet"><div class="empty"><b>אין מש"קיות שמתאימות לסינון</b><button type="button" class="btn" data-act="mashClear">נקה סינון</button></div></div>';
 
-  if (isWide()) {
-    h += '<div class="sheet">' + table('mash', [
-      { k: 'n', t: 'מש"קית', f: function (s) { return '<b>' + esc(s.n) + '</b>' + trChip(s.n); } },
+  var cols = [
+      { k: 'n', t: 'מש"קית', f: function (s) { return '<b>' + esc(s.n) + '</b>' + trChip(s.n); }, x: function (s) { return s.n; } },
+      { k: 'tr', t: 'מסלול מדמ"ח', only: 1, x: function (s) { return isMadTrack(s.n) ? MADST[madCover(s.n).st][1] : ''; } },
       { k: 'mc', t: 'מחזור', f: function (s) { return esc(person(s.n).mc || '—'); }, v: function (s) { return person(s.n).mc; } },
       { k: 'ra', t: 'רשות', f: function (s) { return esc(person(s.n).ra.join(' / ') || '—'); }, v: function (s) { return person(s.n).ra.join(' '); } },
       { k: 'mf', t: 'מפקדת', f: function (s) { return esc(person(s.n).mf.join(' / ') || '—'); }, v: function (s) { return person(s.n).mf.join(' '); } },
@@ -50,10 +50,13 @@ VIEWS.mash = function () {
       { k: 'total', t: 'תצפיות', n: 1 },
       { k: 'semN', t: X.sem, n: 1, f: function (s) { return s.semN + ' מתוך ' + cfg.target; } },
       { k: 'avg', t: 'ממוצע', n: 1, f: function (s) { return scHtml(s.avg === null ? null : r1(s.avg)); } },
-      { k: 'age', t: 'נצפתה לאחרונה', f: function (s) { return s.last ? '<span class="num">' + fmtD(s.last.d) + '</span> <span class="muted">' + ago(s.last.d) + '</span>' : '<span class="muted">—</span>'; } },
+      { k: 'age', t: 'נצפתה לאחרונה', f: function (s) { return s.last ? '<span class="num">' + fmtD(s.last.d) + '</span> <span class="muted">' + ago(s.last.d) + '</span>' : '<span class="muted">—</span>'; }, x: function (s) { return s.last ? fmtD(s.last.d) : ''; } },
       { k: 'status', t: 'מצב', f: statusChip, v: function (s) { return { never: 0, risk: 1, below: 2, ok: 3 }[s.status]; } }
-    ], rows, { limit: F.limit, row: function (s) { return 'data-act="go" data-v="card" data-n="' + esc(s.n) + '" tabindex="0"'; }, moreAct: 'mashMore' }) + '</div>';
+    ];
+  if (isWide()) {
+    h += '<div class="sheet">' + table('mash', cols, rows, { limit: F.limit, row: function (s) { return 'data-act="go" data-v="card" data-n="' + esc(s.n) + '" tabindex="0"'; }, moreAct: 'mashMore' }) + '</div>';
   } else {
+    tblSort('mash', cols, rows);
     h += '<div class="sheet"><div class="list">' + rows.slice(0, F.limit).map(function (s) {
       var p = person(s.n);
       return '<button type="button" class="li" data-act="go" data-v="card" data-n="' + esc(s.n) + '"><span class="t">' + esc(s.n) + trChip(s.n) + '</span>' +

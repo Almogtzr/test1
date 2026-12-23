@@ -41,10 +41,18 @@ function todayLine() {
   var d = toD(D.today);
   return 'יום ' + DAYS[d.getDay()] + ', ' + d.getDate() + ' ב' + MONTHS[d.getMonth()] + ' ' + d.getFullYear();
 }
+/* גשר ברוח הלוגו: קשת, מיתרים וכביש. מצויר פעם אחת בכניסה הראשונה */
+var _heroIn = false;
+function heroArt() {
+  var h = '', y = function (x) { var t = (x - 600) / 560; return 26 + 214 * t * t; };
+  for (var x = 80; x <= 1120; x += 40) h += '<path class="hb-c" d="M' + x + ' ' + y(x).toFixed(1) + 'V252"/>';
+  return '<svg class="hero-art" viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true"><path class="hb-w" d="M0 252H1200V300H0z"/>' + h +
+    '<path class="hb-a" d="M40 240Q600 -188 1160 240"/><path class="hb-g" d="M40 240Q190 125 340 72"/><path class="hb-r" d="M0 252H1200"/></svg>';
+}
 function hero(first) {
-  return '<section class="hero">' +
-    '<div class="hero-t"><div class="kicker">תוכנית גשרים</div>' +
-    '<h1>ניטור תצפיות</h1>' +
+  var intro = _heroIn ? '' : ' intro'; _heroIn = true;
+  return '<section class="hero' + intro + '">' + heroArt() +
+    '<div class="hero-t"><h1>ניטור תצפיות</h1>' +
     '<p class="hello">' + (first ? 'שלום, <b>' + esc(first) + '</b> · ' : '') + esc(todayLine()) + '</p>' +
     '<p class="lead">' + scopeLine() + '</p></div>' +
     (D.user.canWrite ? '<div class="hero-a"><button type="button" class="btn pri lg" data-act="newObs">' + ic('plus') + 'תצפית חדשה</button>' +
@@ -245,6 +253,8 @@ function sel(ch, cur, first, opts) {
   return '<select class="in" data-ch="' + ch + '" aria-label="' + esc(first) + '"><option value="">' + esc(first) + '</option>' +
     opts.map(function (x) { var v = Array.isArray(x) ? x[0] : x, t = Array.isArray(x) ? x[1] : x; return '<option value="' + esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select>';
 }
+var LIST_ST = [['draft', 'לא הסתיימו'], ['low', 'ציון נמוך'], ['nofb', 'משוב לא הועבר'], ['noscore', 'בלי ציון'], ['madmach', 'מדמ"ח'], ['mine', 'שאני ביצעתי'], ['mydraft', 'הטיוטות שלי'], ['mynofb', 'משוב לסמן (שלי)']];
+function LIST_WHEN() { return [['m', 'החודש'], ['30', '30 הימים האחרונים'], ['sem', X.sem]]; }
 VIEWS.list = function () {
   var F = ST.list, rows = listRows();
   var all = X.valid.concat(X.broken);
@@ -252,8 +262,8 @@ VIEWS.list = function () {
   var search = '<input class="in grow" type="search" data-inp="listQ" value="' + esc(F.q) + '" placeholder="חיפוש: מש&quot;קית, בית ספר, רשות, מתצפת" aria-label="חיפוש">';
   var selects = sel('listRa', F.ra, 'כל הרשויות', heSort(uniq(all.map(function (o) { return o.ra; })))) +
     sel('listSh', F.sh, 'כל השיפטים', heSort(uniq(all.map(function (o) { return o.sh; })))) +
-    sel('listSt', F.st, 'כל המצבים', [['draft', 'לא הסתיימו'], ['low', 'ציון נמוך'], ['nofb', 'משוב לא הועבר'], ['noscore', 'בלי ציון'], ['madmach', 'מדמ"ח'], ['mine', 'שאני ביצעתי'], ['mydraft', 'הטיוטות שלי'], ['mynofb', 'משוב לסמן (שלי)']]) +
-    sel('listWhen', F.when, 'כל התקופה', [['m', 'החודש'], ['30', '30 הימים האחרונים'], ['sem', X.sem]]);
+    sel('listSt', F.st, 'כל המצבים', LIST_ST) +
+    sel('listWhen', F.when, 'כל התקופה', LIST_WHEN());
   var clear = (F.q || F.ra || F.pl || F.sh || F.st || F.when || F.ob) ? '<button type="button" class="btn ghost sm" data-act="listClear">נקה סינון</button>' : '';
   var cnt = '<span class="cnt">' + rows.length + (rows.length === all.length ? '' : ' מתוך ' + all.length) + '</span>';
   if (isWide()) {
@@ -270,15 +280,17 @@ VIEWS.list = function () {
     return h + '<div class="sheet"><div class="empty"><b>אין תצפיות שמתאימות לסינון</b>נסה להרחיב את החיפוש.' +
       '<br><button type="button" class="btn" data-act="listClear">נקה סינון</button></div></div>';
   }
-  if (isWide()) {
-    h += '<div class="sheet">' + table('list', [
+  var cols = [
       { k: 'd', t: 'תאריך', f: function (o) { return '<span class="num">' + fmtD(o.d) + '</span>'; } },
-      { k: 'm', t: 'מש"קית', f: function (o) { return '<b>' + esc(o.m || '(בלי שם)') + '</b>'; } },
+      { k: 'm', t: 'מש"קית', main: 1, f: function (o) { return '<b>' + esc(o.m || '(בלי שם)') + '</b>'; } },
       { k: 'ra', t: 'רשות' }, { k: 'sc', t: 'בית ספר' }, { k: 'sh', t: 'שיפט' }, { k: 'ob', t: 'מתצפת' },
       { k: 's', t: 'ציון', n: 1, f: function (o) { return scHtml(o.s, { miss: o.sm }); } },
       { k: 'fb', t: 'מצב', f: function (o) { return obsChips(o) || (o.fb === 'כן' ? '<span class="chip green">משוב הועבר</span>' : ''); }, v: function (o) { return (o.dn ? '1' : '0') + (o.fb || ''); } }
-    ], rows, { limit: F.limit, row: function (o) { return 'data-act="go" data-v="obs" data-r="' + o.r + '" tabindex="0"'; }, moreAct: 'listMore' }) + '</div>';
+    ];
+  if (isWide()) {
+    h += '<div class="sheet">' + table('list', cols, rows, { limit: F.limit, row: function (o) { return 'data-act="go" data-v="obs" data-r="' + o.r + '" tabindex="0"'; }, moreAct: 'listMore' }) + '</div>';
   } else {
+    tblSort('list', cols, rows);
     h += '<div class="sheet"><div class="list">' + rows.slice(0, F.limit).map(function (o) { return obsLi(o); }).join('') + '</div>' +
       (rows.length > F.limit ? '<div class="more"><button type="button" class="btn sm" data-act="listMore">הצג עוד</button></div>' : '') + '</div>';
   }

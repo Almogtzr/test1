@@ -27,6 +27,8 @@ T.wb.props.W_TRACK = JSON.stringify({ n: Object.fromEntries(T.roster.slice(0, 30
   await p.evaluate(() => { ST.tab.adm = 'sys'; render(); }); await shot('adm-sys');
   for (const t of ['reports', 'lists', 'usage']) { await p.evaluate(t => { ST.tab.adm = t; render(); }, t); await settle(p); await p.waitForTimeout(200); await shot('adm-' + t, false); }
   await nav('form'); await shot('form-empty');
+  await p.evaluate(() => { const o = X.valid.filter(o => o.dn && o.m)[0]; Object.assign(FORM.f, { mashakit: o.m, rashut: o.ra, school: o.sc, shift: o.sh, klass: "ז'2", observer: o.ob }); FORM.f.scores = [5, 4, 3, 2, 5, null]; FORM.f.keep = 'פתיחה חדה שחיברה את התלמידים'; render(); }); await settle(p); await shot('form-full');
+  await p.evaluate(() => { FORM.f.scores[5] = 4; render(); scrollTo(0, 900); }); await settle(p); await p.waitForTimeout(600); await shot('form-mid', false); await p.evaluate(() => { FORM.saved = true; });
   await nav('home'); await p.evaluate(() => ACT.gSearch()); await p.fill('#gsQ', (await p.evaluate(() => X.valid[0].m)).split(' ')[0]); await p.waitForTimeout(150); await shot('search', false);
   await p.keyboard.press('Escape'); await p.evaluate(() => { ST.tab.rep = 'crit'; go('rep'); }); await settle(p);
   await p.emulateMedia({ media: 'print' }); await shot('print-crit'); await p.emulateMedia({ media: 'screen' });

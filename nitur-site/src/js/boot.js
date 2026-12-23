@@ -9,6 +9,7 @@ var NAV = [
 /* הלוגו נטמע פעם אחת בדף (במסך הכניסה) ומשם משוכפל */
 function logoSrc() { var i = document.getElementById('logoSrc'); return i ? i.getAttribute('src') : ''; }
 function logoImg(cls) { var s = logoSrc(); return s ? '<img class="' + cls + '" src="' + s + '" alt="גשרים">' : ''; }
+function madLogo() { var i = document.getElementById('logoMadSrc'); return i ? '<img class="mad-logo" src="' + i.getAttribute('src') + '" alt="גשרים מדעי המחשב">' : ''; }
 function navItems() { return NAV.filter(function (n) { return (n[0] !== 'adm' && n[0] !== 'concl') || D.user.isAdmin; }); }
 
 function buildChrome() {
@@ -39,7 +40,7 @@ function buildChrome() {
   $('#tabbar').innerHTML = tb;
 }
 function afterRender() {
-  if (typeof fltPlace === 'function') fltPlace();
+  if (typeof fltPlace === 'function') { fltPlace(); cpPlace(); }
   chartsFit();
   twInit();
   printHead();

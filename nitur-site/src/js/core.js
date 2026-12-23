@@ -16,7 +16,7 @@ var ST = {
 };
 var ACT = {}, VIEWS = {}, CH = {}, INP = {};
 /* גרסת הממשק — חייבת להיות זהה ל-WEB.VERSION בשרת. BUILD נכתב בזמן הבנייה. */
-var UI_VERSION = '3.15', BUILD = '%%BUILD%%';
+var UI_VERSION = '3.16', BUILD = '%%BUILD%%';
 
 function $(s, el) { return (el || document).querySelector(s); }
 function $$(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }
@@ -63,7 +63,7 @@ var IC = {
   people: '<circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.2 3-5 6-5s5.4 1.8 6 5"/><path d="M16 5.2a3.2 3.2 0 0 1 0 5.6M21 19c-.3-2-1.300-3.5-3-4.300"/>',
   chart: '<path d="M4 20V4"/><path d="M4 20h16"/><path d="M8 16v-5M12 16V8M16 16v-3"/>',
   care: '<path d="M12 3.5 21 19H3z"/><path d="M12 10v4M12 16.500v.01"/>',
-  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3v2.500M12 18.500V21M3 12h2.500M18.500 12H21M5.600 5.600l1.800 1.800M16.600 16.600l1.800 1.800M5.600 18.400l1.800-1.800M16.600 7.400l1.800-1.800"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3v2.500M12 18.500V21M3 12h2.500M18.5 12H21M5.600 5.600l1.800 1.800M16.600 16.600l1.800 1.800M5.600 18.400l1.800-1.800M16.600 7.400l1.800-1.800"/>',
   more: '<circle cx="5" cy="12" r="1.300"/><circle cx="12" cy="12" r="1.300"/><circle cx="19" cy="12" r="1.300"/>',
   back: '<path d="M9 6l6 6-6 6"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',
@@ -74,14 +74,20 @@ var IC = {
   send: '<path d="M21 3 10 14"/><path d="M21 3 14.5 21l-4.5-7-7-4.5z"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
   refresh: '<path d="M20 11a8 8 0 1 0-2.300 6.300"/><path d="M20 5v6h-6"/>',
-  up: '<path d="M4 17l5.500-5.500 4 4L20 9"/><path d="M14.500 8.500H20V14"/>',
-  dn: '<path d="M4 7l5.500 5.500 4-4L20 15"/><path d="M14.500 15.500H20V10"/>',
+  up: '<path d="M4 17l5.5-5.5 4 4L20 9"/><path d="M14.5 8.500H20V14"/>',
+  dn: '<path d="M4 7l5.5 5.5 4-4L20 15"/><path d="M14.5 15.500H20V10"/>',
+  copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4V4h11v1"/>',
+  book: '<path d="M12 6.500C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.500V5c-3-.5-6 0-8 1.500z"/><path d="M12 6.500v13"/>',
+  eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.800"/>',
+  star: '<path d="M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900L12 16.900l-5.200 2.800 1-5.900L3.5 9.700l5.900-.8z"/>',
+  user: '<circle cx="12" cy="8" r="3.600"/><path d="M5 20c.7-4 3.5-6 7-6s6.300 2 7 6"/>',
+  target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12h.01"/>',
   down: '<path d="M6 9l6 6 6-6"/>',
-  print: '<path d="M7 8V4h10v4"/><rect x="4" y="8" width="16" height="8" rx="1.500"/><path d="M7 14h10v6H7z"/>',
-  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.500 6.500l4 4"/>',
-  trash: '<path d="M4 7h16M9 7V4h6v3M6.500 7l1 13h9l1-13"/>',
-  check: '<path d="M5 12.500l4.500 4.500L19 7.500"/>',
-  dl: '<path d="M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 20h14"/>',
+  print: '<path d="M7 8V4h10v4"/><rect x="4" y="8" width="16" height="8" rx="1.5"/><path d="M7 14h10v6H7z"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.500l4 4"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13"/>',
+  check: '<path d="M5 12.500l4.5 4.500L19 7.5"/>',
+  dl: '<path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.500M5 20h14"/>',
   doc: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/>',
   ext: '<path d="M14 5h5v5M19 5l-8 8"/><path d="M18 14v5H5V6h5"/>'
 };
@@ -228,7 +234,10 @@ function pick(o) {
 
 /* ---------- טבלה עם מיון ---------- */
 /* cols: [{k, t, n(מספרי), f(פורמט -> html), v(ערך למיון), c(מחלקה)}] */
-function table(id, cols, rows, o) {
+/* כל טבלה שמוצגת נרשמת כאן (כל השורות, לפי המיון), כדי שאפשר יהיה להעתיק אותה (copy.js).
+   עמודה עם only מופיעה רק בהעתקה; x = הטקסט להעתקה, אם הוא שונה מהתצוגה. */
+var TBLS = [];
+function tblSort(id, cols, rows, o) {
   o = o || {};
   var s = ST.sort[id] || o.sort || null;
   var data = rows.slice();
@@ -245,8 +254,15 @@ function table(id, cols, rows, o) {
       });
     }
   }
+  TBLS.push({ id: id, cols: cols, data: data });
+  return data;
+}
+function table(id, cols, rows, o) {
+  o = o || {};
+  var data = tblSort(id, cols, rows, o), s = ST.sort[id] || o.sort || null, no = TBLS.length - 1;
+  cols = cols.filter(function (c) { return !c.only; });
   var lim = o.limit || data.length;
-  var h = '<div class="twrap"><div class="tw"><table class="t"><thead><tr>';
+  var h = '<div class="twrap" data-tbl="' + no + '"><div class="tw"><table class="t"><thead><tr>';
   cols.forEach(function (c) {
     var on = s && s.k === c.k;
     h += '<th class="s' + (c.n ? ' n' : '') + '" data-act="sort" data-id="' + esc(id) + '" data-k="' + esc(c.k) + '" data-num="' + (c.n ? 1 : 0) + '"' +
@@ -321,6 +337,7 @@ function render() {
   var top = { home: 'home', form: 'form', list: 'list', obs: 'list', mash: 'mash', card: 'mash', rep: 'rep', concl: 'concl', talk: 'list', care: 'care', adm: 'adm', a11y: '' }[ST.view];
   $$('[data-nav]').forEach(function (b) { b.classList.toggle('on', b.dataset.nav === top); });
   var f = VIEWS[ST.view] || VIEWS.home;
+  TBLS = [];
   try { m.innerHTML = f(); }
   catch (e) {
     m.innerHTML = '<div class="sheet"><div class="empty"><b>המסך לא נטען</b>' + esc(e.message) + '<br><button type="button" class="btn sm" data-act="reportOpen" data-k="תקלה">דווח על התקלה</button></div></div>';

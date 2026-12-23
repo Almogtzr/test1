@@ -1293,7 +1293,7 @@ async function rateAll(p, vals) {
           const mr = m.getBoundingClientRect();
           const L = mr.left + parseFloat(cs.paddingLeft), R = mr.right - parseFloat(cs.paddingRight);
           let l = 1e9, r = 0;
-          $$('#main .sheet, #main .ledger, #main .tw, #main .callout').forEach(e => { const b = e.getBoundingClientRect(); if (b.width) { l = Math.min(l, b.left); r = Math.max(r, b.right); } });
+          $$('#main .sheet, #main .ledger, #main .tw, #main .callout, #main .savebar').forEach(e => { const b = e.getBoundingClientRect(); if (b.width) { l = Math.min(l, b.left); r = Math.max(r, b.right); } });
           const ch = $$('#main .chart[data-cf]').some(e => { const s = e.querySelector('svg'), vb = s.viewBox.baseVal; return Math.abs(s.getBoundingClientRect().width / vb.width - 1) > .06; });
           return { over: document.documentElement.scrollWidth - innerWidth, gap: Math.max(l - L, R - r), out: innerWidth - rw - mr.width, ch };
         });
@@ -1306,6 +1306,52 @@ async function rateAll(p, vals) {
     }
     await p.evaluate(() => go('concl', {}, { force: true })); await settle(p);
     ok(await p.locator('.rail [data-nav].on').count() === 1 && await p.locator('.rail [data-nav="concl"].on').count() === 1, 'התפריט מסמן את "מסקנות" כשנמצאים בו');
+
+    sec('כותרת, טופס, לוגו מדמ"ח והעתקה (3.16)');
+    await p.setViewportSize({ width: 1366, height: 768 });
+    const goTo = async (v, prm) => { await p.evaluate(([v, prm]) => go(v, prm || {}, { force: true }), [v, prm]); await settle(p); };
+    // הדבקה אמיתית מהלוח: טקסט לתיבת טקסט, וטבלה לשדה עשיר (כמו אקסל)
+    const paste = async () => {
+      await p.evaluate(() => { const d = document.createElement('div'); d.id = 'pz'; d.innerHTML = '<textarea id="pzT"></textarea><div id="pzH" contenteditable="true"></div>'; document.body.appendChild(d); });
+      await p.focus('#pzT'); await p.keyboard.press('Control+V'); await p.focus('#pzH'); await p.keyboard.press('Control+V');
+      return p.evaluate(() => { const r = { t: $('#pzT').value, rows: $$('#pzH tbody tr').length, head: $$('#pzH th').map(e => e.textContent.trim()), first: $$('#pzH tbody tr:first-child td').map(e => e.textContent.trim()) }; $('#pz').remove(); return r; });
+    };
+    const copy = async () => { await p.click('#main .fbar [data-act="copyTbl"]'); await p.waitForTimeout(80); return paste(); };
+    await goTo('home');
+    ok(await p.evaluate(() => { const a = $('.hero h1').getBoundingClientRect(), b = $('.hero').getBoundingClientRect(); return Math.abs((a.left + a.right) - (b.left + b.right)) < 6 && !!$('.hero .hero-art'); }), 'הכותרת הראשית ממורכזת, על רקע הגשר');
+    ok(await p.locator('.fbar [data-act="copyTbl"]').count() === 0, 'במסך הבית אין טבלה, ולכן אין כפתור העתקה');
+    await goTo('mash');
+    const ra = await p.evaluate(() => { const c = {}; X.universe.forEach(n => person(n).ra.forEach(r => { c[r] = (c[r] || 0) + 1; })); return Object.keys(c).sort((a, b) => c[b] - c[a])[0]; });
+    await p.evaluate(r => { ST.mash.ra = r; render(); }, ra); await settle(p);
+    const nM = await p.evaluate(() => mashRows().length); let c = await copy();
+    ok(nM > 0 && c.rows === nM && c.t.includes(ra) && new RegExp(nM + '\\. ').test(c.t) && !c.t.includes((nM + 1) + '. '), 'מש"קיות: מועתק בדיוק מה שסונן (' + nM + '), עם שם הסינון');
+    ok(c.head[0] === 'מש"קית' && c.head.includes('מחזור') && await p.evaluate(n => !!X.ms[n], c.first[0]), 'ההדבקה לאקסל היא טבלה: כותרות, ושם נקי בלי תגים');
+    await p.evaluate(() => { ACT.mashClear(); ST.mash.limit = 5; render(); }); await settle(p); c = await copy();
+    ok(c.rows === await p.evaluate(() => mashNames().length), 'מועתקות כל השורות, גם אלה שמאחורי "הצג עוד"');
+    await goTo('list'); await p.evaluate(() => { ST.list.st = 'low'; render(); }); await settle(p); c = await copy();
+    ok(c.rows === await p.evaluate(() => listRows().length) && /ציון נמוך/.test(c.t) && /הועתקו/.test(await txt(p, '.toasts')), 'תצפיות: הסינון נשמר בהעתקה, ויש אישור');
+    await p.setViewportSize({ width: 390, height: 844 }); await p.evaluate(() => render()); await settle(p); const c2 = await copy();
+    ok(c2.t === c.t, 'בנייד מועתקת אותה רשימה בדיוק'); await p.evaluate(() => ACT.listClear());
+    await p.setViewportSize({ width: 1366, height: 768 });
+    await p.evaluate(() => { ST.tab.rep = 'sc'; ST.flt['rep:sc'] = { ra: [X.valid[0].ra] }; go('rep', {}, { force: true }); }); await settle(p); c = await copy();
+    const want = await p.evaluate(() => { const r = X.valid[0].ra; delete ST.flt['rep:sc']; return { ra: r, n: Object.keys(X.valid.filter(o => o.ra === r).reduce((a, o) => { a[o.sc] = 1; return a; }, {})).length }; });
+    if (process.env.SHOW_COPY) console.log(c2.t.slice(0, 700) + '\n-----\n' + c.t.slice(0, 700));
+    ok(c.rows === want.n && c.t.includes('רשות: ' + want.ra) && /דוחות — בתי ספר/.test(c.t), 'דוח בתי ספר מסונן לפי רשות: מועתקים רק בתי הספר שלה');
+    await p.evaluate(() => { ST.tab.rep = 'mad'; go('rep', {}, { force: true }); }); await settle(p);
+    ok(await p.evaluate(() => { const i = $('.mad-logo'); return !!i && i.naturalWidth > 200 && i.alt === 'גשרים מדעי המחשב'; }), 'לוגו גשרים מדמ"ח בראש דוח המדמ"ח');
+    ok(await p.locator('#main .hd .cp').count() >= 2 && /העתק את הדוח/.test(await txt(p, '.fbar')), 'כמה טבלאות בדוח: העתקה של הכל, או של טבלה אחת');
+    await p.evaluate(() => { ST.tab.rep = 'best'; render(); }); await settle(p);
+    await p.evaluate(() => { TBLS =[{ id: 'x', cols: [{ k: 'a', t: 'א' }], data: [{ a: '=1+1' }] }]; });
+    ok(await p.evaluate(() => cpBuild([0]).html.includes(">'=1+1<") || cpBuild([0]).html.includes('&#39;=1+1')), 'טקסט שנראה כמו נוסחה לא יופעל באקסל');
+    await goTo('form');
+    await p.click('.rub[data-rub="0"] .rv2'); await settle(p);
+    ok(await p.locator('.rub[data-rub="0"].sv2').count() === 1 && await p.locator('#fBars .cb.sv2').count() === 1 && await p.locator('#fGauge .wait').count() === 1, 'דירוג צובע את הקריטריון ואת הפס שלו בפאנל הציון');
+    await p.evaluate(() => D.cfg.criteria.forEach((_, i) => $('.rub[data-rub="' + i + '"] .rv5').click())); await settle(p);
+    ok(await p.locator('#fGauge .high').count() === 1 && (await txt(p, '#fScore b')).trim() === '100' && await p.locator('#st4.ok').count() === 1, 'כל הציונים 5: המד ירוק ומלא, והשלב מסומן');
+    await p.evaluate(() => { FORM.f.mashakit = X.universe[0]; updSteps(); });
+    ok((await txt(p, '#fHead')).includes(await p.evaluate(() => X.universe[0])), 'ראש הטופס מראה על מי התצפית');
+    ok(await p.evaluate(() => { scrollTo(0, document.body.scrollHeight); const b = $('.savebar .pri').getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; }), 'כפתור ההגשה והציון נשארים במסך גם בסוף הטופס');
+    await p.evaluate(() => { FORM.saved = true; });
     allErrors.push(...s42.errors); await s42.ctx.close();
   }
 

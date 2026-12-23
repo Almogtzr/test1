@@ -195,22 +195,24 @@ function madCoverHtml() {
   var names = cur === 'miss' ? miss : cur === 'all' ? all : cur === 'ok' ? by.ok.concat(by.draft) : by[cur];
   var cell = function (k, v, f) { return '<div class="cell"><div class="k">' + k + '</div><div class="v">' + v + '<small> מתוך ' + all.length + '</small></div><div class="f">' + f + '</div></div>'; };
   var shs = function (n) { var s = madCover(n).sh; return Object.keys(s).map(function (k) { return k + ' (' + s[k] + ')'; }).join(', '); };
-  var h = '<h2 class="sec-t">כיסוי: מש"קיות במסלול מדמ"ח</h2><div class="ledger" style="--n:3">' +
+  var h = madHead() + '<h2 class="sec-t">כיסוי: מש"קיות במסלול מדמ"ח</h2><div class="ledger" style="--n:3">' +
     cell('נצפו בשיעור מדמ"ח', by.ok.length + by.draft.length, by.draft.length ? 'מתוכן ' + by.draft.length + ' בטיוטה שעוד לא הוגשה' : '&nbsp;') +
     cell('נצפו רק בקורסים אחרים', by.other.length, 'חסרה תצפית במדמ"ח') +
     cell('לא נצפו בכלל', by.never.length, 'חסרה תצפית במדמ"ח') + '</div>';
   h += '<div class="bar no-print">' + seg('madT', cur, [['miss', 'חסרה תצפית (' + miss.length + ')'], ['other', 'רק קורסים אחרים (' + by.other.length + ')'], ['never', 'לא נצפו (' + by.never.length + ')'], ['ok', 'נצפו (' + (by.ok.length + by.draft.length) + ')'], ['all', 'הכל (' + all.length + ')']]) + '</div>';
   if (!names.length) return h + '<div class="sheet"><div class="empty"><b>אין כאן מש"קיות</b></div></div>';
-  h += '<div class="sheet">' + (isWide() ? table('madCov', [
+  var cols = [
     { k: 'n', t: 'מש"קית', f: function (r) { return '<b>' + esc(r.n) + '</b>'; } },
     { k: 'ra', t: 'רשות' }, { k: 'mf', t: 'מפקדת' }, { k: 'mn', t: 'מנה"ד' },
     { k: 'st', t: 'מצב', f: function (r) { var m = MADST[r.st]; return '<span class="chip ' + m[0] + '">' + esc(m[1]) + '</span>'; }, v: function (r) { return { never: 0, other: 1, draft: 2, ok: 3 }[r.st]; } },
     { k: 'sh', t: 'נצפתה עד היום ב' },
     { k: 'last', t: 'נצפתה לאחרונה', f: function (r) { return r.last ? '<span class="num">' + fmtD(r.last) + '</span>' : '<span class="muted">—</span>'; } }
-  ], names.map(function (n) {
+  ], rows = names.map(function (n) {
     var p = person(n), c = madCover(n);
     return { n: n, ra: p.ra.join(' / ') || '—', mf: p.mf.join(' / ') || '—', mn: p.mn.join(' / ') || '—', st: c.st, sh: shs(n) || '—', last: c.last };
-  }), { sort: { k: 'ra', d: 'a' }, row: function (r) { return 'data-act="go" data-v="card" data-n="' + esc(r.n) + '" tabindex="0"'; } })
+  }), so = { k: 'ra', d: 'a' };
+  if (!isWide()) tblSort('madCov', cols, rows, { sort: so });
+  h += '<div class="sheet">' + (isWide() ? table('madCov', cols, rows, { sort: so, row: function (r) { return 'data-act="go" data-v="card" data-n="' + esc(r.n) + '" tabindex="0"'; } })
     : '<div class="list">' + names.map(function (n) {
       var p = person(n), m = MADST[madCover(n).st];
       return '<button type="button" class="li" data-act="go" data-v="card" data-n="' + esc(n) + '"><span class="t">' + esc(n) + '</span><span class="m"><span>' + esc(p.ra.join(' / ') || '—') + '</span><span class="chip ' + m[0] + '">' + esc(m[1]) + '</span><span>' + esc(shs(n)) + '</span></span></button>';
@@ -219,8 +221,11 @@ function madCoverHtml() {
 }
 ACT.madT = function (el) { ST.madT = el.dataset.val; render(); };
 
+function madHead() {
+  return '<div class="mad-head">' + madLogo() + '<div><h2>דוח גשרים מדמ"ח</h2><p>מי מהמש"קיות נצפתה בשיעור מדמ"ח, ואיך נראים השיעורים.</p></div></div>';
+}
 REP.mad = function () {
-  var cfg = D.cfg, list = X.valid.filter(isMadmach), a = agg(list), nat = X.nat, h = madCoverHtml();
+  var cfg = D.cfg, list = X.valid.filter(isMadmach), a = agg(list), nat = X.nat, h = madCoverHtml() || madHead();
   if (!list.length) return h + '<div class="sheet"><div class="empty"><b>אין תצפיות בשיעורי מדמ"ח</b></div></div>';
   var cells = [];
   cells.push('<div class="cell"><div class="k">תצפיות מדמ"ח</div><div class="v">' + a.n + '</div><div class="f">' + (nat.n ? Math.round(a.n / nat.n * 100) + '% מכלל התצפיות' : '') + '</div></div>');

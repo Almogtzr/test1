@@ -257,7 +257,7 @@ VIEWS.form = function () {
   var f = FORM.f, cfg = D.cfg, L = D.lists, edit = !!FORM.row && !FORM.isNew, M = FORM.miss;
   var h = '<div class="form">';
   h += '<button type="button" class="back" data-act="go" data-v="' + (edit ? 'obs' : 'home') + '"' + (edit ? ' data-r="' + FORM.row + '"' : '') + '>' + ic('back') + (edit ? 'חזרה לתצפית' : 'חזרה') + '</button>';
-  h += ph(FORM.wasDone ? 'עריכת תצפית' : (edit ? 'המשך טיוטה' : 'תצפית חדשה'), edit ? esc(f.mashakit) + ' · ' + fmtD(f.date) : '');
+  h += '<div class="fhero">' + ph(FORM.wasDone ? 'עריכת תצפית' : (edit ? 'המשך טיוטה' : 'תצפית חדשה'), '') + '<div class="fh" id="fHead">' + formHead() + '</div></div>';
 
   if (FORM.offer) {
     var d = FORM.offer;
@@ -271,7 +271,7 @@ VIEWS.form = function () {
   /* 1 — מי נצפתה */
   var res = resolveLocal(f.mashakit, f.rashut);
   h += stepperHtml();
-  h += '<div class="fgrid"><div class="sheet" id="st1"><span class="step" aria-hidden="true">1</span><div class="hd"><h2>מי נצפתה</h2><span class="st-state" id="ss1"></span></div><div class="bd">';
+  h += '<div class="fwrap"><div class="fgrid"><div class="sheet" id="st1"><div class="hd"><span class="step" aria-hidden="true">' + ic('user') + '<i>1</i></span><h2>מי נצפתה</h2><span class="st-state" id="ss1"></span></div><div class="bd">';
   h += '<div class="fld"><span class="lb">מש"קית</span>' + pickBtn('pkMash', f.mashakit, 'בחר מש"קית', M.mashakit ? ' err' : '') + '</div>';
   h += '<div class="g2"><div class="fld"><span class="lb">רשות</span>' + pickBtn('pkRashut', f.rashut, res.rashuyot.length > 1 ? 'היא משובצת בכמה רשויות — בחר' : 'בחר רשות', M.rashut ? ' err' : '') + '</div>' +
     '<div class="fld"><span class="lb">בית ספר</span>' + pickBtn('pkSchool', f.school, f.rashut ? 'בחר בית ספר' : 'בחר רשות קודם', M.school ? ' err' : '') + '</div></div>';
@@ -290,7 +290,7 @@ VIEWS.form = function () {
 
   /* 2 — השיעור */
   var hasBoost = f.boost && f.boost !== cfg.noBoost;
-  h += '<div class="sheet" id="st2"><span class="step" aria-hidden="true">2</span><div class="hd"><h2>השיעור</h2><span class="st-state" id="ss2"></span></div><div class="bd"><div class="g2">';
+  h += '<div class="sheet" id="st2"><div class="hd"><span class="step" aria-hidden="true">' + ic('book') + '<i>2</i></span><h2>השיעור</h2><span class="st-state" id="ss2"></span></div><div class="bd"><div class="g2">';
   h += '<div class="fld"><label for="fDate">תאריך</label><input id="fDate" class="in' + (M.date ? ' err' : '') + '" type="date" data-f="date" value="' + esc(f.date) + '" max="' + esc(D.today) + '"></div>';
   h += '<div class="fld"><label for="fKlass">כיתה</label><input id="fKlass" class="in' + (M.klass ? ' err' : '') + '" data-f="klass" value="' + esc(f.klass) + '" placeholder="לדוגמה ז\'2" autocomplete="off"></div>';
   h += '<div class="fld"><label for="fShift">שיפט</label><select id="fShift" class="in' + (M.shift ? ' err' : '') + '" data-ch="fShift"><option value="">בחר שיפט</option>' +
@@ -306,19 +306,19 @@ VIEWS.form = function () {
   h += '</div></div>';
 
   /* 3 — המתצפת */
-  h += '<div class="sheet" id="st3"><span class="step" aria-hidden="true">3</span><div class="hd"><h2>מי צפה</h2><span class="st-state" id="ss3"></span></div><div class="bd"><div class="g2">';
+  h += '<div class="sheet" id="st3"><div class="hd"><span class="step" aria-hidden="true">' + ic('eye') + '<i>3</i></span><h2>מי צפה</h2><span class="st-state" id="ss3"></span></div><div class="bd"><div class="g2">';
   h += '<div class="fld"><label for="fRole">התפקיד שלך</label><select id="fRole" class="in' + (M.role ? ' err' : '') + '" data-ch="fRole"><option value="">בחר תפקיד</option>' +
     uniq((L.roles || []).concat(f.role ? [f.role] : [])).map(function (s) { return '<option' + (s === f.role ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '</select></div>';
   h += '<div class="fld"><span class="lb">השם שלך</span>' + pickBtn('pkObserver', f.observer, 'בחר שם', M.observer ? ' err' : '') + '</div>';
   h += '</div></div></div>';
 
   /* 4 — ציונים */
-  h += '<div class="sheet" id="st4"><span class="step" aria-hidden="true">4</span><div class="hd"><h2>ציונים</h2><span class="note">1 הנמוך, 5 הגבוה. "מה כל ציון אומר?" מתחת לכל קריטריון</span><span class="st-state" id="ss4"></span></div><div class="bd">';
+  h += '<div class="sheet" id="st4"><div class="hd"><span class="step" aria-hidden="true">' + ic('star') + '<i>4</i></span><h2>ציונים</h2><span class="note">1 הנמוך, 5 הגבוה. "מה כל ציון אומר?" מתחת לכל קריטריון</span><span class="st-state" id="ss4"></span></div><div class="bd">';
   cfg.criteria.forEach(function (c, i) {
     var v = f.scores[i];
     var t = c.title || c.label, par = t.indexOf('('), main = par > 0 ? t.slice(0, par).trim() : t, sub = par > 0 ? t.slice(par).replace(/^\(|\)$/g, '').trim() : '';
     var isFocus = (FORM.focus || []).indexOf(i) !== -1;
-    h += '<div class="rub' + (M.scores && v === null ? ' miss' : '') + (isFocus ? ' in-focus' : '') + '" data-rub="' + i + '"><div class="q">' + esc(main) + (isFocus ? ' <span class="focus-tag">🎯 במעקב</span>' : '') + '</div>' +
+    h += '<div class="rub' + (M.scores && v === null ? ' miss' : '') + (isFocus ? ' in-focus' : '') + (typeof v === 'number' ? ' sv' + v : '') + '" data-rub="' + i + '"><div class="rb-a"><div class="q">' + esc(main) + (isFocus ? ' <span class="focus-tag">🎯 במעקב</span>' : '') + '</div>' +
       '<div class="w">' + (sub ? esc(sub) + ' · ' : '') + 'משקל ' + Math.round(c.weight * 100) + '%' +
       (prevScore(i) !== null ? ' · <span class="prev-sc" title="הציון בתצפית הקודמת">בפעם הקודמת: <b>' + prevScore(i) + '</b></span>' : '') + '</div>' +
       '<div class="rate" role="group" aria-label="' + esc(c.label) + '">';
@@ -326,32 +326,33 @@ VIEWS.form = function () {
     h += '<button type="button" class="na' + (v === '-' ? ' on' : '') + '" data-act="fRate" data-i="' + i + '" data-val="-" aria-pressed="' + (v === '-') + '">לא נצפה</button></div>';
     h += '<div class="rate-ends" aria-hidden="true"><span>1 · חלש</span><span>5 · מצוין</span></div>';
     h += rubricHtml(c, i, v);
-    h += '<label class="det-l" for="fDet' + i + '">פירוט <span class="opt">מה ראית בשיעור? דוגמה אחת מספיקה</span></label>' +
+    h += '</div><div class="rb-b"><label class="det-l" for="fDet' + i + '">פירוט <span class="opt">מה ראית בשיעור? דוגמה אחת מספיקה</span></label>' +
       '<textarea class="in det" id="fDet' + i + '" data-d="' + i + '" rows="2" placeholder="מה בדיוק ראית? רגע או דוגמה מהשיעור">' + esc(f.details[i]) + '</textarea>';
-    h += '</div>';
+    h += '</div></div>';
   });
   h += '</div></div>';
 
   /* 5 — סיכום */
-  h += '<div class="sheet" id="st5"><span class="step" aria-hidden="true">5</span><div class="hd"><h2>סיכום ומשוב</h2><span class="st-state" id="ss5"></span></div><div class="bd">';
-  h += '<div class="fld"><div class="lbl-row"><label for="fKeep">נקודות לשימור</label><button type="button" class="btn ghost sm" data-act="bankOpen" data-f="keep">' + ic('list') + 'בנק ניסוחים</button></div><textarea id="fKeep" class="in' + (M.keep ? ' err' : '') + '" data-f="keep" placeholder="מה עבד טוב ושווה שתמשיך לעשות">' + esc(f.keep) + '</textarea></div>';
-  h += '<div class="fld"><div class="lbl-row"><label for="fImp">נקודות לשיפור</label><button type="button" class="btn ghost sm" data-act="bankOpen" data-f="improve">' + ic('list') + 'בנק המלצות</button></div><textarea id="fImp" class="in' + (M.improve ? ' err' : '') + '" data-f="improve" placeholder="מה כדאי לעשות אחרת בשיעור הבא">' + esc(f.improve) + '</textarea></div>';
+  h += '<div class="sheet" id="st5"><div class="hd"><span class="step" aria-hidden="true">' + ic('talk') + '<i>5</i></span><h2>סיכום ומשוב</h2><span class="st-state" id="ss5"></span></div><div class="bd">';
+  h += '<div class="fld tone g"><div class="lbl-row"><label for="fKeep">נקודות לשימור</label><button type="button" class="btn ghost sm" data-act="bankOpen" data-f="keep">' + ic('list') + 'בנק ניסוחים</button></div><textarea id="fKeep" class="in' + (M.keep ? ' err' : '') + '" data-f="keep" placeholder="מה עבד טוב ושווה שתמשיך לעשות">' + esc(f.keep) + '</textarea></div>';
+  h += '<div class="fld tone o"><div class="lbl-row"><label for="fImp">נקודות לשיפור</label><button type="button" class="btn ghost sm" data-act="bankOpen" data-f="improve">' + ic('list') + 'בנק המלצות</button></div><textarea id="fImp" class="in' + (M.improve ? ' err' : '') + '" data-f="improve" placeholder="מה כדאי לעשות אחרת בשיעור הבא">' + esc(f.improve) + '</textarea></div>';
   h += '<div class="fld"><label for="fPers">התייחסות אישית <span class="opt">רשות</span></label><textarea id="fPers" class="in" data-f="personal">' + esc(f.personal) + '</textarea></div>';
   h += quotesHtml(f);
   h += '<div class="fld"><span class="lb">המשוב הועבר למש"קית?</span><div class="seg" role="group">' +
     cfg.feedback.map(function (x) { return '<button type="button" class="' + (f.feedback === x ? 'on' : '') + '" data-act="fSeg" data-k="feedback" data-val="' + esc(x) + '" aria-pressed="' + (f.feedback === x) + '">' + esc(x) + '</button>'; }).join('') + '</div></div>';
   h += '<div class="g2"><div class="fld"><label for="fFbDate">תאריך שיחת המשוב <span class="opt">רשות</span></label><input id="fFbDate" class="in" type="date" data-f="fbDate" value="' + esc(f.fbDate) + '" max="' + esc(D.today) + '"></div></div>';
-  h += '<div class="fld"><label for="fGoals">יעדים שסוכמו עם המש"קית <span class="opt">יוצגו בתצפית הבאה עליה</span></label><textarea id="fGoals" class="in" data-f="goals" placeholder="1–2 יעדים ממוקדים לתקופה הקרובה">' + esc(f.goals) + '</textarea></div>';
+  h += '<div class="fld tone c"><label for="fGoals">יעדים שסוכמו עם המש"קית <span class="opt">יוצגו בתצפית הבאה עליה</span></label><textarea id="fGoals" class="in" data-f="goals" placeholder="1–2 יעדים ממוקדים לתקופה הקרובה">' + esc(f.goals) + '</textarea></div>';
   h += '</div></div></div>';
 
   var dis = FORM.saving ? ' disabled' : '';
-  h += '<div class="savebar" role="region" aria-label="שמירה והגשה"><div class="s"><div id="fScore">' + scoreBar() + '</div><div class="miss-line" id="fMissing" aria-live="polite"></div>' +
+  h += '<div class="savebar" role="region" aria-label="שמירה והגשה"><div class="gauge" id="fGauge" aria-hidden="true">' + gaugeSvg() + '</div><div class="s"><div id="fScore">' + scoreBar() + '</div><div class="miss-line" id="fMissing" aria-live="polite"></div>' +
     '<div class="auto-st" id="fAuto" role="status" aria-live="polite">' + autoLine() + '</div></div>' +
+    '<div class="cbs" id="fBars" role="group" aria-label="הציון בכל קריטריון">' + critBars() + '</div>' +
     '<div class="sb-btns"><button type="button" class="btn" data-act="fCancel"' + dis + '>ביטול</button>' +
     (FORM.wasDone
       ? '<button type="button" class="btn pri" data-act="fSave" data-fin="1"' + dis + '>שמור שינויים</button>'
       : '<button type="button" class="btn pri" data-act="fSave" data-fin="1"' + dis + '>הגש תצפית</button>') +
-    '</div></div></div>';
+    '</div></div></div></div>';
   setTimeout(hereSave, 0);
   return h;
 };
@@ -445,6 +446,7 @@ ACT.fRate = function (el) {
     b.setAttribute('aria-pressed', on);
   });
   if (cur !== null) box.classList.remove('miss');
+  for (var k = 1; k <= 5; k++) box.classList.toggle('sv' + k, cur === k);
   // המחוון מתעדכן לציון שנבחר, בלי לצייר את כל הטופס
   var rb = $('.rubric', box);
   if (rb) { var tmp = document.createElement('div'); tmp.innerHTML = rubricHtml(D.cfg.criteria[i], i, cur); if (tmp.firstChild) rb.parentNode.replaceChild(tmp.firstChild, rb); }
@@ -768,6 +770,38 @@ function stepState(f) {
     return { t: st.t, done: !miss.length, some: filled > 0, miss: miss };
   });
 }
+/* כרטיס התצפית בראש הטופס: מתמלא תוך כדי ההזנה */
+function formHead() {
+  var f = FORM.f, n = f.mashakit;
+  var it = function (icon, v, ph) { return '<span class="fh-i' + (v ? ' on' : '') + '">' + ic(icon) + esc(v || ph) + '</span>'; };
+  return '<span class="fh-av' + (n ? ' on' : '') + '" aria-hidden="true">' + (n ? esc(n.split(/\s+/).map(function (w) { return w.charAt(0); }).slice(0, 2).join('')) : ic('user')) + '</span>' +
+    '<div class="fh-t"><b>' + esc(n || 'עוד לא נבחרה מש"קית') + '</b><div class="fh-l">' +
+    it('home', [f.school, f.rashut].filter(Boolean).join(', '), 'בית ספר') + it('book', [f.shift, f.klass && 'כיתה ' + f.klass].filter(Boolean).join(', '), 'שיעור') +
+    it('list', f.date ? fmtD(f.date) : '', 'תאריך') + it('eye', f.observer, 'מתצפת') + '</div></div>';
+}
+/* מד הציון: קשת כמו בלוגו. עד שיש ציון היא מראה כמה קריטריונים מולאו */
+function gaugeState() {
+  var s = calcScore(FORM.f.scores), has = !s.miss && s.v !== null;
+  return { p: has ? s.v : s.n / D.cfg.criteria.length * 100, cls: 'gv ' + (!has ? 'wait' : s.v < D.cfg.low ? 'low' : s.v >= 85 ? 'high' : 'mid') };
+}
+function gaugeSvg() {
+  var g = gaugeState(), a = Math.PI * (1 - D.cfg.low / 100);
+  return '<svg viewBox="0 0 220 118" class="' + g.cls + '"><path class="g-bg" d="M18 110A92 92 0 0 1 202 110"/>' +
+    '<path class="g-v" pathLength="100" style="stroke-dasharray:' + g.p.toFixed(1) + ' 200" d="M18 110A92 92 0 0 1 202 110"/>' +
+    '<path class="g-t" d="M' + [79, 105].map(function (r) { return (110 + r * Math.cos(a)).toFixed(1) + ' ' + (110 - r * Math.sin(a)).toFixed(1); }).join('L') + '"/></svg>';
+}
+/* במקום, בלי לצייר מחדש, כדי שהקשת תנוע אל הציון החדש */
+function gaugeUpd() {
+  var s = document.querySelector('#fGauge svg'); if (!s) return;
+  var g = gaugeState(); s.setAttribute('class', g.cls); s.querySelector('.g-v').style.strokeDasharray = g.p.toFixed(1) + ' 200';
+}
+function critBars() {
+  return D.cfg.criteria.map(function (c, i) {
+    var v = FORM.f.scores[i], num = typeof v === 'number';
+    return '<button type="button" class="cb' + (num ? ' sv' + v : '') + '" data-act="fJumpCrit" data-i="' + i + '" aria-label="' + esc(c.label + ': ' + (num ? v + ' מתוך 5' : v === '-' ? 'לא נצפה' : 'עוד לא דורג')) + '"><span class="l">' + esc(c.label) + '</span>' +
+      '<span class="tr"><i style="width:' + (num ? v * 20 : 0) + '%"></i></span><span class="v">' + (num ? v : v === '-' ? '✕' : '·') + '</span></button>';
+  }).join('');
+}
 function stepperHtml() {
   return '<nav class="stepper no-print" aria-label="שלבי הטופס"><ol>' + STEPS.map(function (st, i) {
     return '<li><button type="button" data-act="fJump" data-s="' + (i + 1) + '" id="sp' + (i + 1) + '"><span class="n">' + (i + 1) + '</span><span class="t">' + esc(st.t) + '</span></button></li>';
@@ -784,12 +818,17 @@ function updSteps() {
       b.setAttribute('aria-label', 'שלב ' + (i + 1) + ': ' + x.t + (x.done ? ', הושלם' : ', חסר: ' + x.miss.join(', ')));
       b.querySelector('.n').textContent = x.done ? '✓' : String(i + 1);
     }
+    var sh = document.getElementById('st' + (i + 1));
+    if (sh) sh.classList.toggle('ok', x.done);
     var hd = document.getElementById('ss' + (i + 1));
     if (hd) {
       hd.className = 'st-state' + (x.done ? ' ok' : '');
       hd.textContent = x.done ? '✓ הושלם' : (x.some ? 'חסר: ' + x.miss.join(', ') : '');
     }
   });
+  var el = document.getElementById('fHead'); if (el) el.innerHTML = formHead();
+  gaugeUpd();
+  el = document.getElementById('fBars'); if (el) el.innerHTML = critBars();
   var m = document.getElementById('fMissing');
   if (m) m.textContent = done === S.length ? '✓ הכל מוכן לסיום' : done + ' מתוך ' + S.length + ' שלבים הושלמו';
 }
