@@ -43,6 +43,7 @@ VIEWS.mash = function () {
   if (isWide()) {
     h += '<div class="sheet">' + table('mash', [
       { k: 'n', t: 'מש"קית', f: function (s) { return '<b>' + esc(s.n) + '</b>' + trChip(s.n); } },
+      { k: 'mc', t: 'מחזור', f: function (s) { return esc(person(s.n).mc || '—'); }, v: function (s) { return person(s.n).mc; } },
       { k: 'ra', t: 'רשות', f: function (s) { return esc(person(s.n).ra.join(' / ') || '—'); }, v: function (s) { return person(s.n).ra.join(' '); } },
       { k: 'mf', t: 'מפקדת', f: function (s) { return esc(person(s.n).mf.join(' / ') || '—'); }, v: function (s) { return person(s.n).mf.join(' '); } },
       { k: 'mn', t: 'מנה"ד', f: function (s) { return esc(person(s.n).mn.join(' / ') || '—'); }, v: function (s) { return person(s.n).mn.join(' '); } },
@@ -57,7 +58,7 @@ VIEWS.mash = function () {
       var p = person(s.n);
       return '<button type="button" class="li" data-act="go" data-v="card" data-n="' + esc(s.n) + '"><span class="t">' + esc(s.n) + trChip(s.n) + '</span>' +
         '<span class="e">' + (s.total ? scHtml(s.avg === null ? null : r1(s.avg)) : '') + '</span>' +
-        '<span class="m"><span>' + esc(p.ra.join(' / ') || '—') + '</span><span>' + s.total + ' תצפיות</span>' + statusChip(s) + '</span></button>';
+        '<span class="m"><span>' + esc(p.ra.join(' / ') || '—') + '</span>' + (p.mc ? '<span>מחזור ' + esc(p.mc) + '</span>' : '') + '<span>' + s.total + ' תצפיות</span>' + statusChip(s) + '</span></button>';
     }).join('') + '</div>' + (rows.length > F.limit ? '<div class="more"><button type="button" class="btn sm" data-act="mashMore">הצג עוד</button></div>' : '') + '</div>';
   }
   return h;

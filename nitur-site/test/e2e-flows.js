@@ -249,6 +249,14 @@ async function rateAll(p, vals) {
   sec('מש"קיות, כרטיס, דוחות, טיפול');
   await p.click('.rail [data-nav="mash"]'); await settle(p);
   ok((await txt(p, '.bar .cnt')).trim() === String(await p.evaluate(() => X.universe.length)), 'כל המש"קיות מהשיוך');
+  await p.click('table.t th[data-k="mc"]'); await settle(p);
+  ok(await p.evaluate(() => {
+    const i = [...document.querySelectorAll('table.t th')].findIndex(t => t.dataset.k === 'mc');
+    const r = [...document.querySelectorAll('table.t tbody tr[data-n]')].map(t => [t.dataset.n, t.children[i].textContent.trim()]);
+    const v = r.map(x => x[1]).filter(x => x !== '—');
+    return r.length > 0 && r.every(x => x[1] === (person(x[0]).mc || '—')) && v.join() === v.slice().sort((a, b) => a.localeCompare(b, 'he')).join();
+  }), 'עמודת מחזור: הערך מהשיוך, ואפשר למיין לפיו');
+  await p.evaluate(() => { delete ST.sort.mash; render(); }); await settle(p);
   await p.selectOption('[data-ch="mashSt"]', 'never'); await settle(p);
   ok(await p.evaluate(() => mashRows().length > 0 && mashRows().every(s => s.total === 0)), 'סינון "טרם נצפו"');
   await p.selectOption('[data-ch="mashTr"]', 'מדמ"ח'); await settle(p);
