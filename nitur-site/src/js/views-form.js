@@ -271,7 +271,7 @@ VIEWS.form = function () {
   /* 1 — מי נצפתה */
   var res = resolveLocal(f.mashakit, f.rashut);
   h += stepperHtml();
-  h += '<div class="sheet" id="st1"><span class="step" aria-hidden="true">1</span><div class="hd"><h2>מי נצפתה</h2><span class="st-state" id="ss1"></span></div><div class="bd">';
+  h += '<div class="fgrid"><div class="sheet" id="st1"><span class="step" aria-hidden="true">1</span><div class="hd"><h2>מי נצפתה</h2><span class="st-state" id="ss1"></span></div><div class="bd">';
   h += '<div class="fld"><span class="lb">מש"קית</span>' + pickBtn('pkMash', f.mashakit, 'בחר מש"קית', M.mashakit ? ' err' : '') + '</div>';
   h += '<div class="g2"><div class="fld"><span class="lb">רשות</span>' + pickBtn('pkRashut', f.rashut, res.rashuyot.length > 1 ? 'היא משובצת בכמה רשויות — בחר' : 'בחר רשות', M.rashut ? ' err' : '') + '</div>' +
     '<div class="fld"><span class="lb">בית ספר</span>' + pickBtn('pkSchool', f.school, f.rashut ? 'בחר בית ספר' : 'בחר רשות קודם', M.school ? ' err' : '') + '</div></div>';
@@ -342,7 +342,7 @@ VIEWS.form = function () {
     cfg.feedback.map(function (x) { return '<button type="button" class="' + (f.feedback === x ? 'on' : '') + '" data-act="fSeg" data-k="feedback" data-val="' + esc(x) + '" aria-pressed="' + (f.feedback === x) + '">' + esc(x) + '</button>'; }).join('') + '</div></div>';
   h += '<div class="g2"><div class="fld"><label for="fFbDate">תאריך שיחת המשוב <span class="opt">רשות</span></label><input id="fFbDate" class="in" type="date" data-f="fbDate" value="' + esc(f.fbDate) + '" max="' + esc(D.today) + '"></div></div>';
   h += '<div class="fld"><label for="fGoals">יעדים שסוכמו עם המש"קית <span class="opt">יוצגו בתצפית הבאה עליה</span></label><textarea id="fGoals" class="in" data-f="goals" placeholder="1–2 יעדים ממוקדים לתקופה הקרובה">' + esc(f.goals) + '</textarea></div>';
-  h += '</div></div>';
+  h += '</div></div></div>';
 
   var dis = FORM.saving ? ' disabled' : '';
   h += '<div class="savebar" role="region" aria-label="שמירה והגשה"><div class="s"><div id="fScore">' + scoreBar() + '</div><div class="miss-line" id="fMissing" aria-live="polite"></div>' +

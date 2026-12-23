@@ -94,7 +94,7 @@ h1,h2,h3,p{margin:0}
   .rail .me{padding:12px 22px 0;border-top:1px solid var(--rule-2);font-size:12px;line-height:1.35;color:var(--ink-3)}
   .rail .me b{display:block;color:var(--ink);font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis}
   .rail .me button{border:0;background:none;color:var(--blue);padding:6px 0 0;font-size:12px}
-  .main{padding:28px 32px 48px;margin:0;max-width:1240px}
+  .main{padding:28px clamp(24px,2.2vw,56px) 48px;margin:0;max-width:none}
 }
 
 /* ---------- כותרת עמוד ---------- */
@@ -138,6 +138,7 @@ h1,h2,h3,p{margin:0}
   .ledger .cell:last-child:nth-child(odd){grid-column:auto}
   .ledger{grid-template-columns:repeat(var(--n,4),1fr)}
   .ledger .cell,.ledger button.cell{border-top:0;border-inline-start:1px solid var(--rule-2)}
+  .ledger .cell:nth-child(n+2){border-inline-start:1px solid var(--rule-2)}
   .ledger .cell:first-child{border-inline-start:0}
 }
 
@@ -282,7 +283,7 @@ td .cr{display:inline-block;min-width:34px;padding:1px 5px;border-radius:3px;tex
 .reasons li{margin-bottom:2px}
 
 /* ---------- טופס התצפית: דף מחברת ---------- */
-.form{max-width:860px}
+.form{max-width:none}
 .form .sheet{position:relative;padding-inline-start:44px}
 .form .sheet::before{content:'';position:absolute;inset-block:0;inset-inline-start:33px;width:1px;background:var(--margin)}
 .form .step{position:absolute;inset-inline-start:0;top:13px;width:33px;text-align:center;font-family:var(--serif);font-weight:700;font-size:18px;color:#B86A6A}
@@ -564,8 +565,8 @@ body.stale .busy::after{content:"";position:absolute;inset-block:0;width:40%;bac
 .pf-c.up .ar{color:#0B6B0B;font-weight:600}
 .pf-c.down .ar{color:#A62A2A;font-weight:600}
 .pf-c.flat .ar{color:var(--ink-3)}
-.pf-time{list-style:none;margin:0;padding:0;border-inline-start:2px solid var(--g-sky)}
-.pf-time li{position:relative;padding:0 18px 16px}
+.pf-time{list-style:none;margin:0;padding:0 7px}
+.pf-time li{position:relative;padding:0 18px 16px;border-inline-start:2px solid var(--g-sky);break-inside:avoid}
 .pf-time li::before{content:'';position:absolute;inset-inline-start:-7px;top:6px;width:12px;height:12px;border-radius:50%;background:var(--sheet);border:2px solid var(--g-cyan)}
 .pf-top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
 .pf-r{font-size:13.5px;line-height:1.5;white-space:pre-wrap;margin-top:3px}
@@ -804,10 +805,15 @@ body.stale .busy::after{content:"";position:absolute;inset-block:0;width:40%;bac
 .insights .ins-l{list-style:none;margin:0;padding:4px 16px 10px}
 .ins{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--rule-2)}
 .ins:first-child{border-top:0}
-.ins-i{font-size:20px;flex:0 0 auto}
+.ins-i{flex:0 0 36px;width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:var(--g-cyan-wash);color:var(--g-cyan-ink)}
+.ins-i svg{width:20px;height:20px}
+.ins.k-act .ins-i{background:var(--yellow-wash);color:#8A5A00}
+.ins.k-trend .ins-i{background:var(--red-wash);color:#A62A2A}
+.ins.k-good .ins-i{background:var(--green-wash);color:#0B5F0B}
+[data-theme="dark"] .ins.k-act .ins-i{color:#FFD98A}[data-theme="dark"] .ins.k-trend .ins-i{color:#FFB4B4}[data-theme="dark"] .ins.k-good .ins-i{color:#9EE79E}
 .ins-t{flex:1;font-size:15px;line-height:1.5}
 .ins .btn{flex:0 0 auto}
-@media(max-width:600px){.ins{flex-wrap:wrap}.ins .btn{margin-inline-start:32px}}
+@media(max-width:600px){.ins{flex-wrap:wrap}.ins .btn{margin-inline-start:48px}}
 
 /* מתגברות נוספות וציטוטים */
 .bx-list{margin-top:6px}
@@ -842,6 +848,97 @@ body.stale .busy::after{content:"";position:absolute;inset-block:0;width:40%;bac
 .ch3{font-size:14px;color:var(--ink-2);margin:4px 0 6px}
 .models{list-style:none;margin:0;padding:0}
 .models li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:5px 0}
+
+.cols.tri{row-gap:0}
+.concl>div>.sheet:last-child{margin-bottom:0}
+/* ==========================================================================
+   התאמה לרוחב המסך (3.15): התוכן ממלא את כל הרוחב בכל מסך.
+   960+ מחשב · 1200+ · 1500+ מסך רחב
+   ========================================================================== */
+.chart.fill{min-height:210px}
+.home-top>.sheet{display:flex;flex-direction:column}
+.home-top>.trend>.bd{flex:1;display:flex}
+.home-top>.trend>.bd>.chart{flex:1;min-width:0}
+.home-top>.recent>.bd{flex:1}
+@media screen{
+  .chart.fill svg{position:absolute;inset:0;height:100%}
+}
+@media(min-width:900px){
+  .home-top>.recent{grid-column:1/-1}
+  .home-top>.recent .list{display:grid;grid-template-columns:1fr 1fr;column-gap:24px}
+  .home-top>.recent .li:nth-child(2){border-top:0}
+  .cols.tri{grid-template-columns:1.6fr 1fr;grid-template-rows:auto 1fr;row-gap:0}
+  .tri-a{grid-column:1;grid-row:1}
+  .tri-b{grid-column:1;grid-row:2}
+  .tri-card .tri-b{grid-column:1/-1}
+  .tri-card .tri-c{grid-row:1}
+  .tri-card .tri-a>.sheet,.tri-card .tri-c>.sheet{height:calc(100% - 16px)}
+  .rad-bd{display:grid;grid-template-columns:1fr 1.3fr;gap:24px;align-items:center}
+  .tri-c{grid-column:2;grid-row:1/span 2}
+}
+@media(min-width:960px){
+  .tabs{flex-wrap:wrap;overflow:visible;row-gap:2px}
+  .tabs button{border-radius:8px 8px 0 0}
+  .tabs button:hover{background:rgba(255,255,255,.7);color:var(--ink)}
+}
+@media(min-width:1200px){
+  .list.two{display:grid;grid-template-columns:1fr 1fr;column-gap:24px}
+  .list.two>.li:nth-child(2){border-top:0}
+  .a11y-doc{max-width:none;columns:2;column-gap:48px}
+  .a11y-doc h2,.a11y-doc h3{break-after:avoid}.a11y-doc li{break-inside:avoid}
+  .insights .ins-l{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));padding:12px 16px 16px;gap:12px}
+  .ins,.ins:first-child{border:1px solid var(--rule-2);border-radius:10px;padding:12px 14px;background:var(--wash);align-items:flex-start;flex-wrap:wrap}
+  .ins-t{flex:1 1 0;min-width:0;align-self:center}
+  .ins .btn{margin-inline-start:auto;align-self:flex-end}
+  .pf-time{columns:2;column-gap:32px}
+  .pf-trend{grid-template-columns:repeat(3,1fr)}
+  .tk-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+  .tk-grid>.sheet{margin-bottom:0}
+  .cols.map-cols{grid-template-columns:1fr 1.3fr}
+  .ilmap{max-width:400px}
+}
+@media(min-width:1300px){
+  /* טופס: פרטים בשני טורים, ציונים בזוגות, ותיבות הסיכום זו לצד זו */
+  .fgrid{display:grid;grid-template-columns:1fr 1fr;column-gap:16px;align-items:stretch}
+  .fgrid>*{grid-column:1/-1;order:2}
+  .fgrid>#st1{grid-column:1;order:0}
+  .fgrid>#st2{grid-column:2;grid-row:1/span 2;order:0}
+  .fgrid>#st3{grid-column:1;order:0}
+  .fgrid>#st4{order:3}.fgrid>#st5{order:4}
+  #st4>.bd{display:grid;grid-template-columns:1fr 1fr;column-gap:48px}
+  #st4 .rub:nth-child(2){border-top:0;padding-top:0}
+  #st5>.bd{display:grid;grid-template-columns:1fr 1fr;column-gap:24px;align-items:start}
+  #st5 .fld>textarea{min-height:110px}
+  #st5>.bd>.fld:last-child{grid-column:1/-1}
+  .mn-grid{grid-template-columns:repeat(3,1fr)}
+}
+@media(min-width:1500px){
+  .home-top{grid-template-columns:1.5fr 1fr 1fr!important}
+  .home-top>.recent{grid-column:auto}
+  .home-top>.recent .list{display:flex}
+  .home-top>.recent .li:nth-child(2){border-top:1px solid var(--rule-2)}
+  .cols.tri{grid-template-columns:1.2fr 1.2fr .8fr;grid-template-rows:auto}
+  .cols.tri-card{grid-template-columns:1.4fr 1.1fr .7fr}
+  .tri-b,.tri-card .tri-b{grid-column:2;grid-row:1}
+  .rad-bd{display:block}
+  .tri-c{grid-column:3;grid-row:1}
+  .tri-card .tri-a,.tri-card .tri-a>.sheet{display:flex;flex-direction:column;flex:1}
+  .tri-card .tri-a .bd{flex:1;display:flex}
+  .tri-card .tri-a .chart{flex:1;min-width:0}
+  .tri-card>div>.sheet{height:calc(100% - 16px)}
+  .pf-time{columns:3}
+  .pair{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+}
+@media(max-width:600px){
+  .ins-t{flex:1 1 calc(100% - 60px)}
+  .cmp-bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+  .cmp-bar .cmp-l{grid-column:1/-1;justify-self:start}
+  .cmp-bar .in{width:100%;min-width:0}
+  .mbar{display:grid;grid-template-columns:1fr 1fr}
+  .mbar .in{width:100%;min-width:0}
+  .mbar .grow{grid-column:1/-1}
+}
+@media print{.pf-time{columns:1}.tk-grid,.pair,.fgrid{display:block}}
 
 </style>
 </head>
@@ -878,7 +975,7 @@ var ST = {
 };
 var ACT = {}, VIEWS = {}, CH = {}, INP = {};
 /* גרסת הממשק — חייבת להיות זהה ל-WEB.VERSION בשרת. BUILD נכתב בזמן הבנייה. */
-var UI_VERSION = '3.14', BUILD = '2026-12-23 (e7b62ba)';
+var UI_VERSION = '3.15', BUILD = '2026-12-23 (a463334)';
 
 function $(s, el) { return (el || document).querySelector(s); }
 function $$(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }
@@ -936,6 +1033,8 @@ var IC = {
   send: '<path d="M21 3 10 14"/><path d="M21 3 14.5 21l-4.5-7-7-4.5z"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
   refresh: '<path d="M20 11a8 8 0 1 0-2.300 6.300"/><path d="M20 5v6h-6"/>',
+  up: '<path d="M4 17l5.500-5.500 4 4L20 9"/><path d="M14.500 8.500H20V14"/>',
+  dn: '<path d="M4 7l5.500 5.500 4-4L20 15"/><path d="M14.500 15.500H20V10"/>',
   down: '<path d="M6 9l6 6 6-6"/>',
   print: '<path d="M7 8V4h10v4"/><rect x="4" y="8" width="16" height="8" rx="1.500"/><path d="M7 14h10v6H7z"/>',
   edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.500 6.500l4 4"/>',
@@ -1178,7 +1277,7 @@ ACT.go = function (el) {
 
 function render() {
   var m = $('#main');
-  var top = { home: 'home', form: 'form', list: 'list', obs: 'list', mash: 'mash', card: 'mash', rep: 'rep', care: 'care', adm: 'adm' }[ST.view] || 'home';
+  var top = { home: 'home', form: 'form', list: 'list', obs: 'list', mash: 'mash', card: 'mash', rep: 'rep', concl: 'concl', talk: 'list', care: 'care', adm: 'adm', a11y: '' }[ST.view];
   $$('[data-nav]').forEach(function (b) { b.classList.toggle('on', b.dataset.nav === top); });
   var f = VIEWS[ST.view] || VIEWS.home;
   try { m.innerHTML = f(); }
@@ -1774,18 +1873,43 @@ function niceTicks(lo, hi, n) {
 }
 
 /* pts: [{x: תווית, y: מספר|null, tip: 'ערך|שורה|שורה'}] */
+/* כל תרשים מצויר פעם שנייה ברוחב האמיתי של המקום שלו (chartsFit), כדי שהטקסט
+   והקווים יישארו באותו גודל בכל מסך ולא יימתחו. o.fill = למלא גם את הגובה. */
+var CHQ = {}, _chN = 0;
+function chartBox(kind, pts, o) {
+  o = o || {};
+  var id = ++_chN; CHQ[id] = { k: kind, p: pts, o: o };
+  return '<div class="chart' + (o.fill ? ' fill' : '') + '" data-cf="' + id + '">' + CHK[kind](pts, o) + '</div>';
+}
+function chartsFit() {
+  $$('.chart[data-cf]').forEach(function (el) {
+    var c = el._cf || (el._cf = CHQ[el.dataset.cf]);
+    if (!c) return;
+    var w = Math.round(el.clientWidth), h = c.o.fill ? Math.round(el.clientHeight) : 0;
+    if (w < 120 || (el._w === w && el._h === h)) return;
+    el._w = w; el._h = h;
+    var o = {}; Object.keys(c.o).forEach(function (k) { o[k] = c.o[k]; });
+    o.w = w; if (h) o.h = h;
+    el.innerHTML = CHK[c.k](c.p, o);
+  });
+  CHQ = {};
+}
 function lineChart(pts, o) {
+  if (!pts.some(function (p) { return p.y !== null && p.y !== undefined; })) return '<div class="empty">אין עדיין ציונים להצגה</div>';
+  return chartBox('line', pts, o);
+}
+function colChart(pts, o) { return chartBox('col', pts, o); }
+function lineSvg(pts, o) {
   o = o || {};
   var W = o.w || (isWide() ? 640 : 350), H = o.h || (isWide() ? 210 : 190), L = 30, R = 40, T = 14, B = 26;
   var ys = pts.map(function (p) { return p.y; }).filter(function (y) { return y !== null && y !== undefined; });
-  if (!ys.length) return '<div class="empty">אין עדיין ציונים להצגה</div>';
   var lo = o.min !== undefined ? o.min : Math.floor((Math.min.apply(null, ys.concat(o.thr !== undefined ? [o.thr] : [])) - 3) / 10) * 10;
   var hi = o.max !== undefined ? o.max : Math.min(100, Math.ceil((Math.max.apply(null, ys) + 1) / 10) * 10);
   if (hi <= lo) hi = lo + 10;
   var n = pts.length, iw = (W - L - R), ih = (H - T - B);
   var X_ = function (i) { return L + (n === 1 ? iw / 2 : iw * i / (n - 1)); };
   var Y_ = function (v) { return T + ih - (v - lo) / (hi - lo) * ih; };
-  var s = '<div class="chart"><svg viewBox="0 0 ' + W + ' ' + H + '" style="direction:ltr" role="img" aria-label="' + esc(o.label || 'תרשים') + '">';
+  var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="direction:ltr" role="img" aria-label="' + esc(o.label || 'תרשים') + '">';
   niceTicks(lo, hi, 4).forEach(function (t) {
     s += '<line class="grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y_(t) + '" y2="' + Y_(t) + '"/>' +
       '<text x="' + (L - 6) + '" y="' + (Y_(t) + 4) + '" text-anchor="end">' + t + '</text>';
@@ -1809,7 +1933,7 @@ function lineChart(pts, o) {
   var every = n > cap ? Math.ceil(n / cap) : 1;
   var bw = n === 1 ? iw : iw / (n - 1);
   pts.forEach(function (p, i) {
-    if (i % every === 0 || i === n - 1) {
+    if ((n - 1 - i) % every === 0) {
       s += '<text class="lab" x="' + X_(i) + '" y="' + (H - 7) + '" text-anchor="middle">' + esc(p.x) + '</text>';
     }
     if (p.y === null || p.y === undefined) return;
@@ -1819,11 +1943,11 @@ function lineChart(pts, o) {
   if (lastI >= 0 && !(o.thr !== undefined && Math.abs(Y_(pts[lastI].y) - Y_(o.thr)) < 12 && lastI === n - 1)) {
     s += '<text class="val" x="' + (X_(lastI) + 8) + '" y="' + (Y_(pts[lastI].y) + 4) + '">' + f1(pts[lastI].y) + '</text>';
   }
-  return s + '</svg></div>';
+  return s + '</svg>';
 }
 
 /* עמודות דקות. pts: [{x, y, tip}] */
-function colChart(pts, o) {
+function colSvg(pts, o) {
   o = o || {};
   var W = o.w || (isWide() ? 640 : 350), H = o.h || 170, L = 30, R = 10, T = 18, B = 26;
   var max = Math.max.apply(null, pts.map(function (p) { return p.y || 0; }).concat([1]));
@@ -1831,27 +1955,29 @@ function colChart(pts, o) {
   if (o.int) ticks = ticks.filter(function (t) { return t === Math.round(t); });
   var hi = Math.max(ticks[ticks.length - 1], max);
   if (hi < max) hi = max;
-  var n = pts.length, iw = W - L - R, ih = H - T - B, slot = iw / n, bw = Math.min(24, slot - 2);
+  var n = pts.length, iw = W - L - R, ih = H - T - B, slot = iw / n, bw = Math.max(2, Math.min(W > 560 ? 38 : 26, slot * .62));
   var Y_ = function (v) { return T + ih - v / hi * ih; };
-  var s = '<div class="chart"><svg viewBox="0 0 ' + W + ' ' + H + '" style="direction:ltr" role="img" aria-label="' + esc(o.label || 'תרשים') + '">';
+  var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="direction:ltr" role="img" aria-label="' + esc(o.label || 'תרשים') + '">';
   ticks.forEach(function (t) {
     s += '<line class="' + (t === 0 ? 'axis' : 'grid') + '" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y_(t) + '" y2="' + Y_(t) + '"/>' +
       '<text x="' + (L - 6) + '" y="' + (Y_(t) + 4) + '" text-anchor="end">' + t + '</text>';
   });
-  var every = n > (isWide() ? 12 : 6) ? Math.ceil(n / (isWide() ? 10 : 5)) : 1, maxI = 0;
+  var cap = Math.max(3, Math.floor(iw / 46)), every = n > cap ? Math.ceil(n / cap) : 1, maxI = 0;
   pts.forEach(function (p, i) { if ((p.y || 0) > (pts[maxI].y || 0)) maxI = i; });
   pts.forEach(function (p, i) {
     var cx = L + slot * i + slot / 2, x = cx - bw / 2, y = Y_(p.y || 0), h = T + ih - y, r = Math.min(4, h, bw / 2);
-    if (i % every === 0 || i === n - 1) s += '<text class="lab" x="' + cx + '" y="' + (H - 7) + '" text-anchor="middle">' + esc(p.x) + '</text>';
+    if ((n - 1 - i) % every === 0) s += '<text class="lab" x="' + cx + '" y="' + (H - 7) + '" text-anchor="middle">' + esc(p.x) + '</text>';
     s += '<rect class="hit" x="' + (L + slot * i) + '" y="' + T + '" width="' + slot + '" height="' + ih + '" tabindex="0" data-tip="' + esc(p.tip || ((p.y || 0) + '|' + p.x)) + '"/>';
     if (h > 0) {
       s += '<path class="col mk" d="M' + x + ' ' + (T + ih) + ' V' + (y + r) + ' Q' + x + ' ' + y + ' ' + (x + r) + ' ' + y +
         ' H' + (x + bw - r) + ' Q' + (x + bw) + ' ' + y + ' ' + (x + bw) + ' ' + (y + r) + ' V' + (T + ih) + ' Z"/>';
     }
-    if ((i === maxI || i === n - 1) && (p.y || 0) > 0) s += '<text class="val" x="' + cx + '" y="' + (y - 5) + '" text-anchor="middle">' + p.y + '</text>';
+    if ((n <= 8 || i === maxI || i === n - 1) && (p.y || 0) > 0) s += '<text class="val" x="' + cx + '" y="' + (y - 5) + '" text-anchor="middle">' + p.y + '</text>';
   });
-  return s + '</svg></div>';
+  return s + '</svg>';
 }
+
+var CHK = { line: lineSvg, col: colSvg };
 
 /* פסים אופקיים. items: [{l, v, ref, tip}] ; max: קצה הסקאלה */
 function hbars(items, max, o) {
@@ -2013,9 +2139,9 @@ VIEWS.home = function () {
   // מגמה: גרף אחד, עם מעבר בין ממוצע לכמות
   var mode = ST.homeChart || 'avg';
   var chart = mode === 'avg'
-    ? lineChart(mon.map(function (m) { return { x: monthShort(m.key), y: m.avg, tip: f1(m.avg) + '|' + monthLabel(m.key) + '|' + m.n + ' תצפיות' }; }), { thr: cfg.low, area: true, label: 'ממוצע הציונים לפי חודש' })
-    : colChart(mon.map(function (m) { return { x: monthShort(m.key), y: m.n, tip: m.n + ' תצפיות|' + monthLabel(m.key) + '|' + m.mash + ' מש"קיות' }; }), { label: 'מספר התצפיות בכל חודש', h: 200 });
-  var left = '<div class="sheet"><div class="hd"><h2>מגמה לפי חודש</h2><span class="sp"></span>' +
+    ? lineChart(mon.map(function (m) { return { x: monthShort(m.key), y: m.avg, tip: f1(m.avg) + '|' + monthLabel(m.key) + '|' + m.n + ' תצפיות' }; }), { thr: cfg.low, area: true, fill: true, label: 'ממוצע הציונים לפי חודש' })
+    : colChart(mon.map(function (m) { return { x: monthShort(m.key), y: m.n, tip: m.n + ' תצפיות|' + monthLabel(m.key) + '|' + m.mash + ' מש"קיות' }; }), { label: 'מספר התצפיות בכל חודש', h: 200, fill: true });
+  var left = '<div class="sheet trend"><div class="hd"><h2>מגמה לפי חודש</h2><span class="sp"></span>' +
     seg('homeChart', mode, [['avg', 'ממוצע ציונים'], ['n', 'מספר תצפיות']]) + '</div><div class="bd">' + chart + '</div></div>';
   // האזור האישי: מה שהמשתמש עצמו הזין
   var mine = X.valid.filter(isMine);
@@ -2030,9 +2156,9 @@ VIEWS.home = function () {
     (mine.length ? '<div class="bd flush"><div class="list">' + mine.slice(0, 3).map(function (o) { return obsLi(o); }).join('') + '</div></div>'
       : '<div class="empty">עוד לא הזנת תצפיות.' + (D.user.canWrite ? '<br><button type="button" class="btn pri sm" data-act="newObs">תצפית ראשונה</button>' : '') + '</div>') +
     '</div>';
-  right += '<div class="sheet"><div class="hd"><h2>תצפיות אחרונות</h2><span class="sp"></span><button type="button" class="btn ghost sm" data-act="go" data-v="list">לכל התצפיות</button></div>' +
-    '<div class="bd flush"><div class="list">' + X.valid.slice(0, 5).map(function (o) { return obsLi(o); }).join('') + '</div></div></div>';
-  h += '<div class="cols c21"><div>' + left + '</div><div>' + right + '</div></div>';
+  right += '<div class="sheet recent"><div class="hd"><h2>תצפיות אחרונות</h2><span class="sp"></span><button type="button" class="btn ghost sm" data-act="go" data-v="list">לכל התצפיות</button></div>' +
+    '<div class="bd flush"><div class="list">' + X.valid.slice(0, 6).map(function (o) { return obsLi(o); }).join('') + '</div></div></div>';
+  h += '<div class="cols c21 home-top">' + left + right + '</div>';
   h += dashboard();
   return h;
 };
@@ -2298,7 +2424,7 @@ VIEWS.obs = function () {
       (x && x.followNote ? '<div class="bd"><div class="txt">' + esc(x.followNote) + '</div></div>' : '<div class="bd"></div>') + '</div>';
   }
   if (o.fd) kv.push(['שיחת משוב', fmtD(o.fd)]);
-  h += '<div class="cols c21"><div>' + follow + scoreBox + texts + '</div><div>' + meta + '</div></div>';
+  h += '<div class="cols tri"><div class="tri-a">' + follow + scoreBox + '</div><div class="tri-b">' + texts + '</div><div class="tri-c">' + meta + '</div></div>';
   return h;
 };
 function followCls(v) { return { 'השתפרה': 'green', 'השתפרה חלקית': 'yellow', 'לא השתפרה': 'red' }[v] || 'plain'; }
@@ -2399,6 +2525,7 @@ VIEWS.talk = function () {
   var h = back + '<div class="ph"><div class="ph-t"><h1>הכנה לשיחת משוב</h1><p class="lead">' + esc(o.m) + ' · תצפית מ-' + fmtD(o.d) + (o.ob ? ' · ' + esc(o.ob) : '') + ' · ציון ' + f1(o.s) + '</p></div>' +
     '<span class="sp"></span><button type="button" class="btn no-print" data-act="print">' + ic('print') + 'הדפסה</button></div>';
   h += '<div class="callout no-print"><div class="x">שיחה של 15–20 דקות, עדיף עד שבוע מהתצפית. מוקד אחד לשיפור עדיף על רשימה ארוכה. המש"קית מדברת יותר ממך.</div></div>';
+  h += '<div class="tk-grid">';
   h += step(1, 'פתיחה', '2 דקות', '<ul class="tk-l"><li>"איך הרגשת בשיעור? מה לדעתך הלך טוב?"</li><li>"היה רגע שהיית רוצה לעשות אחרת?"</li></ul>');
   h += step(2, 'מה עבד', '4 דקות', (hi.length ? '<ul class="tk-l">' + hi.map(critLi).join('') + '</ul>' : '') +
     (t(x.keep) ? '<div class="txt-b"><h3>נקודות לשימור</h3><div class="txt">' + esc(t(x.keep)) + '</div></div>' : '') +
@@ -2417,7 +2544,7 @@ VIEWS.talk = function () {
     (can ? '<div class="row-btns no-print">' + (o.fb !== 'כן' ? '<label class="chk"><input type="checkbox" id="tkMark" checked> השיחה התקיימה — לסמן שהמשוב הועבר</label>' : '') +
       '<button type="button" class="btn pri" data-act="talkSave" data-r="' + o.r + '">' + ic('check') + 'שמור</button></div>' : ''));
   h += step(6, 'סגירה', '1 דקה', '<ul class="tk-l"><li>"מה את לוקחת מהשיחה?"</li><li>לקבוע מתי התצפית הבאה ומה נבדוק בה.</li></ul>');
-  return h;
+  return h + '</div>';
 };
 ACT.talkSave = function (el) {
   var o = X.byRow[el.dataset.r]; if (!o) return;
@@ -2444,13 +2571,13 @@ function insights() {
   v.forEach(function (o) { if (!lastBy[o.m] || o.d > lastBy[o.m].d) lastBy[o.m] = o; });
   var lowNoFu = Object.keys(lastBy).map(function (m) { return lastBy[m]; })
     .filter(function (o) { return o.s !== null && o.s < low && age(o) >= 14 && age(o) <= 75; });
-  if (lowNoFu.length) out.push({ kind: 'act', w: 3 + lowNoFu.length, icon: '⚠️',
+  if (lowNoFu.length) out.push({ kind: 'act', w: 3 + lowNoFu.length, icon: 'care',
     t: lowNoFu.length === 1 ? lowNoFu[0].m + ' קיבלה ציון נמוך (' + f1(lowNoFu[0].s) + ') לפני ' + age(lowNoFu[0]) + ' ימים, ועדיין לא נצפתה שוב.'
       : lowNoFu.length + ' מש"קיות קיבלו ציון נמוך לפני יותר משבועיים, ועדיין לא נצפו שוב.',
     a: 'data-act="careTab" data-t="reco"', l: 'למי לצפות' });
   // ב. משובים שמחכים
   var late = v.filter(function (o) { return o.fb !== 'כן' && age(o) > D.cfg.feedbackDays; });
-  if (late.length >= 3) out.push({ kind: 'act', w: 2 + late.length / 3, icon: '💬',
+  if (late.length >= 3) out.push({ kind: 'act', w: 2 + late.length / 3, icon: 'talk',
     t: late.length + ' משובים עוד לא סומנו כהועברו, יותר מ-' + D.cfg.feedbackDays + ' ימים אחרי התצפית.',
     a: 'data-act="careTab" data-t="alerts"', l: 'לרשימה' });
   // ג+ד. שינוי בקריטריון: 30 הימים האחרונים מול 30 שלפניהם — כללי ולפי רשות
@@ -2472,9 +2599,9 @@ function insights() {
     return (m.where ? 'ב' + m.where + ', ' : 'בכל התוכנית, ') + 'הממוצע ב"' + cr[m.i].label + '" ' + (up ? 'עלה' : 'ירד') + ' מ-' + r2(m.b) + ' ל-' + r2(m.a) + ' בחודש האחרון.';
   };
   var down = moves.filter(function (m) { return m.d <= (m.where ? -0.5 : -0.2); }).sort(function (a, b) { return a.d - b.d; })[0];
-  if (down) out.push({ kind: 'trend', w: 2 + Math.abs(down.d) * 4, icon: '📉', t: say(down, false), a: 'data-act="repTab" data-t="crit"', l: 'לדוח הקריטריונים' });
+  if (down) out.push({ kind: 'trend', w: 2 + Math.abs(down.d) * 4, icon: 'dn', t: say(down, false), a: 'data-act="repTab" data-t="crit"', l: 'לדוח הקריטריונים' });
   var up = moves.filter(function (m) { return m.d >= (m.where ? 0.5 : 0.2); }).sort(function (a, b) { return b.d - a.d; })[0];
-  if (up) out.push({ kind: 'good', w: 1.5 + up.d * 3, icon: '📈', t: say(up, true), a: 'data-act="repTab" data-t="crit"', l: 'לפירוט' });
+  if (up) out.push({ kind: 'good', w: 1.5 + up.d * 3, icon: 'up', t: say(up, true), a: 'data-act="repTab" data-t="crit"', l: 'לפירוט' });
   // ה. מי השתפרה הכי הרבה
   var best = null;
   Object.keys(X.byMash).forEach(function (m) {
@@ -2483,7 +2610,7 @@ function insights() {
     var a = l[l.length - 1], b = l[l.length - 2];
     if (age(a) < 30 && a.s - b.s >= 10 && (!best || a.s - b.s > best.d)) best = { m: m, d: a.s - b.s, a: a.s, b: b.s };
   });
-  if (best) out.push({ kind: 'good', w: 1 + best.d / 10, icon: '🌱', t: best.m + ' השתפרה ב-' + Math.round(best.d) + ' נקודות מהתצפית הקודמת (' + f1(best.b) + ' ← ' + f1(best.a) + ').', a: 'data-act="go" data-v="card" data-n="' + esc(best.m) + '"', l: 'לכרטיס' });
+  if (best) out.push({ kind: 'good', w: 1 + best.d / 10, icon: 'up', t: best.m + ' השתפרה ב-' + Math.round(best.d) + ' נקודות מהתצפית הקודמת (' + f1(best.b) + ' ← ' + f1(best.a) + ').', a: 'data-act="go" data-v="card" data-n="' + esc(best.m) + '"', l: 'לכרטיס' });
   // בחירה: עד 3, קודם אחת מכל סוג, אחר כך לפי עוצמה
   out.sort(function (a, b) { return b.w - a.w; });
   var pick = [], kinds = {};
@@ -2496,7 +2623,7 @@ function insightsHtml() {
   if (!l.length) return '';
   return '<div class="sheet insights"><div class="hd"><h2>מה כדאי לדעת השבוע</h2><span class="note">מחושב אוטומטית מהתצפיות</span></div><ul class="ins-l">' +
     l.map(function (x) {
-      return '<li class="ins ' + x.kind + '"><span class="ins-i" aria-hidden="true">' + x.icon + '</span><span class="ins-t">' + esc(x.t) + '</span>' +
+      return '<li class="ins k-' + x.kind + '"><span class="ins-i" aria-hidden="true">' + ic(x.icon) + '</span><span class="ins-t">' + esc(x.t) + '</span>' +
         '<button type="button" class="btn ghost sm" ' + x.a + '>' + esc(x.l) + '</button></li>';
     }).join('') + '</ul></div>';
 }
@@ -2774,7 +2901,7 @@ VIEWS.form = function () {
   /* 1 — מי נצפתה */
   var res = resolveLocal(f.mashakit, f.rashut);
   h += stepperHtml();
-  h += '<div class="sheet" id="st1"><span class="step" aria-hidden="true">1</span><div class="hd"><h2>מי נצפתה</h2><span class="st-state" id="ss1"></span></div><div class="bd">';
+  h += '<div class="fgrid"><div class="sheet" id="st1"><span class="step" aria-hidden="true">1</span><div class="hd"><h2>מי נצפתה</h2><span class="st-state" id="ss1"></span></div><div class="bd">';
   h += '<div class="fld"><span class="lb">מש"קית</span>' + pickBtn('pkMash', f.mashakit, 'בחר מש"קית', M.mashakit ? ' err' : '') + '</div>';
   h += '<div class="g2"><div class="fld"><span class="lb">רשות</span>' + pickBtn('pkRashut', f.rashut, res.rashuyot.length > 1 ? 'היא משובצת בכמה רשויות — בחר' : 'בחר רשות', M.rashut ? ' err' : '') + '</div>' +
     '<div class="fld"><span class="lb">בית ספר</span>' + pickBtn('pkSchool', f.school, f.rashut ? 'בחר בית ספר' : 'בחר רשות קודם', M.school ? ' err' : '') + '</div></div>';
@@ -2845,7 +2972,7 @@ VIEWS.form = function () {
     cfg.feedback.map(function (x) { return '<button type="button" class="' + (f.feedback === x ? 'on' : '') + '" data-act="fSeg" data-k="feedback" data-val="' + esc(x) + '" aria-pressed="' + (f.feedback === x) + '">' + esc(x) + '</button>'; }).join('') + '</div></div>';
   h += '<div class="g2"><div class="fld"><label for="fFbDate">תאריך שיחת המשוב <span class="opt">רשות</span></label><input id="fFbDate" class="in" type="date" data-f="fbDate" value="' + esc(f.fbDate) + '" max="' + esc(D.today) + '"></div></div>';
   h += '<div class="fld"><label for="fGoals">יעדים שסוכמו עם המש"קית <span class="opt">יוצגו בתצפית הבאה עליה</span></label><textarea id="fGoals" class="in" data-f="goals" placeholder="1–2 יעדים ממוקדים לתקופה הקרובה">' + esc(f.goals) + '</textarea></div>';
-  h += '</div></div>';
+  h += '</div></div></div>';
 
   var dis = FORM.saving ? ' disabled' : '';
   h += '<div class="savebar" role="region" aria-label="שמירה והגשה"><div class="s"><div id="fScore">' + scoreBar() + '</div><div class="miss-line" id="fMissing" aria-live="polite"></div>' +
@@ -3468,7 +3595,7 @@ VIEWS.mash = function () {
   var allP = names.map(person);
   var h = ph('מש"קיות', X.universe.length ? '' : 'מוצגות המש"קיות שצפית בהן.');
   var whoList = heSort(uniq([].concat.apply([], allP.map(function (p) { return p.mn.concat(p.mf); }))));
-  h += '<div class="bar no-print"><input class="in grow" type="search" data-inp="mashQ" value="' + esc(F.q) + '" placeholder="חיפוש: שם, רשות, מפקדת" aria-label="חיפוש">' +
+  h += '<div class="bar mbar no-print"><input class="in grow" type="search" data-inp="mashQ" value="' + esc(F.q) + '" placeholder="חיפוש: שם, רשות, מפקדת" aria-label="חיפוש">' +
     sel('mashRa', F.ra, 'כל הרשויות', heSort(uniq([].concat.apply([], allP.map(function (p) { return p.ra; }))))) +
     (whoList.length > 1 ? sel('mashWho', F.who, 'כל המנה"דים והמפקדות', whoList) : '') +
     (hasTrack() ? sel('mashTr', F.tr, 'כל המסלולים', ['מדמ"ח', 'גשרים']) : '') +
@@ -3553,13 +3680,13 @@ VIEWS.card = function () {
 
   var scored = list.filter(function (o) { return o.s !== null; });
   var trend = '<div class="sheet"><div class="hd"><h2>הציון לאורך זמן</h2></div><div class="bd">' +
-    (scored.length >= 2 ? lineChart(scored.map(function (o) { return { x: fmtS(o.d), y: o.s, tip: f1(o.s) + '|' + fmtD(o.d) + '|' + (o.ob || '') }; }), { thr: cfg.low, label: 'הציון של ' + name + ' לאורך זמן' })
+    (scored.length >= 2 ? lineChart(scored.map(function (o) { return { x: fmtS(o.d), y: o.s, tip: f1(o.s) + '|' + fmtD(o.d) + '|' + (o.ob || '') }; }), { thr: cfg.low, fill: true, label: 'הציון של ' + name + ' לאורך זמן' })
       : '<div class="muted">צריך לפחות שתי תצפיות עם ציון כדי לראות מגמה.</div>') + '</div></div>';
-  var crit = '<div class="sheet"><div class="hd"><h2>ממוצע לפי קריטריון</h2><span class="note">הצורה מראה איפה היא חזקה ואיפה פחות, מול ממוצע התוכנית</span></div><div class="bd">' +
+  var crit = '<div class="sheet"><div class="hd"><h2>ממוצע לפי קריטריון</h2><span class="note">הצורה מראה איפה היא חזקה ואיפה פחות, מול ממוצע התוכנית</span></div><div class="bd rad-bd">' +
     radarChart(cfg.criteria.map(function (c) { return c.short || c.label; }), st.ca, X.nat.ca, { label: 'פרופיל הקריטריונים של ' + name }) +
-    hbars(cfg.criteria.map(function (c, i) { return { l: c.label, v: st.ca[i], ref: X.nat.ca[i], tip: f2(st.ca[i]) + '|' + c.label + '|ממוצע כללי ' + f2(X.nat.ca[i]) }; }), 5) +
-    '<div class="legend"><span><i></i>' + esc(name) + '</span><span><i class="rf"></i>ממוצע כללי</span></div></div></div>';
-  h += '<div class="cols c21"><div>' + trend + crit + '</div><div>' + info + '</div></div>';
+    '<div class="rad-b">' + hbars(cfg.criteria.map(function (c, i) { return { l: c.label, v: st.ca[i], ref: X.nat.ca[i], tip: f2(st.ca[i]) + '|' + c.label + '|ממוצע כללי ' + f2(X.nat.ca[i]) }; }), 5) +
+    '<div class="legend"><span><i></i>' + esc(name) + '</span><span><i class="rf"></i>ממוצע כללי</span></div></div></div></div>';
+  h += '<div class="cols tri tri-card"><div class="tri-a">' + trend + '</div><div class="tri-b">' + crit + '</div><div class="tri-c">' + info + '</div></div>';
   h += personFileHtml(name);
 
   var desc = list.slice().reverse();
@@ -4236,7 +4363,7 @@ REP.boost = function () {
     { k: 'n', t: 'תצפיות', n: 1 }, { k: 'bn', t: 'עם מתגברת', n: 1 },
     { k: 'bshare', t: '% עם מתגברת', n: 1, f: function (r) { return pct(r.bshare); } }
   ].concat(fnCols), byRa, { sort: { k: 'bshare', d: 'd' } }) + '</div>';
-  return '<div class="ledger" style="--n:3">' + cells.join('') + '</div>' + bar + t1 + t2;
+  return '<div class="ledger" style="--n:3">' + cells.join('') + '</div>' + bar + '<div class="pair">' + t1 + t2 + '</div>';
 };
 
 /* ---------- 28: מגמה לפי מחזור ---------- */
@@ -4292,14 +4419,14 @@ REP.cmp = function () {
   var d = function (x, y, k) { return (x === null || y === null) ? null : Math.round((y - x) * k) / k; };
   var cell = function (t, x, y, fmt, k, inv) {
     var dd = d(x, y, k || 10);
-    return '<div class="cell"><div class="k">' + t + '</div><div class="v">' + fmt(y) + '</div><div class="f' + (dd ? ((dd > 0) !== !!inv ? ' good' : ' bad') : '') + '">' + 'א: ' + fmt(x) + ' · ' + sg(dd) + '</div></div>';
+    return '<div class="cell"><div class="k">' + t + '</div><div class="v">' + fmt(y) + '</div><div class="f' + (dd ? ((dd > 0) !== !!inv ? ' good' : ' bad') : '') + '">' + 'א: ' + fmt(x) + ' · ' + (fmt === pct && dd !== null ? '<span dir="ltr">' + (dd > 0 ? '+' : '') + Math.round(dd * 100) + '%</span>' : sg(dd)) + '</div></div>';
   };
   var id = function (x) { return x === null ? '—' : String(x); };
   h += '<div class="ledger" style="--n:5">' +
     cell('תצפיות', a.n, b.n, id, 1) + cell('מש"קיות שנצפו', a.mash, b.mash, id, 1) + cell('ממוצע ציונים', a.avg, b.avg, f1) +
     cell('% ציונים נמוכים', a.cnt ? a.low / a.cnt : null, b.cnt ? b.low / b.cnt : null, pct, 100, true) +
     cell('% משוב הועבר', a.n ? a.fb / a.n : null, b.n ? b.fb / b.n : null, pct, 100) + '</div>';
-  h += '<div class="sheet"><div class="hd"><h2>לפי קריטריון</h2><span class="note">א: ' + esc(lab(C.af, C.at)) + ' · ב: ' + esc(lab(C.bf, C.bt)) + '</span></div>' + table('cmpCr', [
+  h += '<div class="pair"><div class="sheet"><div class="hd"><h2>לפי קריטריון</h2><span class="note">א: ' + esc(lab(C.af, C.at)) + ' · ב: ' + esc(lab(C.bf, C.bt)) + '</span></div>' + table('cmpCr', [
     { k: 'l', t: 'קריטריון', f: function (r) { return '<b>' + esc(r.l) + '</b>'; } },
     { k: 'a', t: 'תקופה א', n: 1, f: function (r) { return crCell(r.a); } },
     { k: 'b', t: 'תקופה ב', n: 1, f: function (r) { return crCell(r.b); } },
@@ -4316,7 +4443,7 @@ REP.cmp = function () {
     { k: 'an', t: 'תצפיות א', n: 1 }, { k: 'a', t: 'ממוצע א', n: 1, f: function (r) { return scHtml(r.a); } },
     { k: 'bn', t: 'תצפיות ב', n: 1 }, { k: 'b', t: 'ממוצע ב', n: 1, f: function (r) { return scHtml(r.b); } },
     { k: 'd', t: 'שינוי', n: 1, f: function (r) { return sg(r.d); } }
-  ], ra, { sort: { k: 'd', d: 'd' } }) + '</div>';
+  ], ra, { sort: { k: 'd', d: 'd' } }) + '</div></div>';
   return h;
 };
 CH.cmpSel = function (el) {
@@ -4678,7 +4805,7 @@ ADM.sys = function () {
   }
   h += updHtml();
   h += autoHtml();
-  h += '<div class="sheet"><div class="hd"><h2>פעולות</h2></div><div class="bd"><div class="list" style="margin:0 -16px">' +
+  h += '<div class="sheet"><div class="hd"><h2>פעולות</h2></div><div class="bd"><div class="list two" style="margin:0 -16px">' +
     sysRow('סנכרון קובץ השיוך', 'מושך מחדש את המש"קיות, המפקדות והמנה"דים מקובץ "כא גשרים". להריץ אחרי כל שינוי בקובץ.', 'sysSync', 'סנכרן עכשיו') +
     sysRow('רענון הנתונים', 'האתר שומר את הנתונים כמה דקות כדי לעבוד מהר. אם ערכת משהו ישירות בגיליון ואינך רואה אותו — רענן.', 'refresh', 'רענן') +
     '<div class="li"><span class="t">עריכת תצפיות</span><span class="e"><button type="button" class="btn sm" data-act="editAllSet" data-on="' + (cfg.editAll ? '0' : '1') + '">' + (cfg.editAll ? 'רק מי שהזין' : 'פתח לכולם') + '</button></span><span class="m">' +
@@ -5282,16 +5409,16 @@ VIEWS.concl = function () {
     var C = conclData(per);
     if (!C.cur.length) return h + '<div class="sheet"><div class="empty"><b>אין תצפיות שהסתיימו בתקופה הזו</b>נסה תקופה ארוכה יותר, או נקה את הסינון.</div></div>';
     var sevCls = { 3: 'red', 2: 'orange', 1: 'yellow' }, sevT = { 3: 'דחוף', 2: 'חשוב', 1: 'לב' };
-    h += '<div class="cols c2"><div class="sheet flags"><div class="hd"><h2>דגלים אדומים</h2><span class="note">' + C.flags.length + '</span></div>' +
+    h += '<div class="cols c2 concl"><div class="sheet flags"><div class="hd"><h2>דגלים אדומים</h2><span class="note">' + C.flags.length + '</span></div>' +
       (C.flags.length ? '<ul class="clist">' + C.flags.slice(0, 15).map(function (f) {
         return '<li><span class="chip ' + sevCls[f.sev] + '">' + sevT[f.sev] + '</span><span class="ct">' + esc(f.t) + '</span>' +
           (f.a ? '<button type="button" class="btn ghost sm no-print" ' + f.a + '>לפירוט</button>' : '') + '</li>';
       }).join('') + '</ul>' + (C.flags.length > 15 ? '<p class="sub" style="padding:0 16px 12px">ועוד ' + (C.flags.length - 15) + '.</p>' : '')
         : '<div class="bd"><div class="muted">אין דגלים אדומים בתקופה הזו.</div></div>') + '</div>';
-    h += '<div class="sheet"><div class="hd"><h2>מסקנות</h2><span class="note">' + C.cur.length + ' תצפיות</span></div><div class="bd"><ul class="cons">' +
-      C.con.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></div></div></div>';
+    h += '<div><div class="sheet"><div class="hd"><h2>מסקנות</h2><span class="note">' + C.cur.length + ' תצפיות</span></div><div class="bd"><ul class="cons">' +
+      C.con.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></div></div>';
     var mx = Math.max.apply(null, C.themes.map(function (t) { return t.v; }).concat([1]));
-    h += '<div class="cols c2"><div class="sheet"><div class="hd"><h2>נושאים שחוזרים לשיפור</h2><span class="note">כמה פעמים קיבל 2 ומטה</span></div><div class="bd">' +
+    h += '<div class="sheet"><div class="hd"><h2>נושאים שחוזרים לשיפור</h2><span class="note">כמה פעמים קיבל 2 ומטה</span></div><div class="bd">' +
       hbars(C.themes.map(function (t) { return { l: t.l, v: t.v, tip: t.v + ' תצפיות|' + t.l }; }), mx, { fmt: function (v) { return String(v); } }) + '</div></div>';
     h += '<div class="sheet"><div class="hd"><h2>להפצה</h2><span class="note">ציטוטים שסומנו "להפצה" ותצפיות לדוגמה</span></div><div class="bd">' +
       (C.quotes.length ? '<h3 class="ch3">ציטוטים מהשטח</h3><ul class="quotes">' + C.quotes.map(function (q) {
@@ -5299,7 +5426,7 @@ VIEWS.concl = function () {
       }).join('') + '</ul>' : '<p class="muted">עוד אין ציטוטים שסומנו "להפצה". מסמנים אותם בטופס התצפית, בשלב הסיכום.</p>') +
       (C.models.length ? '<h3 class="ch3">תצפיות לדוגמה (90 ומעלה)</h3><ul class="models">' + C.models.map(function (o) {
         return '<li><button type="button" class="linkish" data-act="go" data-v="obs" data-r="' + o.r + '">' + esc(o.m) + '</button> · ' + esc(o.sc || o.ra || '') + ' · ' + fmtD(o.d) + ' ' + scHtml(o.s) + '</li>';
-      }).join('') + '</ul>' : '') + '</div></div></div>';
+      }).join('') + '</ul>' : '') + '</div></div></div></div>';
     return h;
   });
 };
@@ -5371,8 +5498,10 @@ function buildChrome() {
 }
 function afterRender() {
   if (typeof fltPlace === 'function') fltPlace();
+  chartsFit();
   twInit();
   printHead();
+  $$('.tabs').forEach(function (t) { var on = t.querySelector('.on'); if (on && t.scrollWidth > t.clientWidth + 2) t.scrollLeft += on.getBoundingClientRect().left + on.offsetWidth / 2 - t.getBoundingClientRect().left - t.clientWidth / 2; });
   if (ST.view === 'form' && typeof updSteps === 'function') updSteps();
   if (!X) return;
   var crit = X.alerts.filter(function (a) { return a.sev === 1; }).length;
@@ -5580,6 +5709,7 @@ window.addEventListener('resize', function () {
     var w = isWide();
     if (_wide !== null && w !== _wide && D && ST.view !== 'form' && !_dlg) render();
     _wide = w;
+    chartsFit();
   }, 150);
 });
 _wide = isWide();

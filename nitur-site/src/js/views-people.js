@@ -28,7 +28,7 @@ VIEWS.mash = function () {
   var allP = names.map(person);
   var h = ph('מש"קיות', X.universe.length ? '' : 'מוצגות המש"קיות שצפית בהן.');
   var whoList = heSort(uniq([].concat.apply([], allP.map(function (p) { return p.mn.concat(p.mf); }))));
-  h += '<div class="bar no-print"><input class="in grow" type="search" data-inp="mashQ" value="' + esc(F.q) + '" placeholder="חיפוש: שם, רשות, מפקדת" aria-label="חיפוש">' +
+  h += '<div class="bar mbar no-print"><input class="in grow" type="search" data-inp="mashQ" value="' + esc(F.q) + '" placeholder="חיפוש: שם, רשות, מפקדת" aria-label="חיפוש">' +
     sel('mashRa', F.ra, 'כל הרשויות', heSort(uniq([].concat.apply([], allP.map(function (p) { return p.ra; }))))) +
     (whoList.length > 1 ? sel('mashWho', F.who, 'כל המנה"דים והמפקדות', whoList) : '') +
     (hasTrack() ? sel('mashTr', F.tr, 'כל המסלולים', ['מדמ"ח', 'גשרים']) : '') +
@@ -113,13 +113,13 @@ VIEWS.card = function () {
 
   var scored = list.filter(function (o) { return o.s !== null; });
   var trend = '<div class="sheet"><div class="hd"><h2>הציון לאורך זמן</h2></div><div class="bd">' +
-    (scored.length >= 2 ? lineChart(scored.map(function (o) { return { x: fmtS(o.d), y: o.s, tip: f1(o.s) + '|' + fmtD(o.d) + '|' + (o.ob || '') }; }), { thr: cfg.low, label: 'הציון של ' + name + ' לאורך זמן' })
+    (scored.length >= 2 ? lineChart(scored.map(function (o) { return { x: fmtS(o.d), y: o.s, tip: f1(o.s) + '|' + fmtD(o.d) + '|' + (o.ob || '') }; }), { thr: cfg.low, fill: true, label: 'הציון של ' + name + ' לאורך זמן' })
       : '<div class="muted">צריך לפחות שתי תצפיות עם ציון כדי לראות מגמה.</div>') + '</div></div>';
-  var crit = '<div class="sheet"><div class="hd"><h2>ממוצע לפי קריטריון</h2><span class="note">הצורה מראה איפה היא חזקה ואיפה פחות, מול ממוצע התוכנית</span></div><div class="bd">' +
+  var crit = '<div class="sheet"><div class="hd"><h2>ממוצע לפי קריטריון</h2><span class="note">הצורה מראה איפה היא חזקה ואיפה פחות, מול ממוצע התוכנית</span></div><div class="bd rad-bd">' +
     radarChart(cfg.criteria.map(function (c) { return c.short || c.label; }), st.ca, X.nat.ca, { label: 'פרופיל הקריטריונים של ' + name }) +
-    hbars(cfg.criteria.map(function (c, i) { return { l: c.label, v: st.ca[i], ref: X.nat.ca[i], tip: f2(st.ca[i]) + '|' + c.label + '|ממוצע כללי ' + f2(X.nat.ca[i]) }; }), 5) +
-    '<div class="legend"><span><i></i>' + esc(name) + '</span><span><i class="rf"></i>ממוצע כללי</span></div></div></div>';
-  h += '<div class="cols c21"><div>' + trend + crit + '</div><div>' + info + '</div></div>';
+    '<div class="rad-b">' + hbars(cfg.criteria.map(function (c, i) { return { l: c.label, v: st.ca[i], ref: X.nat.ca[i], tip: f2(st.ca[i]) + '|' + c.label + '|ממוצע כללי ' + f2(X.nat.ca[i]) }; }), 5) +
+    '<div class="legend"><span><i></i>' + esc(name) + '</span><span><i class="rf"></i>ממוצע כללי</span></div></div></div></div>';
+  h += '<div class="cols tri tri-card"><div class="tri-a">' + trend + '</div><div class="tri-b">' + crit + '</div><div class="tri-c">' + info + '</div></div>';
   h += personFileHtml(name);
 
   var desc = list.slice().reverse();

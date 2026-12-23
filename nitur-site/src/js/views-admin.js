@@ -104,7 +104,7 @@ ADM.sys = function () {
   }
   h += updHtml();
   h += autoHtml();
-  h += '<div class="sheet"><div class="hd"><h2>פעולות</h2></div><div class="bd"><div class="list" style="margin:0 -16px">' +
+  h += '<div class="sheet"><div class="hd"><h2>פעולות</h2></div><div class="bd"><div class="list two" style="margin:0 -16px">' +
     sysRow('סנכרון קובץ השיוך', 'מושך מחדש את המש"קיות, המפקדות והמנה"דים מקובץ "כא גשרים". להריץ אחרי כל שינוי בקובץ.', 'sysSync', 'סנכרן עכשיו') +
     sysRow('רענון הנתונים', 'האתר שומר את הנתונים כמה דקות כדי לעבוד מהר. אם ערכת משהו ישירות בגיליון ואינך רואה אותו — רענן.', 'refresh', 'רענן') +
     '<div class="li"><span class="t">עריכת תצפיות</span><span class="e"><button type="button" class="btn sm" data-act="editAllSet" data-on="' + (cfg.editAll ? '0' : '1') + '">' + (cfg.editAll ? 'רק מי שהזין' : 'פתח לכולם') + '</button></span><span class="m">' +

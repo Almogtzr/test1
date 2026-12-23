@@ -607,7 +607,7 @@ REP.boost = function () {
     { k: 'n', t: 'תצפיות', n: 1 }, { k: 'bn', t: 'עם מתגברת', n: 1 },
     { k: 'bshare', t: '% עם מתגברת', n: 1, f: function (r) { return pct(r.bshare); } }
   ].concat(fnCols), byRa, { sort: { k: 'bshare', d: 'd' } }) + '</div>';
-  return '<div class="ledger" style="--n:3">' + cells.join('') + '</div>' + bar + t1 + t2;
+  return '<div class="ledger" style="--n:3">' + cells.join('') + '</div>' + bar + '<div class="pair">' + t1 + t2 + '</div>';
 };
 
 /* ---------- 28: מגמה לפי מחזור ---------- */
@@ -663,14 +663,14 @@ REP.cmp = function () {
   var d = function (x, y, k) { return (x === null || y === null) ? null : Math.round((y - x) * k) / k; };
   var cell = function (t, x, y, fmt, k, inv) {
     var dd = d(x, y, k || 10);
-    return '<div class="cell"><div class="k">' + t + '</div><div class="v">' + fmt(y) + '</div><div class="f' + (dd ? ((dd > 0) !== !!inv ? ' good' : ' bad') : '') + '">' + 'א: ' + fmt(x) + ' · ' + sg(dd) + '</div></div>';
+    return '<div class="cell"><div class="k">' + t + '</div><div class="v">' + fmt(y) + '</div><div class="f' + (dd ? ((dd > 0) !== !!inv ? ' good' : ' bad') : '') + '">' + 'א: ' + fmt(x) + ' · ' + (fmt === pct && dd !== null ? '<span dir="ltr">' + (dd > 0 ? '+' : '') + Math.round(dd * 100) + '%</span>' : sg(dd)) + '</div></div>';
   };
   var id = function (x) { return x === null ? '—' : String(x); };
   h += '<div class="ledger" style="--n:5">' +
     cell('תצפיות', a.n, b.n, id, 1) + cell('מש"קיות שנצפו', a.mash, b.mash, id, 1) + cell('ממוצע ציונים', a.avg, b.avg, f1) +
     cell('% ציונים נמוכים', a.cnt ? a.low / a.cnt : null, b.cnt ? b.low / b.cnt : null, pct, 100, true) +
     cell('% משוב הועבר', a.n ? a.fb / a.n : null, b.n ? b.fb / b.n : null, pct, 100) + '</div>';
-  h += '<div class="sheet"><div class="hd"><h2>לפי קריטריון</h2><span class="note">א: ' + esc(lab(C.af, C.at)) + ' · ב: ' + esc(lab(C.bf, C.bt)) + '</span></div>' + table('cmpCr', [
+  h += '<div class="pair"><div class="sheet"><div class="hd"><h2>לפי קריטריון</h2><span class="note">א: ' + esc(lab(C.af, C.at)) + ' · ב: ' + esc(lab(C.bf, C.bt)) + '</span></div>' + table('cmpCr', [
     { k: 'l', t: 'קריטריון', f: function (r) { return '<b>' + esc(r.l) + '</b>'; } },
     { k: 'a', t: 'תקופה א', n: 1, f: function (r) { return crCell(r.a); } },
     { k: 'b', t: 'תקופה ב', n: 1, f: function (r) { return crCell(r.b); } },
@@ -687,7 +687,7 @@ REP.cmp = function () {
     { k: 'an', t: 'תצפיות א', n: 1 }, { k: 'a', t: 'ממוצע א', n: 1, f: function (r) { return scHtml(r.a); } },
     { k: 'bn', t: 'תצפיות ב', n: 1 }, { k: 'b', t: 'ממוצע ב', n: 1, f: function (r) { return scHtml(r.b); } },
     { k: 'd', t: 'שינוי', n: 1, f: function (r) { return sg(r.d); } }
-  ], ra, { sort: { k: 'd', d: 'd' } }) + '</div>';
+  ], ra, { sort: { k: 'd', d: 'd' } }) + '</div></div>';
   return h;
 };
 CH.cmpSel = function (el) {

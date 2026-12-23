@@ -101,9 +101,9 @@ VIEWS.home = function () {
   // מגמה: גרף אחד, עם מעבר בין ממוצע לכמות
   var mode = ST.homeChart || 'avg';
   var chart = mode === 'avg'
-    ? lineChart(mon.map(function (m) { return { x: monthShort(m.key), y: m.avg, tip: f1(m.avg) + '|' + monthLabel(m.key) + '|' + m.n + ' תצפיות' }; }), { thr: cfg.low, area: true, label: 'ממוצע הציונים לפי חודש' })
-    : colChart(mon.map(function (m) { return { x: monthShort(m.key), y: m.n, tip: m.n + ' תצפיות|' + monthLabel(m.key) + '|' + m.mash + ' מש"קיות' }; }), { label: 'מספר התצפיות בכל חודש', h: 200 });
-  var left = '<div class="sheet"><div class="hd"><h2>מגמה לפי חודש</h2><span class="sp"></span>' +
+    ? lineChart(mon.map(function (m) { return { x: monthShort(m.key), y: m.avg, tip: f1(m.avg) + '|' + monthLabel(m.key) + '|' + m.n + ' תצפיות' }; }), { thr: cfg.low, area: true, fill: true, label: 'ממוצע הציונים לפי חודש' })
+    : colChart(mon.map(function (m) { return { x: monthShort(m.key), y: m.n, tip: m.n + ' תצפיות|' + monthLabel(m.key) + '|' + m.mash + ' מש"קיות' }; }), { label: 'מספר התצפיות בכל חודש', h: 200, fill: true });
+  var left = '<div class="sheet trend"><div class="hd"><h2>מגמה לפי חודש</h2><span class="sp"></span>' +
     seg('homeChart', mode, [['avg', 'ממוצע ציונים'], ['n', 'מספר תצפיות']]) + '</div><div class="bd">' + chart + '</div></div>';
   // האזור האישי: מה שהמשתמש עצמו הזין
   var mine = X.valid.filter(isMine);
@@ -118,9 +118,9 @@ VIEWS.home = function () {
     (mine.length ? '<div class="bd flush"><div class="list">' + mine.slice(0, 3).map(function (o) { return obsLi(o); }).join('') + '</div></div>'
       : '<div class="empty">עוד לא הזנת תצפיות.' + (D.user.canWrite ? '<br><button type="button" class="btn pri sm" data-act="newObs">תצפית ראשונה</button>' : '') + '</div>') +
     '</div>';
-  right += '<div class="sheet"><div class="hd"><h2>תצפיות אחרונות</h2><span class="sp"></span><button type="button" class="btn ghost sm" data-act="go" data-v="list">לכל התצפיות</button></div>' +
-    '<div class="bd flush"><div class="list">' + X.valid.slice(0, 5).map(function (o) { return obsLi(o); }).join('') + '</div></div></div>';
-  h += '<div class="cols c21"><div>' + left + '</div><div>' + right + '</div></div>';
+  right += '<div class="sheet recent"><div class="hd"><h2>תצפיות אחרונות</h2><span class="sp"></span><button type="button" class="btn ghost sm" data-act="go" data-v="list">לכל התצפיות</button></div>' +
+    '<div class="bd flush"><div class="list">' + X.valid.slice(0, 6).map(function (o) { return obsLi(o); }).join('') + '</div></div></div>';
+  h += '<div class="cols c21 home-top">' + left + right + '</div>';
   h += dashboard();
   return h;
 };
@@ -386,7 +386,7 @@ VIEWS.obs = function () {
       (x && x.followNote ? '<div class="bd"><div class="txt">' + esc(x.followNote) + '</div></div>' : '<div class="bd"></div>') + '</div>';
   }
   if (o.fd) kv.push(['שיחת משוב', fmtD(o.fd)]);
-  h += '<div class="cols c21"><div>' + follow + scoreBox + texts + '</div><div>' + meta + '</div></div>';
+  h += '<div class="cols tri"><div class="tri-a">' + follow + scoreBox + '</div><div class="tri-b">' + texts + '</div><div class="tri-c">' + meta + '</div></div>';
   return h;
 };
 function followCls(v) { return { 'השתפרה': 'green', 'השתפרה חלקית': 'yellow', 'לא השתפרה': 'red' }[v] || 'plain'; }
@@ -487,6 +487,7 @@ VIEWS.talk = function () {
   var h = back + '<div class="ph"><div class="ph-t"><h1>הכנה לשיחת משוב</h1><p class="lead">' + esc(o.m) + ' · תצפית מ-' + fmtD(o.d) + (o.ob ? ' · ' + esc(o.ob) : '') + ' · ציון ' + f1(o.s) + '</p></div>' +
     '<span class="sp"></span><button type="button" class="btn no-print" data-act="print">' + ic('print') + 'הדפסה</button></div>';
   h += '<div class="callout no-print"><div class="x">שיחה של 15–20 דקות, עדיף עד שבוע מהתצפית. מוקד אחד לשיפור עדיף על רשימה ארוכה. המש"קית מדברת יותר ממך.</div></div>';
+  h += '<div class="tk-grid">';
   h += step(1, 'פתיחה', '2 דקות', '<ul class="tk-l"><li>"איך הרגשת בשיעור? מה לדעתך הלך טוב?"</li><li>"היה רגע שהיית רוצה לעשות אחרת?"</li></ul>');
   h += step(2, 'מה עבד', '4 דקות', (hi.length ? '<ul class="tk-l">' + hi.map(critLi).join('') + '</ul>' : '') +
     (t(x.keep) ? '<div class="txt-b"><h3>נקודות לשימור</h3><div class="txt">' + esc(t(x.keep)) + '</div></div>' : '') +
@@ -505,7 +506,7 @@ VIEWS.talk = function () {
     (can ? '<div class="row-btns no-print">' + (o.fb !== 'כן' ? '<label class="chk"><input type="checkbox" id="tkMark" checked> השיחה התקיימה — לסמן שהמשוב הועבר</label>' : '') +
       '<button type="button" class="btn pri" data-act="talkSave" data-r="' + o.r + '">' + ic('check') + 'שמור</button></div>' : ''));
   h += step(6, 'סגירה', '1 דקה', '<ul class="tk-l"><li>"מה את לוקחת מהשיחה?"</li><li>לקבוע מתי התצפית הבאה ומה נבדוק בה.</li></ul>');
-  return h;
+  return h + '</div>';
 };
 ACT.talkSave = function (el) {
   var o = X.byRow[el.dataset.r]; if (!o) return;
@@ -532,13 +533,13 @@ function insights() {
   v.forEach(function (o) { if (!lastBy[o.m] || o.d > lastBy[o.m].d) lastBy[o.m] = o; });
   var lowNoFu = Object.keys(lastBy).map(function (m) { return lastBy[m]; })
     .filter(function (o) { return o.s !== null && o.s < low && age(o) >= 14 && age(o) <= 75; });
-  if (lowNoFu.length) out.push({ kind: 'act', w: 3 + lowNoFu.length, icon: '⚠️',
+  if (lowNoFu.length) out.push({ kind: 'act', w: 3 + lowNoFu.length, icon: 'care',
     t: lowNoFu.length === 1 ? lowNoFu[0].m + ' קיבלה ציון נמוך (' + f1(lowNoFu[0].s) + ') לפני ' + age(lowNoFu[0]) + ' ימים, ועדיין לא נצפתה שוב.'
       : lowNoFu.length + ' מש"קיות קיבלו ציון נמוך לפני יותר משבועיים, ועדיין לא נצפו שוב.',
     a: 'data-act="careTab" data-t="reco"', l: 'למי לצפות' });
   // ב. משובים שמחכים
   var late = v.filter(function (o) { return o.fb !== 'כן' && age(o) > D.cfg.feedbackDays; });
-  if (late.length >= 3) out.push({ kind: 'act', w: 2 + late.length / 3, icon: '💬',
+  if (late.length >= 3) out.push({ kind: 'act', w: 2 + late.length / 3, icon: 'talk',
     t: late.length + ' משובים עוד לא סומנו כהועברו, יותר מ-' + D.cfg.feedbackDays + ' ימים אחרי התצפית.',
     a: 'data-act="careTab" data-t="alerts"', l: 'לרשימה' });
   // ג+ד. שינוי בקריטריון: 30 הימים האחרונים מול 30 שלפניהם — כללי ולפי רשות
@@ -560,9 +561,9 @@ function insights() {
     return (m.where ? 'ב' + m.where + ', ' : 'בכל התוכנית, ') + 'הממוצע ב"' + cr[m.i].label + '" ' + (up ? 'עלה' : 'ירד') + ' מ-' + r2(m.b) + ' ל-' + r2(m.a) + ' בחודש האחרון.';
   };
   var down = moves.filter(function (m) { return m.d <= (m.where ? -0.5 : -0.2); }).sort(function (a, b) { return a.d - b.d; })[0];
-  if (down) out.push({ kind: 'trend', w: 2 + Math.abs(down.d) * 4, icon: '📉', t: say(down, false), a: 'data-act="repTab" data-t="crit"', l: 'לדוח הקריטריונים' });
+  if (down) out.push({ kind: 'trend', w: 2 + Math.abs(down.d) * 4, icon: 'dn', t: say(down, false), a: 'data-act="repTab" data-t="crit"', l: 'לדוח הקריטריונים' });
   var up = moves.filter(function (m) { return m.d >= (m.where ? 0.5 : 0.2); }).sort(function (a, b) { return b.d - a.d; })[0];
-  if (up) out.push({ kind: 'good', w: 1.5 + up.d * 3, icon: '📈', t: say(up, true), a: 'data-act="repTab" data-t="crit"', l: 'לפירוט' });
+  if (up) out.push({ kind: 'good', w: 1.5 + up.d * 3, icon: 'up', t: say(up, true), a: 'data-act="repTab" data-t="crit"', l: 'לפירוט' });
   // ה. מי השתפרה הכי הרבה
   var best = null;
   Object.keys(X.byMash).forEach(function (m) {
@@ -571,7 +572,7 @@ function insights() {
     var a = l[l.length - 1], b = l[l.length - 2];
     if (age(a) < 30 && a.s - b.s >= 10 && (!best || a.s - b.s > best.d)) best = { m: m, d: a.s - b.s, a: a.s, b: b.s };
   });
-  if (best) out.push({ kind: 'good', w: 1 + best.d / 10, icon: '🌱', t: best.m + ' השתפרה ב-' + Math.round(best.d) + ' נקודות מהתצפית הקודמת (' + f1(best.b) + ' ← ' + f1(best.a) + ').', a: 'data-act="go" data-v="card" data-n="' + esc(best.m) + '"', l: 'לכרטיס' });
+  if (best) out.push({ kind: 'good', w: 1 + best.d / 10, icon: 'up', t: best.m + ' השתפרה ב-' + Math.round(best.d) + ' נקודות מהתצפית הקודמת (' + f1(best.b) + ' ← ' + f1(best.a) + ').', a: 'data-act="go" data-v="card" data-n="' + esc(best.m) + '"', l: 'לכרטיס' });
   // בחירה: עד 3, קודם אחת מכל סוג, אחר כך לפי עוצמה
   out.sort(function (a, b) { return b.w - a.w; });
   var pick = [], kinds = {};
@@ -584,7 +585,7 @@ function insightsHtml() {
   if (!l.length) return '';
   return '<div class="sheet insights"><div class="hd"><h2>מה כדאי לדעת השבוע</h2><span class="note">מחושב אוטומטית מהתצפיות</span></div><ul class="ins-l">' +
     l.map(function (x) {
-      return '<li class="ins ' + x.kind + '"><span class="ins-i" aria-hidden="true">' + x.icon + '</span><span class="ins-t">' + esc(x.t) + '</span>' +
+      return '<li class="ins k-' + x.kind + '"><span class="ins-i" aria-hidden="true">' + ic(x.icon) + '</span><span class="ins-t">' + esc(x.t) + '</span>' +
         '<button type="button" class="btn ghost sm" ' + x.a + '>' + esc(x.l) + '</button></li>';
     }).join('') + '</ul></div>';
 }

@@ -4,7 +4,7 @@ T.wb.props.W_TRACK = JSON.stringify({ n: Object.fromEntries(T.roster.slice(0, 30
 (async () => {
   const which = process.argv[2] || 'desktop';
   const mobile = which === 'mobile';
-  const s = await open({ T, viewport: mobile ? { width: 390, height: 844 } : { width: 1366, height: 900 }, dpr: mobile ? 2 : 1, touch: mobile });
+  const s = await open({ T, viewport: mobile ? { width: 390, height: 844 } : { desktop: { width: 1366, height: 900 }, wide: { width: 1850, height: 1070 }, xwide: { width: 2560, height: 1300 }, tablet: { width: 820, height: 1100 } }[which], dpr: mobile ? 2 : 1, touch: mobile });
   const p = s.page;
   const shot = async (name, full) => { await settle(p); await p.screenshot({ path: __dirname + `/../shots/${which}-${name}.png`, fullPage: full !== false }); };
   const nav = async v => { await p.evaluate(v => go(v), v); await settle(p); };
@@ -14,9 +14,10 @@ T.wb.props.W_TRACK = JSON.stringify({ n: Object.fromEntries(T.roster.slice(0, 30
   await nav('mash'); await shot('mash', false);
   await p.evaluate(() => { const n = Object.keys(X.byMash).sort((a, b) => X.byMash[b].length - X.byMash[a].length)[0]; go('card', { n }); }); await shot('card');
   await nav('rep'); await shot('rep-nat');
-  for (const t of ['crit', 'dim', 'resp', 'obsv', 'month', 'follow', 'mad', 'cmp', 'sc', 'boost', 'cohort', 'map']) { await p.evaluate(t => { ST.tab.rep = t; render(); }, t); await shot('rep-' + t, t === 'crit' || t === 'follow' || t === 'cohort' || t === 'boost'); }
+  for (const t of ['crit', 'dim', 'resp', 'obsv', 'month', 'follow', 'mad', 'cmp', 'sc', 'boost', 'cohort', 'map', 'best']) { await p.evaluate(t => { ST.tab.rep = t; render(); }, t); await shot('rep-' + t, t === 'crit' || t === 'follow' || t === 'cohort' || t === 'boost'); }
   await p.evaluate(() => { ST.tab.rep = 'month'; ST.rep.month = monthly(X.valid).slice(-1)[0].key; render(); }); await shot('rep-month-one');
   await p.evaluate(() => { ST.rep.month = ''; });
+  await nav('concl'); await shot('concl'); await nav('a11y'); await shot('a11y');
   await nav('care'); await shot('care-alerts', false);
   for (const t of ['reco', 'risk', 'quality', 'log']) { await p.evaluate(t => { ST.tab.care = t; render(); }, t); await settle(p); await shot('care-' + t, false); }
   await p.evaluate(() => ACT.reportOpen()); await settle(p); await shot('report-dlg', false); await p.evaluate(() => closeDlg(null));

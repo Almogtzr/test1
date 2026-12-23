@@ -16,7 +16,7 @@ var ST = {
 };
 var ACT = {}, VIEWS = {}, CH = {}, INP = {};
 /* גרסת הממשק — חייבת להיות זהה ל-WEB.VERSION בשרת. BUILD נכתב בזמן הבנייה. */
-var UI_VERSION = '3.14', BUILD = '%%BUILD%%';
+var UI_VERSION = '3.15', BUILD = '%%BUILD%%';
 
 function $(s, el) { return (el || document).querySelector(s); }
 function $$(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }
@@ -74,6 +74,8 @@ var IC = {
   send: '<path d="M21 3 10 14"/><path d="M21 3 14.5 21l-4.5-7-7-4.5z"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
   refresh: '<path d="M20 11a8 8 0 1 0-2.300 6.300"/><path d="M20 5v6h-6"/>',
+  up: '<path d="M4 17l5.500-5.500 4 4L20 9"/><path d="M14.500 8.500H20V14"/>',
+  dn: '<path d="M4 7l5.500 5.500 4-4L20 15"/><path d="M14.500 15.500H20V10"/>',
   down: '<path d="M6 9l6 6 6-6"/>',
   print: '<path d="M7 8V4h10v4"/><rect x="4" y="8" width="16" height="8" rx="1.500"/><path d="M7 14h10v6H7z"/>',
   edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.500 6.500l4 4"/>',
@@ -316,7 +318,7 @@ ACT.go = function (el) {
 
 function render() {
   var m = $('#main');
-  var top = { home: 'home', form: 'form', list: 'list', obs: 'list', mash: 'mash', card: 'mash', rep: 'rep', care: 'care', adm: 'adm' }[ST.view] || 'home';
+  var top = { home: 'home', form: 'form', list: 'list', obs: 'list', mash: 'mash', card: 'mash', rep: 'rep', concl: 'concl', talk: 'list', care: 'care', adm: 'adm', a11y: '' }[ST.view];
   $$('[data-nav]').forEach(function (b) { b.classList.toggle('on', b.dataset.nav === top); });
   var f = VIEWS[ST.view] || VIEWS.home;
   try { m.innerHTML = f(); }

@@ -98,16 +98,16 @@ VIEWS.concl = function () {
     var C = conclData(per);
     if (!C.cur.length) return h + '<div class="sheet"><div class="empty"><b>אין תצפיות שהסתיימו בתקופה הזו</b>נסה תקופה ארוכה יותר, או נקה את הסינון.</div></div>';
     var sevCls = { 3: 'red', 2: 'orange', 1: 'yellow' }, sevT = { 3: 'דחוף', 2: 'חשוב', 1: 'לב' };
-    h += '<div class="cols c2"><div class="sheet flags"><div class="hd"><h2>דגלים אדומים</h2><span class="note">' + C.flags.length + '</span></div>' +
+    h += '<div class="cols c2 concl"><div class="sheet flags"><div class="hd"><h2>דגלים אדומים</h2><span class="note">' + C.flags.length + '</span></div>' +
       (C.flags.length ? '<ul class="clist">' + C.flags.slice(0, 15).map(function (f) {
         return '<li><span class="chip ' + sevCls[f.sev] + '">' + sevT[f.sev] + '</span><span class="ct">' + esc(f.t) + '</span>' +
           (f.a ? '<button type="button" class="btn ghost sm no-print" ' + f.a + '>לפירוט</button>' : '') + '</li>';
       }).join('') + '</ul>' + (C.flags.length > 15 ? '<p class="sub" style="padding:0 16px 12px">ועוד ' + (C.flags.length - 15) + '.</p>' : '')
         : '<div class="bd"><div class="muted">אין דגלים אדומים בתקופה הזו.</div></div>') + '</div>';
-    h += '<div class="sheet"><div class="hd"><h2>מסקנות</h2><span class="note">' + C.cur.length + ' תצפיות</span></div><div class="bd"><ul class="cons">' +
-      C.con.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></div></div></div>';
+    h += '<div><div class="sheet"><div class="hd"><h2>מסקנות</h2><span class="note">' + C.cur.length + ' תצפיות</span></div><div class="bd"><ul class="cons">' +
+      C.con.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></div></div>';
     var mx = Math.max.apply(null, C.themes.map(function (t) { return t.v; }).concat([1]));
-    h += '<div class="cols c2"><div class="sheet"><div class="hd"><h2>נושאים שחוזרים לשיפור</h2><span class="note">כמה פעמים קיבל 2 ומטה</span></div><div class="bd">' +
+    h += '<div class="sheet"><div class="hd"><h2>נושאים שחוזרים לשיפור</h2><span class="note">כמה פעמים קיבל 2 ומטה</span></div><div class="bd">' +
       hbars(C.themes.map(function (t) { return { l: t.l, v: t.v, tip: t.v + ' תצפיות|' + t.l }; }), mx, { fmt: function (v) { return String(v); } }) + '</div></div>';
     h += '<div class="sheet"><div class="hd"><h2>להפצה</h2><span class="note">ציטוטים שסומנו "להפצה" ותצפיות לדוגמה</span></div><div class="bd">' +
       (C.quotes.length ? '<h3 class="ch3">ציטוטים מהשטח</h3><ul class="quotes">' + C.quotes.map(function (q) {
@@ -115,7 +115,7 @@ VIEWS.concl = function () {
       }).join('') + '</ul>' : '<p class="muted">עוד אין ציטוטים שסומנו "להפצה". מסמנים אותם בטופס התצפית, בשלב הסיכום.</p>') +
       (C.models.length ? '<h3 class="ch3">תצפיות לדוגמה (90 ומעלה)</h3><ul class="models">' + C.models.map(function (o) {
         return '<li><button type="button" class="linkish" data-act="go" data-v="obs" data-r="' + o.r + '">' + esc(o.m) + '</button> · ' + esc(o.sc || o.ra || '') + ' · ' + fmtD(o.d) + ' ' + scHtml(o.s) + '</li>';
-      }).join('') + '</ul>' : '') + '</div></div></div>';
+      }).join('') + '</ul>' : '') + '</div></div></div></div>';
     return h;
   });
 };

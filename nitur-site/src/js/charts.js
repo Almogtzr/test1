@@ -13,18 +13,43 @@ function niceTicks(lo, hi, n) {
 }
 
 /* pts: [{x: תווית, y: מספר|null, tip: 'ערך|שורה|שורה'}] */
+/* כל תרשים מצויר פעם שנייה ברוחב האמיתי של המקום שלו (chartsFit), כדי שהטקסט
+   והקווים יישארו באותו גודל בכל מסך ולא יימתחו. o.fill = למלא גם את הגובה. */
+var CHQ = {}, _chN = 0;
+function chartBox(kind, pts, o) {
+  o = o || {};
+  var id = ++_chN; CHQ[id] = { k: kind, p: pts, o: o };
+  return '<div class="chart' + (o.fill ? ' fill' : '') + '" data-cf="' + id + '">' + CHK[kind](pts, o) + '</div>';
+}
+function chartsFit() {
+  $$('.chart[data-cf]').forEach(function (el) {
+    var c = el._cf || (el._cf = CHQ[el.dataset.cf]);
+    if (!c) return;
+    var w = Math.round(el.clientWidth), h = c.o.fill ? Math.round(el.clientHeight) : 0;
+    if (w < 120 || (el._w === w && el._h === h)) return;
+    el._w = w; el._h = h;
+    var o = {}; Object.keys(c.o).forEach(function (k) { o[k] = c.o[k]; });
+    o.w = w; if (h) o.h = h;
+    el.innerHTML = CHK[c.k](c.p, o);
+  });
+  CHQ = {};
+}
 function lineChart(pts, o) {
+  if (!pts.some(function (p) { return p.y !== null && p.y !== undefined; })) return '<div class="empty">אין עדיין ציונים להצגה</div>';
+  return chartBox('line', pts, o);
+}
+function colChart(pts, o) { return chartBox('col', pts, o); }
+function lineSvg(pts, o) {
   o = o || {};
   var W = o.w || (isWide() ? 640 : 350), H = o.h || (isWide() ? 210 : 190), L = 30, R = 40, T = 14, B = 26;
   var ys = pts.map(function (p) { return p.y; }).filter(function (y) { return y !== null && y !== undefined; });
-  if (!ys.length) return '<div class="empty">אין עדיין ציונים להצגה</div>';
   var lo = o.min !== undefined ? o.min : Math.floor((Math.min.apply(null, ys.concat(o.thr !== undefined ? [o.thr] : [])) - 3) / 10) * 10;
   var hi = o.max !== undefined ? o.max : Math.min(100, Math.ceil((Math.max.apply(null, ys) + 1) / 10) * 10);
   if (hi <= lo) hi = lo + 10;
   var n = pts.length, iw = (W - L - R), ih = (H - T - B);
   var X_ = function (i) { return L + (n === 1 ? iw / 2 : iw * i / (n - 1)); };
   var Y_ = function (v) { return T + ih - (v - lo) / (hi - lo) * ih; };
-  var s = '<div class="chart"><svg viewBox="0 0 ' + W + ' ' + H + '" style="direction:ltr" role="img" aria-label="' + esc(o.label || 'תרשים') + '">';
+  var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="direction:ltr" role="img" aria-label="' + esc(o.label || 'תרשים') + '">';
   niceTicks(lo, hi, 4).forEach(function (t) {
     s += '<line class="grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y_(t) + '" y2="' + Y_(t) + '"/>' +
       '<text x="' + (L - 6) + '" y="' + (Y_(t) + 4) + '" text-anchor="end">' + t + '</text>';
@@ -48,7 +73,7 @@ function lineChart(pts, o) {
   var every = n > cap ? Math.ceil(n / cap) : 1;
   var bw = n === 1 ? iw : iw / (n - 1);
   pts.forEach(function (p, i) {
-    if (i % every === 0 || i === n - 1) {
+    if ((n - 1 - i) % every === 0) {
       s += '<text class="lab" x="' + X_(i) + '" y="' + (H - 7) + '" text-anchor="middle">' + esc(p.x) + '</text>';
     }
     if (p.y === null || p.y === undefined) return;
@@ -58,11 +83,11 @@ function lineChart(pts, o) {
   if (lastI >= 0 && !(o.thr !== undefined && Math.abs(Y_(pts[lastI].y) - Y_(o.thr)) < 12 && lastI === n - 1)) {
     s += '<text class="val" x="' + (X_(lastI) + 8) + '" y="' + (Y_(pts[lastI].y) + 4) + '">' + f1(pts[lastI].y) + '</text>';
   }
-  return s + '</svg></div>';
+  return s + '</svg>';
 }
 
 /* עמודות דקות. pts: [{x, y, tip}] */
-function colChart(pts, o) {
+function colSvg(pts, o) {
   o = o || {};
   var W = o.w || (isWide() ? 640 : 350), H = o.h || 170, L = 30, R = 10, T = 18, B = 26;
   var max = Math.max.apply(null, pts.map(function (p) { return p.y || 0; }).concat([1]));
@@ -70,27 +95,29 @@ function colChart(pts, o) {
   if (o.int) ticks = ticks.filter(function (t) { return t === Math.round(t); });
   var hi = Math.max(ticks[ticks.length - 1], max);
   if (hi < max) hi = max;
-  var n = pts.length, iw = W - L - R, ih = H - T - B, slot = iw / n, bw = Math.min(24, slot - 2);
+  var n = pts.length, iw = W - L - R, ih = H - T - B, slot = iw / n, bw = Math.max(2, Math.min(W > 560 ? 38 : 26, slot * .62));
   var Y_ = function (v) { return T + ih - v / hi * ih; };
-  var s = '<div class="chart"><svg viewBox="0 0 ' + W + ' ' + H + '" style="direction:ltr" role="img" aria-label="' + esc(o.label || 'תרשים') + '">';
+  var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="direction:ltr" role="img" aria-label="' + esc(o.label || 'תרשים') + '">';
   ticks.forEach(function (t) {
     s += '<line class="' + (t === 0 ? 'axis' : 'grid') + '" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y_(t) + '" y2="' + Y_(t) + '"/>' +
       '<text x="' + (L - 6) + '" y="' + (Y_(t) + 4) + '" text-anchor="end">' + t + '</text>';
   });
-  var every = n > (isWide() ? 12 : 6) ? Math.ceil(n / (isWide() ? 10 : 5)) : 1, maxI = 0;
+  var cap = Math.max(3, Math.floor(iw / 46)), every = n > cap ? Math.ceil(n / cap) : 1, maxI = 0;
   pts.forEach(function (p, i) { if ((p.y || 0) > (pts[maxI].y || 0)) maxI = i; });
   pts.forEach(function (p, i) {
     var cx = L + slot * i + slot / 2, x = cx - bw / 2, y = Y_(p.y || 0), h = T + ih - y, r = Math.min(4, h, bw / 2);
-    if (i % every === 0 || i === n - 1) s += '<text class="lab" x="' + cx + '" y="' + (H - 7) + '" text-anchor="middle">' + esc(p.x) + '</text>';
+    if ((n - 1 - i) % every === 0) s += '<text class="lab" x="' + cx + '" y="' + (H - 7) + '" text-anchor="middle">' + esc(p.x) + '</text>';
     s += '<rect class="hit" x="' + (L + slot * i) + '" y="' + T + '" width="' + slot + '" height="' + ih + '" tabindex="0" data-tip="' + esc(p.tip || ((p.y || 0) + '|' + p.x)) + '"/>';
     if (h > 0) {
       s += '<path class="col mk" d="M' + x + ' ' + (T + ih) + ' V' + (y + r) + ' Q' + x + ' ' + y + ' ' + (x + r) + ' ' + y +
         ' H' + (x + bw - r) + ' Q' + (x + bw) + ' ' + y + ' ' + (x + bw) + ' ' + (y + r) + ' V' + (T + ih) + ' Z"/>';
     }
-    if ((i === maxI || i === n - 1) && (p.y || 0) > 0) s += '<text class="val" x="' + cx + '" y="' + (y - 5) + '" text-anchor="middle">' + p.y + '</text>';
+    if ((n <= 8 || i === maxI || i === n - 1) && (p.y || 0) > 0) s += '<text class="val" x="' + cx + '" y="' + (y - 5) + '" text-anchor="middle">' + p.y + '</text>';
   });
-  return s + '</svg></div>';
+  return s + '</svg>';
 }
+
+var CHK = { line: lineSvg, col: colSvg };
 
 /* פסים אופקיים. items: [{l, v, ref, tip}] ; max: קצה הסקאלה */
 function hbars(items, max, o) {

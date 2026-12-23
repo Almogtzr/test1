@@ -1270,8 +1270,47 @@ async function rateAll(p, vals) {
     allErrors.push(...s40.errors); await s40.ctx.close();
   }
 
+  sec('התאמה לרוחב המסך (3.15)');
+  {
+    const T42 = build(), s42 = await open({ browser, T: T42 }), p = s42.page;
+    await settle(p);
+    const screens = await p.evaluate(() => {
+      const n = Object.keys(X.byMash).sort((a, b) => X.byMash[b].length - X.byMash[a].length)[0];
+      const o = X.valid.filter(o => o.dn && o.s !== null)[0];
+      return [['home'], ['list'], ['mash'], ['card', { n }], ['obs', { r: o.r }], ['talk', { r: o.r }], ['concl'], ['a11y'], ['form', {}]]
+        .concat(['nat', 'crit', 'dim', 'resp', 'obsv', 'month', 'cmp', 'follow', 'sc', 'boost', 'cohort', 'map', 'mad', 'best'].map(t => ['rep', {}, 'rep', t]))
+        .concat(['alerts', 'reco', 'risk', 'quality', 'log'].map(t => ['care', {}, 'care', t]))
+        .concat(['users', 'reports', 'lists', 'usage', 'sys'].map(t => ['adm', {}, 'adm', t]));
+    });
+    for (const [w, h] of [[390, 844], [820, 1100], [1024, 768], [1366, 768], [1920, 1080], [2560, 1300]]) {
+      await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(200);
+      const bad = [];
+      for (const [v, prm, tk, t] of screens) {
+        await p.evaluate(([v, prm, tk, t]) => { if (tk) ST.tab[tk] = t; if (FORM) FORM.saved = true; go(v, prm || {}, { force: true }); }, [v, prm, tk, t]);
+        await settle(p);
+        const r = await p.evaluate(() => {
+          const m = $('#main'), cs = getComputedStyle(m), rail = $('.rail'), rw = rail && rail.offsetWidth || 0;
+          const mr = m.getBoundingClientRect();
+          const L = mr.left + parseFloat(cs.paddingLeft), R = mr.right - parseFloat(cs.paddingRight);
+          let l = 1e9, r = 0;
+          $$('#main .sheet, #main .ledger, #main .tw, #main .callout').forEach(e => { const b = e.getBoundingClientRect(); if (b.width) { l = Math.min(l, b.left); r = Math.max(r, b.right); } });
+          const ch = $$('#main .chart[data-cf]').some(e => { const s = e.querySelector('svg'), vb = s.viewBox.baseVal; return Math.abs(s.getBoundingClientRect().width / vb.width - 1) > .06; });
+          return { over: document.documentElement.scrollWidth - innerWidth, gap: Math.max(l - L, R - r), out: innerWidth - rw - mr.width, ch };
+        });
+        const nm = v + (t ? '/' + t : '');
+        if (r.over > 1) bad.push(nm + ' גלישה ' + r.over);
+        if (r.gap > 3 || r.out > 20) bad.push(nm + ' שוליים ריקים ' + Math.round(Math.max(r.gap, r.out)));
+        if (r.ch) bad.push(nm + ' תרשים מתוח');
+      }
+      ok(!bad.length, 'רוחב ' + w + ': כל ' + screens.length + ' המסכים ממלאים את הרוחב, בלי גלילה לצד ובלי תרשים מתוח' + (bad.length ? ' — ' + bad.slice(0, 6).join(', ') : ''));
+    }
+    await p.evaluate(() => go('concl', {}, { force: true })); await settle(p);
+    ok(await p.locator('.rail [data-nav].on').count() === 1 && await p.locator('.rail [data-nav="concl"].on').count() === 1, 'התפריט מסמן את "מסקנות" כשנמצאים בו');
+    allErrors.push(...s42.errors); await s42.ctx.close();
+  }
+
   sec('הזרקת קוד');
-  const T2 = build({ obs: 4, edge: false });
+  const T2= build({ obs: 4, edge: false });
   T2.wb.getSheetByName('ניטור תצפיות').getRange(5, 3).setValue('<img src=x onerror="window.__xss=1">');
   T2.wb.getSheetByName('ניטור תצפיות').getRange(5, 13).setValue('"><script>window.__xss=1</scr' + 'ipt>');
   s = await open({ browser, T: T2 }); p = s.page;

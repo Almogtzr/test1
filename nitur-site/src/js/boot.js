@@ -40,8 +40,10 @@ function buildChrome() {
 }
 function afterRender() {
   if (typeof fltPlace === 'function') fltPlace();
+  chartsFit();
   twInit();
   printHead();
+  $$('.tabs').forEach(function (t) { var on = t.querySelector('.on'); if (on && t.scrollWidth > t.clientWidth + 2) t.scrollLeft += on.getBoundingClientRect().left + on.offsetWidth / 2 - t.getBoundingClientRect().left - t.clientWidth / 2; });
   if (ST.view === 'form' && typeof updSteps === 'function') updSteps();
   if (!X) return;
   var crit = X.alerts.filter(function (a) { return a.sev === 1; }).length;
@@ -249,6 +251,7 @@ window.addEventListener('resize', function () {
     var w = isWide();
     if (_wide !== null && w !== _wide && D && ST.view !== 'form' && !_dlg) render();
     _wide = w;
+    chartsFit();
   }, 150);
 });
 _wide = isWide();
