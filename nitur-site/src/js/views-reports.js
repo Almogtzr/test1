@@ -7,7 +7,7 @@ function tabs(group, items) {
       (t[2] ? '<span class="n">' + t[2] + '</span>' : '') + '</button>';
   }).join('') + '</div>';
 }
-ACT.tab = function (el) { ST.tab[el.dataset.g] = el.dataset.t; render(); };
+ACT.tab = function (el) { ST.tab[el.dataset.g] = el.dataset.t; render(); enter(); };
 function critCols() {
   return D.cfg.criteria.map(function (c, i) {
     return { k: 'ca' + i, t: c.label, n: 1, v: function (r) { return r.ca[i]; }, f: function (r) { return crCell(r.ca[i]); } };
@@ -20,17 +20,16 @@ function seg(ch, cur, items) {
 }
 
 VIEWS.rep = function () {
-  var hasMad = X.valid.some(isMadmach);
-  var T = [['nat', 'תמונת מצב'], ['crit', 'קריטריונים'], ['dim', 'פילוחים']];
-  if (X.universe.length) T.push(['resp', 'אחריות']);
-  T.push(['obsv', 'מתצפתים'], ['month', 'חודש אחר חודש'], ['cmp', 'השוואת תקופות'], ['follow', 'מעקב שיפור'], ['sc', 'בתי ספר'], ['boost', 'מתגברות'], ['cohort', 'מחזורים'], ['map', 'מפה']);
-  if (hasMad || mashNames().some(isMadTrack)) T.push(['mad', 'מדמ"ח']);
-  T.push(['best', 'שיטות מוצלחות']);
-  if (!T.some(function (t) { return t[0] === ST.tab.rep; })) ST.tab.rep = 'nat';
-  var h = ph('דוחות', D.user.seesAll ? '' : 'הדוחות מחושבים מהתצפיות שבתחום ההרשאה שלך.',
-    '<button type="button" class="btn no-print" data-act="print">' + ic('print') + 'הדפסה</button>') + tabs('rep', T);
-  if (!X.valid.length && ST.tab.rep !== 'best') return h + '<div class="sheet"><div class="empty"><b>אין עדיין נתונים לדוחות</b>הדוחות יתמלאו כשיוזנו תצפיות.</div></div>';
-  return h + REP[ST.tab.rep]();
+  var L = repList(), t = ST.tab.rep;
+  if (t !== 'hub' && L.indexOf(t) === -1) t = ST.tab.rep = 'nat';
+  var lead = D.user.seesAll ? '' : 'הדוחות מחושבים מהתצפיות שבתחום ההרשאה שלך.', none = !X.valid.length && t !== 'best';
+  if (t === 'hub') return ph('דוחות', lead) + (none && !D.obs.length ? '<div class="sheet"><div class="empty"><b>אין עדיין נתונים לדוחות</b>הדוחות יתמלאו כשיוזנו תצפיות.</div></div>' : repHub(L));
+  var same_ = L.filter(function (x) { return REPS[x][2] === REPS[t][2]; });
+  var h = '<button type="button" class="back no-print" data-act="tab" data-g="rep" data-t="hub">' + ic('back') + 'לכל הדוחות</button>' + ph('דוחות', lead,
+    '<button type="button" class="btn no-print" data-act="print">' + ic('print') + 'הדפסה</button>') + tabs('rep', same_.map(function (x) { return [x, REPS[x][0]]; }));
+  if (none) return h + '<div class="sheet"><div class="empty"><b>אין עדיין נתונים לדוחות</b>הדוחות יתמלאו כשיוזנו תצפיות.</div></div>';
+  var body = REP[t]();
+  return h + sayHtml(t) + body;
 };
 var REP = {};
 
@@ -59,9 +58,9 @@ REP.nat = function () {
       { k: 'share', t: 'תרומה לציון', n: 1, f: function (r) { return f1(r.share); } }
     ], rows, { foot: '<tr><td>סך הכל</td><td class="n"></td><td class="n"></td><td class="n"></td><td class="n">100%</td><td class="n">' + (full ? f1(total) : '—') + '</td></tr>' }) + '</div>';
 
-  h += '<div class="cols c2"><div class="sheet"><div class="hd"><h2>התפלגות הציונים</h2></div><div class="bd">' + histogram(X.valid) + '</div></div>' +
+  h += '<div class="cols c2"><div class="sheet"><div class="hd"><h2>התפלגות הציונים</h2><span class="note">לחיצה על עמודה פותחת את התצפיות</span></div><div class="bd">' + histogram(X.valid) + '</div></div>' +
     '<div class="sheet"><div class="hd"><h2>ממוצע הציונים לפי חודש</h2></div><div class="bd">' +
-    lineChart(mon.map(function (m) { return { x: monthShort(m.key), y: m.avg, tip: f1(m.avg) + '|' + monthLabel(m.key) + '|' + m.n + ' תצפיות' }; }), { thr: cfg.low, area: true, label: 'ממוצע הציונים לפי חודש', w: isWide() ? 500 : 350, h: 190 }) + '</div></div></div>';
+    lineChart(mon.map(function (m) { return { x: monthShort(m.key), y: m.avg, tip: f1(m.avg) + '|' + monthLabel(m.key) + '|' + m.n + ' תצפיות', go: goMon(m.key) }; }), { thr: cfg.low, area: true, label: 'ממוצע הציונים לפי חודש', w: isWide() ? 500 : 350, h: 190 }) + '</div></div></div>';
   return h;
 };
 
@@ -166,7 +165,7 @@ REP.month = function () {
   if (asc.length >= 2) {
     minis = '<div class="sheet"><div class="hd"><h2>מגמת כל קריטריון</h2><span class="note">ממוצע חודשי, סולם 1 עד 5. האם אנחנו משתפרים, ובאיזה ממד.</span></div><div class="bd"><div class="minis">' +
       cfg.criteria.map(function (c, i) {
-        var pts = asc.map(function (m) { return { x: monthShort(m.key), y: m.ca[i] === null ? null : Math.round(m.ca[i] * 100) / 100, tip: f2(m.ca[i]) + '|' + c.label + '|' + monthLabel(m.key) }; });
+        var pts = asc.map(function (m) { return { x: monthShort(m.key), y: m.ca[i] === null ? null : Math.round(m.ca[i] * 100) / 100, tip: f2(m.ca[i]) + '|' + c.label + '|' + monthLabel(m.key), go: goMon(m.key) }; });
         var first = null, last = null;
         pts.forEach(function (p) { if (p.y !== null) { if (first === null) first = p.y; last = p.y; } });
         var d = (first !== null && last !== null) ? Math.round((last - first) * 100) / 100 : null;
@@ -293,7 +292,7 @@ function jointHtml() {
 
 /* ---------- ספריית שיטות מוצלחות ---------- */
 REP.best = function () {
-  if (!ST.best) { loadBest(); return '<div class="sheet"><div class="spin">טוען את הספרייה…</div></div>'; }
+  if (!ST.best) { loadBest(); return '<div class="sheet">' + skel('list', 'טוען את הספרייה…') + '</div>'; }
   if (ST.best.err) return '<div class="sheet"><div class="empty"><b>הספרייה לא נטענה</b>' + esc(ST.best.err) + '</div></div>';
   var all = ST.best.list, F = ST.bestF || (ST.bestF = { c: '', q: '' });
   var q = norm(F.q).toLowerCase();
@@ -389,15 +388,15 @@ REP.crit = function () {
       rows, { sort: { k: 'n', d: 'd' } }) + '</div>';
 
   // התפלגות הציונים 1–5 בכל קריטריון
-  h += '<div class="sheet"><div class="hd"><h2>התפלגות הציונים בכל קריטריון</h2><span class="note">איזה חלק מהתצפיות קיבל 1, 2, 3, 4 או 5</span></div><div class="bd">' +
+  h += '<div class="sheet"><div class="hd"><h2>התפלגות הציונים בכל קריטריון</h2><span class="note">לחיצה על צבע פותחת את התצפיות</span></div><div class="bd">' +
     '<div class="stack-legend">' + [1, 2, 3, 4, 5].map(function (k) { return '<span><i class="s' + k + '"></i>' + k + '</span>'; }).join('') + '</div>' +
     cr.map(function (c, i) {
       var cnt = [0, 0, 0, 0, 0, 0], n = 0;
       list.forEach(function (o) { var v = o.c[i]; if (typeof v === 'number' && v >= 1 && v <= 5) { cnt[v]++; n++; } });
       if (!n) return '';
-      return '<div class="stack-row"><span class="l">' + esc(c.label) + '</span><div class="stack" role="img" aria-label="' + esc(c.label) + ': ' +
+      return '<div class="stack-row"><span class="l">' + esc(c.label) + '</span><div class="stack" role="group" aria-label="' + esc(c.label) + ': ' +
         [1, 2, 3, 4, 5].map(function (k) { return k + ' — ' + Math.round(cnt[k] / n * 100) + '%'; }).join(', ') + '">' +
-        [1, 2, 3, 4, 5].map(function (k) { var w = cnt[k] / n * 100; return w ? '<i class="s' + k + '" style="width:' + w.toFixed(1) + '%" title="' + k + ': ' + Math.round(w) + '%">' + (w >= 9 ? Math.round(w) + '%' : '') + '</i>' : ''; }).join('') +
+        [1, 2, 3, 4, 5].map(function (k) { var w = cnt[k] / n * 100; return w ? '<i class="s' + k + '" style="width:' + w.toFixed(1) + '%" title="' + k + ': ' + Math.round(w) + '%" role="button" tabindex="0" aria-label="' + esc(c.label) + ', ציון ' + k + ': ' + nObs(cnt[k]) + '" data-act="listX" data-x="cr:' + i + '-' + k + '" data-t="' + esc(c.label) + ': ' + k + '"' + (per === 'all' ? '' : ' data-when="' + per + '"') + '>' + (w >= 9 ? Math.round(w) + '%' : '') + '</i>' : ''; }).join('') +
         '</div><span class="v">' + f2(all.ca[i]) + '</span></div>';
     }).join('') + '</div></div>';
   return h;
@@ -633,7 +632,7 @@ REP.cohort = function () {
   });
   var minis = '<div class="sheet"><div class="hd"><h2>ממוצע חודשי לפי מחזור</h2><span class="note">האם כל מחזור משתפר לאורך הזמן</span></div><div class="bd"><div class="minis">' +
     series.map(function (r) {
-      var pts = keys.map(function (k, i) { var p = r.m[i]; return { x: monthShort(k), y: p ? p.y : null, tip: p ? f1(p.y) + '|מחזור ' + r.key + '|' + monthLabel(k) + ' · ' + p.n + ' תצפיות' : '' }; });
+      var pts = keys.map(function (k, i) { var p = r.m[i]; return { x: monthShort(k), y: p ? p.y : null, tip: p ? f1(p.y) + '|מחזור ' + r.key + '|' + monthLabel(k) + ' · ' + p.n + ' תצפיות' : '', go: goMon(k, ' data-mc="' + esc(r.key) + '"') }; });
       return '<div><h3>מחזור ' + esc(r.key) + '</h3><div class="muted">' + r.n + ' תצפיות · ממוצע ' + f1(r.avg) + (r.delta === null ? '' : ' · מתחילת התקופה ' + sg(r.delta)) + '</div>' +
         lineChart(pts, { thr: cfg.low, w: 330, h: 150, label: 'מגמת מחזור ' + r.key }) + '</div>';
     }).join('') + '</div></div></div>';

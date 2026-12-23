@@ -25,7 +25,7 @@ function loadUsers() {
 }
 ADM.users = function () {
   if (ST.users === null) loadUsers();
-  if (ST.users === null || ST.users === 'loading') return '<div class="sheet"><div class="spin">טוען משתמשים…</div></div>';
+  if (ST.users === null || ST.users === 'loading') return '<div class="sheet">' + skel('list', 'טוען משתמשים…') + '</div>';
   if (ST.users.err) return '<div class="sheet"><div class="empty"><b>הרשימה לא נטענה</b>' + esc(ST.users.err) + '</div></div>';
   var U = ST.users.users;
   var h = '<div class="bar"><button type="button" class="btn pri" data-act="userEdit" data-email="">' + ic('plus') + 'הוסף משתמש</button>' +
@@ -144,7 +144,7 @@ ACT.sysPres = function (el) {
 /* ---------- אוטומציות ---------- */
 function autoHtml() {
   var A = ST.auto;
-  if (!A) { loadAuto(); return '<div class="sheet"><div class="hd"><h2>אוטומציות</h2></div><div class="bd"><div class="spin">טוען…</div></div></div>'; }
+  if (!A) { loadAuto(); return '<div class="sheet"><div class="hd"><h2>אוטומציות</h2></div><div class="bd">' + skel('para', 'טוען…') + '</div></div>'; }
   if (A.err) return '<div class="sheet"><div class="hd"><h2>אוטומציות</h2></div><div class="bd"><div class="muted">' + esc(A.err) + '</div></div></div>';
   var on = A.jobs.every(function (j) { return j.on; }), some = A.jobs.some(function (j) { return j.on; });
   var h = '<div class="sheet"><div class="hd"><h2>אוטומציות</h2><span class="note">רצות בחשבון שלך, גם כשהאתר סגור</span><span class="sp"></span>' +
@@ -247,7 +247,7 @@ ACT.updRollback = function () {
    משמשים להתראה על ציון נמוך פעמיים ברצף ולסיכום השבועי האישי. */
 function mnMailHtml() {
   var M = ST.mnmail;
-  if (!M) { loadMnMail(); return '<div class="sheet"><div class="hd"><h2>המיילים של המנה"דים</h2></div><div class="bd"><div class="spin">טוען…</div></div></div>'; }
+  if (!M) { loadMnMail(); return '<div class="sheet"><div class="hd"><h2>המיילים של המנה"דים</h2></div><div class="bd">' + skel('para', 'טוען…') + '</div></div>'; }
   if (M.err) return '<div class="sheet"><div class="hd"><h2>המיילים של המנה"דים</h2></div><div class="bd"><div class="muted">' + esc(M.err) + '</div></div></div>';
   var filled = M.list.filter(function (x) { return x.email; }).length;
   return '<div class="sheet"><div class="hd"><h2>המיילים של המנה"דים</h2><span class="note">' + filled + ' מתוך ' + M.list.length + ' · לסיכום השבועי האישי ולהתראה על ציון נמוך פעמיים ברצף</span></div>' +
@@ -362,9 +362,9 @@ ADM.usage = function () {
   if (!U) {
     ST.usage = 'loading';
     call('apiUsage').then(function (r) { ST.usage = r; if (ST.view === 'adm') render(); }).catch(function (e) { ST.usage = { err: cleanErr(e) }; if (ST.view === 'adm') render(); });
-    return '<div class="sheet"><div class="bd"><div class="spin">טוען…</div></div></div>';
+    return '<div class="sheet"><div class="bd">' + skel('para', 'טוען…') + '</div></div>';
   }
-  if (U === 'loading') return '<div class="sheet"><div class="bd"><div class="spin">טוען…</div></div></div>';
+  if (U === 'loading') return '<div class="sheet"><div class="bd">' + skel('para', 'טוען…') + '</div></div>';
   if (U.err) return '<div class="sheet"><div class="empty">' + esc(U.err) + '</div></div>';
   var cut = new Date(toD(D.today).getTime() - 29 * 86400000), cutK = cut.getFullYear() + '-' + ('0' + (cut.getMonth() + 1)).slice(-2) + '-' + ('0' + cut.getDate()).slice(-2);
   var days = U.days.filter(function (d) { return d.d >= cutK; });
@@ -423,7 +423,7 @@ var REP_KIND_CLS = { 'תקלה': 'red', 'הצעה לשיפור': 'blue', 'שגי
 var REP_ST_CLS = { 'חדש': 'yellow', 'בטיפול': 'blue', 'טופל': 'green', 'לא יטופל': 'plain' };
 ADM.reports = function () {
   var R = ST.reports;
-  if (!R || R === 'loading') return '<div class="sheet"><div class="bd"><div class="spin">טוען…</div></div></div>';
+  if (!R || R === 'loading') return '<div class="sheet"><div class="bd">' + skel('para', 'טוען…') + '</div></div>';
   if (R.err) return '<div class="sheet"><div class="empty">' + esc(R.err) + '</div></div>';
   var F = ST.repF || (ST.repF = { st: 'open', k: '' });
   var list = R.items.filter(function (x) {

@@ -19,11 +19,12 @@ function buildChrome() {
   if (u.canWrite) rail += '<button type="button" class="new" data-act="newObs">' + ic('plus') + 'תצפית חדשה</button>';
   navItems().forEach(function (n) {
     if (n[0] === 'adm') rail += '<div class="gap"></div>';
-    rail += '<button type="button" data-nav="' + n[0] + '" data-act="go" data-v="' + n[0] + '">' + ic(n[2]) + '<span>' + esc(n[1]) + '</span>' + (n[0] === 'care' ? '<span class="n" id="railN" hidden></span>' : '') + '</button>';
+    rail += '<button type="button" data-nav="' + n[0] + '" data-act="' + (n[0] === 'rep' ? 'repHub' : 'go') + '" data-v="' + n[0] + '">' + ic(n[2]) + '<span>' + esc(n[1]) + '</span>' + (n[0] === 'care' ? '<span class="n" id="railN" hidden></span>' : '') + '</button>';
   });
   rail += '</nav><div class="me"><b title="' + esc(u.email) + '">' + esc(who) + '</b>' + esc(u.role) + (u.role === 'מנה"ד מחוזי' && u.scope ? ', ' + esc(u.scope) : '') +
     '<br><button type="button" data-act="refresh">רענן נתונים</button>' +
     (u.via === 'code' ? ' · <button type="button" data-act="logout">יציאה</button>' : '') +
+    '<br><button type="button" data-act="tour">סיור קצר במערכת</button>' +
     '<br><button type="button" data-act="reportOpen">דיווח על תקלה / הצעה</button>' +
     '<br><button type="button" data-act="go" data-v="a11y">הצהרת נגישות</button>' +
     '<br><button type="button" class="theme-t" data-act="theme" aria-pressed="' + isDark() + '">' + ic(isDark() ? 'sun' : 'moon') + (isDark() ? 'מצב בהיר' : 'מצב כהה') + '</button></div>';
@@ -40,7 +41,8 @@ function buildChrome() {
   $('#tabbar').innerHTML = tb;
 }
 function afterRender() {
-  if (typeof fltPlace === 'function') { fltPlace(); cpPlace(); }
+  if (ST.view !== 'obs') ST.done = null;
+  if (typeof fltPlace === 'function') { fltPlace(); cpPlace(); colPlace(); imgPlace(); thumbPlace(); }
   chartsFit();
   twInit();
   printHead();
@@ -62,10 +64,11 @@ ACT.moreMenu = function () {
   if (D.user.isAdmin) rows.push(['adm', 'ניהול', 'משתמשים, סנכרון שיוך, מצגת']);
   openDlg({
     title: 'עוד',
-    html: '<div class="opts">' + rows.map(function (r) { return '<button type="button" class="opt" data-act="go" data-v="' + r[0] + '"><b>' + esc(r[1]) + '</b><span>' + esc(r[2]) + '</span></button>'; }).join('') +
+    html: '<div class="opts">' + rows.map(function (r) { return '<button type="button" class="opt" data-act="' + (r[0] === 'rep' ? 'repHub' : 'go') + '" data-v="' + r[0] + '"><b>' + esc(r[1]) + '</b><span>' + esc(r[2]) + '</span></button>'; }).join('') +
       '<button type="button" class="opt" data-act="refresh"><b>רענן נתונים</b><span>טוען מחדש מהגיליון</span></button>' +
       (D.user.via === 'code' ? '<button type="button" class="opt" data-act="logout"><b>יציאה</b><span>' + esc(D.user.email) + '</span></button>' : '') +
       '<button type="button" class="opt" data-act="reportOpen"><b>דיווח על תקלה / הצעה לשיפור</b><span>נשלח ישירות למנהל המערכת</span></button>' +
+      '<button type="button" class="opt" data-act="tour"><b>סיור קצר במערכת</b><span>ארבעה צעדים, פחות מדקה</span></button>' +
       '<button type="button" class="opt" data-act="appHow"><b>התקנה כאפליקציה</b><span>אייקון במסך הבית של הטלפון</span></button>' +
       '<button type="button" class="opt" data-act="theme" aria-pressed="' + isDark() + '"><b>' + (isDark() ? 'מצב בהיר' : 'מצב כהה') + '</b><span>' + (isDark() ? 'חזרה לרקע לבן' : 'רקע כהה, נוח בערב ובחושך') + '</span></button>' +
       '<button type="button" class="opt" data-act="go" data-v="a11y"><b>הצהרת נגישות</b><span>נגישות האתר ופנייה בנושא</span></button></div>' +
@@ -206,7 +209,7 @@ function start() {
     showApp(); here(true);
     document.body.classList.add('stale');
   } else {
-    showGate('מתחבר…');
+    showGate(gateLoad());
   }
   call('apiInit').then(function (res) {
     document.body.classList.remove('stale');
@@ -214,7 +217,7 @@ function start() {
     var same = fromSnap && D && D.fromSnap && D.stamp === res.stamp && D.user.email === res.user.email;
     applyData(res);
     call('apiPing', isWide() ? 'w' : 'm').catch(function () { });
-    if (!fromSnap) { showApp(); here(false); }
+    if (!fromSnap) { showApp(); here(false); tourMaybe(); }
     else if (!same) {
       // הגיעו נתונים חדשים: מציירים מחדש, אבל לא באמצע טופס או חלון
       buildChrome();
@@ -300,6 +303,9 @@ function appTipHtml() {
 function printHead() {
   var el = document.getElementById('printHead');
   if (!el || !D) return;
+  // לדף הסיכום יש כותרת משלו
+  el.className = ST.view === 'sum' ? '' : 'print-head print-only';
+  if (ST.view === 'sum') { el.innerHTML = ''; return; }
   var h1 = $('#main h1, #main .name');
   var title = h1 ? h1.textContent.trim() : '';
   var tab = $('#main .tabs button.on');

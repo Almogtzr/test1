@@ -322,7 +322,7 @@ VIEWS.form = function () {
       '<div class="w">' + (sub ? esc(sub) + ' · ' : '') + 'משקל ' + Math.round(c.weight * 100) + '%' +
       (prevScore(i) !== null ? ' · <span class="prev-sc" title="הציון בתצפית הקודמת">בפעם הקודמת: <b>' + prevScore(i) + '</b></span>' : '') + '</div>' +
       '<div class="rate" role="group" aria-label="' + esc(c.label) + '">';
-    for (var k = 1; k <= 5; k++) h += '<button type="button" class="rv' + k + (v === k ? ' on' : '') + '" data-act="fRate" data-i="' + i + '" data-val="' + k + '" aria-pressed="' + (v === k) + '">' + k + '</button>';
+    for (var k = 1; k <= 5; k++) h += '<button type="button" class="rv' + k + (v === k ? ' on' : '') + '" data-act="fRate" data-i="' + i + '" data-val="' + k + '" aria-pressed="' + (v === k) + '"' + (prevScore(i) === k ? ' data-was="1" aria-label="' + k + ', הציון בפעם הקודמת"' : '') + '>' + k + '</button>';
     h += '<button type="button" class="na' + (v === '-' ? ' on' : '') + '" data-act="fRate" data-i="' + i + '" data-val="-" aria-pressed="' + (v === '-') + '">לא נצפה</button></div>';
     h += '<div class="rate-ends" aria-hidden="true"><span>1 · חלש</span><span>5 · מצוין</span></div>';
     h += rubricHtml(c, i, v);
@@ -342,13 +342,14 @@ VIEWS.form = function () {
     cfg.feedback.map(function (x) { return '<button type="button" class="' + (f.feedback === x ? 'on' : '') + '" data-act="fSeg" data-k="feedback" data-val="' + esc(x) + '" aria-pressed="' + (f.feedback === x) + '">' + esc(x) + '</button>'; }).join('') + '</div></div>';
   h += '<div class="g2"><div class="fld"><label for="fFbDate">תאריך שיחת המשוב <span class="opt">רשות</span></label><input id="fFbDate" class="in" type="date" data-f="fbDate" value="' + esc(f.fbDate) + '" max="' + esc(D.today) + '"></div></div>';
   h += '<div class="fld tone c"><label for="fGoals">יעדים שסוכמו עם המש"קית <span class="opt">יוצגו בתצפית הבאה עליה</span></label><textarea id="fGoals" class="in" data-f="goals" placeholder="1–2 יעדים ממוקדים לתקופה הקרובה">' + esc(f.goals) + '</textarea></div>';
-  h += '</div></div></div>';
+  h += '</div></div>';
+  h += '<div class="pv-row"><p>רוצה לראות איך המשוב ייראה אצל המש"קית לפני ההגשה?</p><button type="button" class="btn" data-act="fPreview">' + ic('eye') + 'תצוגה מקדימה</button></div></div>';
 
   var dis = FORM.saving ? ' disabled' : '';
   h += '<div class="savebar" role="region" aria-label="שמירה והגשה"><div class="gauge" id="fGauge" aria-hidden="true">' + gaugeSvg() + '</div><div class="s"><div id="fScore">' + scoreBar() + '</div><div class="miss-line" id="fMissing" aria-live="polite"></div>' +
     '<div class="auto-st" id="fAuto" role="status" aria-live="polite">' + autoLine() + '</div></div>' +
     '<div class="cbs" id="fBars" role="group" aria-label="הציון בכל קריטריון">' + critBars() + '</div>' +
-    '<div class="sb-btns"><button type="button" class="btn" data-act="fCancel"' + dis + '>ביטול</button>' +
+    '<button type="button" class="btn sb-pv" data-act="fPreview">' + ic('eye') + 'תצוגה מקדימה</button><div class="sb-btns"><button type="button" class="btn" data-act="fCancel"' + dis + '>ביטול</button>' +
     (FORM.wasDone
       ? '<button type="button" class="btn pri" data-act="fSave" data-fin="1"' + dis + '>שמור שינויים</button>'
       : '<button type="button" class="btn pri" data-act="fSave" data-fin="1"' + dis + '>הגש תצפית</button>') +
@@ -607,6 +608,7 @@ function formSend(finish, force) {
     lsDel(DRAFT_KEY);
     FORM.saved = true;
     recompute();
+    ST.done = finish && o.dn && !FORM.wasDone ? o.r : null;
     go('obs', { r: o.r });
     toast(o.dn ? (res.isNew || !payload.row ? 'התצפית נשמרה והסתיימה' : 'השינויים נשמרו') : 'הטיוטה נשמרה');
   }).catch(function (e) {
@@ -644,7 +646,7 @@ function followPanel(f) {
   var h = '<div class="sheet follow focus"><div class="hd"><h2>🎯 מה לבדוק היום</h2>' +
     '<span class="note">לפי התצפית הקודמת: ' + fmtD(p.d) + ' · ' + esc(ago(p.d)) + (p.ob ? ' · ' + esc(p.ob) : '') + '</span><span class="sp"></span>' +
     scHtml(p.s, { miss: p.sm }) + '</div><div class="bd">';
-  if (!x) h += '<div class="spin">טוען את המשוב מהתצפית הקודמת…</div>';
+  if (!x) h += skel('para', 'טוען את המשוב מהתצפית הקודמת…');
   else if (x.err) h += '<div class="muted">' + esc(x.err) + '</div>';
   else {
     var imp = x.improve && x.improve !== '-' ? x.improve : '', goals = x.goals || '';
@@ -784,8 +786,9 @@ function gaugeState() {
   var s = calcScore(FORM.f.scores), has = !s.miss && s.v !== null;
   return { p: has ? s.v : s.n / D.cfg.criteria.length * 100, cls: 'gv ' + (!has ? 'wait' : s.v < D.cfg.low ? 'low' : s.v >= 85 ? 'high' : 'mid') };
 }
-function gaugeSvg() {
-  var g = gaugeState(), a = Math.PI * (1 - D.cfg.low / 100);
+function gaugeSvg(g) {
+  g = g || gaugeState();
+  var a = Math.PI * (1 - D.cfg.low / 100);
   return '<svg viewBox="0 0 220 118" class="' + g.cls + '"><path class="g-bg" d="M18 110A92 92 0 0 1 202 110"/>' +
     '<path class="g-v" pathLength="100" style="stroke-dasharray:' + g.p.toFixed(1) + ' 200" d="M18 110A92 92 0 0 1 202 110"/>' +
     '<path class="g-t" d="M' + [79, 105].map(function (r) { return (110 + r * Math.cos(a)).toFixed(1) + ' ' + (110 - r * Math.sin(a)).toFixed(1); }).join('L') + '"/></svg>';

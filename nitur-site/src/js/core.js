@@ -9,7 +9,7 @@ var ST = {
   sort: {},
   list: { q: '', ra: '', pl: '', sh: '', st: '', when: '', ob: '', limit: 50 },
   mash: { q: '', ra: '', who: '', st: '', limit: 60 },
-  tab: { rep: 'nat', care: 'alerts', adm: 'users' },
+  tab: { rep: 'hub', care: 'alerts', adm: 'users' },
   rep: { dim: 'ra', resp: 'mn', role: '' },
   reco: { who: '' },
   log: null, users: null
@@ -89,6 +89,12 @@ var IC = {
   check: '<path d="M5 12.500l4.5 4.500L19 7.5"/>',
   dl: '<path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.500M5 20h14"/>',
   doc: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/>',
+  pin: '<path d="M12 21s-6.500-6-6.500-11a6.500 6.500 0 0 1 13 0c0 5-6.500 11-6.500 11z"/><circle cx="12" cy="10" r="2.300"/>',
+  filter: '<path d="M4 6h16M7 12h10M10 18h4"/>',
+  grid: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
+  cols: '<rect x="4" y="5" width="16" height="14" rx="1.5"/><path d="M9.5 5v14M14.5 5v14"/>',
+  cmp: '<rect x="4" y="5" width="6.5" height="14" rx="1.5"/><rect x="13.5" y="5" width="6.5" height="14" rx="1.5"/><path d="M7.2 12v3M16.800 9v6"/>',
+  img: '<rect x="4" y="5" width="16" height="14" rx="1.5"/><path d="M4 16l4.5-4.5 4 4 2.5-2.500L20 18"/><circle cx="15.500" cy="9" r="1.300"/>',
   ext: '<path d="M14 5h5v5M19 5l-8 8"/><path d="M18 14v5H5V6h5"/>'
 };
 function ic(n) {
@@ -161,7 +167,7 @@ function openDlg(o) {
   if (_dlg) closeDlg(null);
   var ov = document.createElement('div');
   ov.className = 'ov';
-  ov.innerHTML = '<div class="dlg" role="dialog" aria-modal="true" aria-label="' + esc(o.title) + '">' +
+  ov.innerHTML = '<div class="dlg' + (o.cls ? ' ' + o.cls : '') + '" role="dialog" aria-modal="true" aria-label="' + esc(o.title) + '">' +
     '<div class="dh"><h2>' + esc(o.title) + '</h2><button type="button" data-act="dlgClose" aria-label="סגור">' + ic('x') + '</button></div>' +
     (o.html || '') + '</div>';
   ov.addEventListener('mousedown', function (ev) { if (ev.target === ov) closeDlg(null); });
@@ -254,13 +260,14 @@ function tblSort(id, cols, rows, o) {
       });
     }
   }
-  TBLS.push({ id: id, cols: cols, data: data });
+  TBLS.push({ id: id, cols: colsVis(id, cols), all: cols, data: data, pick: cols.length >= 6 && !o.foot });
   return data;
 }
 function table(id, cols, rows, o) {
   o = o || {};
   var data = tblSort(id, cols, rows, o), s = ST.sort[id] || o.sort || null, no = TBLS.length - 1;
-  cols = cols.filter(function (c) { return !c.only; });
+  cols = TBLS[no].cols.filter(function (c) { return !c.only; });
+  if (o.foot) cols = TBLS[no].all;
   var lim = o.limit || data.length;
   var h = '<div class="twrap" data-tbl="' + no + '"><div class="tw"><table class="t"><thead><tr>';
   cols.forEach(function (c) {
@@ -319,6 +326,7 @@ function go(view, p, o) {
   if (ST.view === 'form' && view !== 'form' && typeof formLeave === 'function') formLeave();
   ST.view = view; ST.p = p || {};
   render();
+  enter(o && o.dir);
   window.scrollTo(0, 0);
   var m = document.getElementById('main');
   if (m && !(o && o.keepFocus)) { try { m.focus({ preventScroll: true }); } catch (e) {} }
@@ -334,7 +342,7 @@ ACT.go = function (el) {
 
 function render() {
   var m = $('#main');
-  var top = { home: 'home', form: 'form', list: 'list', obs: 'list', mash: 'mash', card: 'mash', rep: 'rep', concl: 'concl', talk: 'list', care: 'care', adm: 'adm', a11y: '' }[ST.view];
+  var top = { home: 'home', form: 'form', list: 'list', obs: 'list', mash: 'mash', card: 'mash', sum: 'mash', rep: 'rep', concl: 'concl', talk: 'list', care: 'care', adm: 'adm', a11y: '' }[ST.view];
   $$('[data-nav]').forEach(function (b) { b.classList.toggle('on', b.dataset.nav === top); });
   var f = VIEWS[ST.view] || VIEWS.home;
   TBLS = [];
@@ -357,7 +365,7 @@ document.addEventListener('click', function (ev) {
 document.addEventListener('keydown', function (ev) {
   if (ev.key !== 'Enter' && ev.key !== ' ') return;
   var el = ev.target;
-  if (el.matches && el.matches('th[data-act],tr[data-act]')) { ev.preventDefault(); el.click(); }
+  if (el.matches && el.matches('th[data-act],tr[data-act],svg [data-act],.stack [data-act]')) { ev.preventDefault(); el.click(); }
 });
 document.addEventListener('change', function (ev) {
   var el = ev.target;

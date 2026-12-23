@@ -127,7 +127,7 @@ CARE.log = function () {
     call('apiLog').then(function (rows) { ST.log = rows; if (ST.view === 'care') render(); })
       .catch(function (e) { ST.log = { err: cleanErr(e) }; if (ST.view === 'care') render(); });
   }
-  if (ST.log === 'loading') return '<div class="sheet"><div class="spin">טוען את היומן…</div></div>';
+  if (ST.log === 'loading') return '<div class="sheet">' + skel('list', 'טוען את היומן…') + '</div>';
   if (ST.log.err) return '<div class="sheet"><div class="empty"><b>היומן לא נטען</b>' + esc(ST.log.err) + '</div></div>';
   return '<div class="bar no-print"><button type="button" class="btn sm" data-act="logReload">' + ic('refresh') + 'טען מחדש</button><span class="cnt">' + ST.log.length + ' הרשומות האחרונות</span></div>' +
     '<div class="sheet">' + table('log', [

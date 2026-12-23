@@ -50,11 +50,12 @@ function heroArt() {
     '<path class="hb-a" d="M40 240Q600 -188 1160 240"/><path class="hb-g" d="M40 240Q190 125 340 72"/><path class="hb-r" d="M0 252H1200"/></svg>';
 }
 function hero(first) {
-  var intro = _heroIn ? '' : ' intro'; _heroIn = true;
+  var intro = _heroIn ? '' : ' intro', todo = D.obs.length ? greetHtml() : ''; _heroIn = true;
   return '<section class="hero' + intro + '">' + heroArt() +
     '<div class="hero-t"><h1>ניטור תצפיות</h1>' +
-    '<p class="hello">' + (first ? 'שלום, <b>' + esc(first) + '</b> · ' : '') + esc(todayLine()) + '</p>' +
-    '<p class="lead">' + scopeLine() + '</p></div>' +
+    '<p class="hello">' + dayPart(new Date().getHours()) + (first ? ', <b>' + esc(first) + '</b>' : '') + '</p>' +
+    (todo ? '<p class="todo">' + todo + '</p>' : '') +
+    '<p class="lead">' + esc(todayLine()) + '<br>' + scopeLine() + '</p></div>' +
     (D.user.canWrite ? '<div class="hero-a"><button type="button" class="btn pri lg" data-act="newObs">' + ic('plus') + 'תצפית חדשה</button>' +
       '<button type="button" class="btn lg" data-act="go" data-v="list">' + ic('list') + 'כל התצפיות</button></div>' : '') +
     '</section>';
@@ -74,7 +75,7 @@ VIEWS.home = function () {
   h += hero(first);
   h += resumeCardHtml();
   h += appTipHtml();
-  if (D.obs.length) h += insightsHtml();
+  if (D.obs.length && isWide()) h += insightsHtml();
 
   if (!D.obs.length) {
     return h + '<div class="sheet"><div class="empty"><b>עוד אין כאן תצפיות</b>' +
@@ -104,13 +105,13 @@ VIEWS.home = function () {
     (dlt === null ? 'מתוך 100' : (sg(dlt) + ' לעומת החודש הקודם')) + '</div></div>');
   cells.push('<button type="button" class="cell" data-act="listFilter" data-st="low"><div class="k">ציונים מתחת ל-' + cfg.low + '</div><div class="v">' + nat.low + '</div><div class="f">' + (nat.cnt ? Math.round(nat.low / nat.cnt * 100) + '% מהתצפיות' : '&nbsp;') + '</div></button>');
   cells.push('<button type="button" class="cell" data-act="go" data-v="mash"><div class="k">מש"קיות שנצפו</div><div class="v">' + nat.mash + '</div><div class="f">לרשימת המש"קיות</div></button>');
-  h += '<div class="ledger" style="--n:' + cells.length + '">' + cells.join('') + '</div>';
+  var ledger = '<div class="ledger" style="--n:' + cells.length + '">' + cells.join('') + '</div>';
 
   // מגמה: גרף אחד, עם מעבר בין ממוצע לכמות
   var mode = ST.homeChart || 'avg';
   var chart = mode === 'avg'
-    ? lineChart(mon.map(function (m) { return { x: monthShort(m.key), y: m.avg, tip: f1(m.avg) + '|' + monthLabel(m.key) + '|' + m.n + ' תצפיות' }; }), { thr: cfg.low, area: true, fill: true, label: 'ממוצע הציונים לפי חודש' })
-    : colChart(mon.map(function (m) { return { x: monthShort(m.key), y: m.n, tip: m.n + ' תצפיות|' + monthLabel(m.key) + '|' + m.mash + ' מש"קיות' }; }), { label: 'מספר התצפיות בכל חודש', h: 200, fill: true });
+    ? lineChart(mon.map(function (m) { return { x: monthShort(m.key), y: m.avg, tip: f1(m.avg) + '|' + monthLabel(m.key) + '|' + m.n + ' תצפיות', go: goMon(m.key) }; }), { thr: cfg.low, area: true, fill: true, label: 'ממוצע הציונים לפי חודש' })
+    : colChart(mon.map(function (m) { return { x: monthShort(m.key), y: m.n, tip: m.n + ' תצפיות|' + monthLabel(m.key) + '|' + m.mash + ' מש"קיות', go: m.n ? goMon(m.key) : '' }; }), { label: 'מספר התצפיות בכל חודש', h: 200, fill: true });
   var left = '<div class="sheet trend"><div class="hd"><h2>מגמה לפי חודש</h2><span class="sp"></span>' +
     seg('homeChart', mode, [['avg', 'ממוצע ציונים'], ['n', 'מספר תצפיות']]) + '</div><div class="bd">' + chart + '</div></div>';
   // האזור האישי: מה שהמשתמש עצמו הזין
@@ -126,11 +127,18 @@ VIEWS.home = function () {
     (mine.length ? '<div class="bd flush"><div class="list">' + mine.slice(0, 3).map(function (o) { return obsLi(o); }).join('') + '</div></div>'
       : '<div class="empty">עוד לא הזנת תצפיות.' + (D.user.canWrite ? '<br><button type="button" class="btn pri sm" data-act="newObs">תצפית ראשונה</button>' : '') + '</div>') +
     '</div>';
-  right += '<div class="sheet recent"><div class="hd"><h2>תצפיות אחרונות</h2><span class="sp"></span><button type="button" class="btn ghost sm" data-act="go" data-v="list">לכל התצפיות</button></div>' +
+  var recent = '<div class="sheet recent"><div class="hd"><h2>תצפיות אחרונות</h2><span class="sp"></span><button type="button" class="btn ghost sm" data-act="go" data-v="list">לכל התצפיות</button></div>' +
     '<div class="bd flush"><div class="list">' + X.valid.slice(0, 6).map(function (o) { return obsLi(o); }).join('') + '</div></div></div>';
-  h += '<div class="cols c21 home-top">' + left + right + '</div>';
-  h += dashboard();
-  return h;
+  if (isWide()) return h + ledger + '<div class="cols c21 home-top">' + left + right + recent + '</div>' + calHtml() + dashboard();
+  // בטלפון: מה שדורש פעולה פתוח, וכל השאר נפתח בלחיצה
+  var ins = insightsHtml(), nIns = (ins.match(/class="ins /g) || []).length;
+  return h + right + '<h2 class="sec-t">עוד במסך הבית</h2><div class="folds">' +
+    fold('ins', 'מה כדאי לדעת השבוע', nIns === 1 ? 'תובנה אחת' : nIns + ' תובנות', ins) +
+    fold('num', 'המספרים', X.valid.length + ' תצפיות, ממוצע ' + f1(nat.avg), ledger) +
+    fold('trend', 'מגמה לפי חודש', dlt === null ? 'ממוצע הציונים בכל חודש' : dlt === 0 ? 'ללא שינוי מהחודש הקודם' : (dlt > 0 ? 'עלייה' : 'ירידה') + ' של ' + Math.abs(dlt) + ' מהחודש הקודם', '<div class="cols c21">' + left + '</div>') +
+    fold('recent', 'תצפיות אחרונות', 'האחרונה ' + (X.valid.length ? ago(X.valid[0].d) : ''), recent) +
+    fold('cal', 'לוח התצפיות', 'כמה תצפיות בכל יום', calHtml()) +
+    fold('dash', 'במבט רחב', 'חוזקות, רשויות, משוב ושיפור', dashboard()) + '</div>';
 };
 
 /* ---------- דשבורד: נקודות עניין לכולם ---------- */
@@ -156,7 +164,7 @@ function dashboard() {
       link('repTab', 'לפירוט', 'data-t="crit"')));
   }
   // 2. התפלגות ציונים
-  w.push(card('', 'התפלגות הציונים', histogram(list), link('repTab', 'לדוח', 'data-t="nat"')));
+  w.push(card('', 'התפלגות הציונים', histogram(list, per), link('repTab', 'לדוח', 'data-t="nat"')));
 
   // 3. רשויות בולטות
   var ras = pivot(list, function (o) { return o.ra; }).filter(function (r) { return r.n >= 3 && r.avg !== null; }).sort(function (a, b) { return b.avg - a.avg; });
@@ -244,6 +252,8 @@ function listRows() {
     if (F.st === 'mydraft' && (o.dn || !isMine(o))) return false;
     if (F.st === 'mynofb' && (!o.dn || o.fb === 'כן' || !isMine(o))) return false;
     if (F.when === 'm' && !(o.d && o.d >= monthStart)) return false;
+    if (F.x && !xMatch(o, F.x)) return false;
+    if (F.when === '90' && !(o.d && daysAgo(o.d) <= 90)) return false;
     if (F.when === '30' && !(o.d && daysAgo(o.d) <= 30)) return false;
     if (F.when === 'sem' && semOf(o.d) !== X.sem) return false;
     return true;
@@ -254,7 +264,7 @@ function sel(ch, cur, first, opts) {
     opts.map(function (x) { var v = Array.isArray(x) ? x[0] : x, t = Array.isArray(x) ? x[1] : x; return '<option value="' + esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select>';
 }
 var LIST_ST = [['draft', 'לא הסתיימו'], ['low', 'ציון נמוך'], ['nofb', 'משוב לא הועבר'], ['noscore', 'בלי ציון'], ['madmach', 'מדמ"ח'], ['mine', 'שאני ביצעתי'], ['mydraft', 'הטיוטות שלי'], ['mynofb', 'משוב לסמן (שלי)']];
-function LIST_WHEN() { return [['m', 'החודש'], ['30', '30 הימים האחרונים'], ['sem', X.sem]]; }
+function LIST_WHEN() { return [['m', 'החודש'], ['30', '30 הימים האחרונים'], ['90', '3 החודשים האחרונים'], ['sem', X.sem]]; }
 VIEWS.list = function () {
   var F = ST.list, rows = listRows();
   var all = X.valid.concat(X.broken);
@@ -264,18 +274,19 @@ VIEWS.list = function () {
     sel('listSh', F.sh, 'כל השיפטים', heSort(uniq(all.map(function (o) { return o.sh; })))) +
     sel('listSt', F.st, 'כל המצבים', LIST_ST) +
     sel('listWhen', F.when, 'כל התקופה', LIST_WHEN());
-  var clear = (F.q || F.ra || F.pl || F.sh || F.st || F.when || F.ob) ? '<button type="button" class="btn ghost sm" data-act="listClear">נקה סינון</button>' : '';
+  var clear = (F.q || F.ra || F.pl || F.sh || F.st || F.when || F.ob || F.x) ? '<button type="button" class="btn ghost sm" data-act="listClear">נקה סינון</button>' : '';
   var cnt = '<span class="cnt">' + rows.length + (rows.length === all.length ? '' : ' מתוך ' + all.length) + '</span>';
   if (isWide()) {
     h += '<div class="bar no-print">' + search + selects + clear + cnt + '</div>';
   } else {
     // בנייד: חיפוש אחד, והסינונים נפתחים בלחיצה
-    var nf = [F.ra, F.sh, F.st, F.when, F.pl, F.ob].filter(function (x) { return x; }).length;
+    var nf = [F.ra, F.sh, F.st, F.when, F.pl, F.ob, F.x].filter(function (x) { return x; }).length;
     h += '<div class="bar no-print">' + search +
       '<button type="button" class="btn' + (nf ? ' on' : '') + '" data-act="listFx" aria-expanded="' + (F.fx ? 'true' : 'false') + '">סינון' + (nf ? ' · ' + nf : '') + '</button>' + cnt + '</div>';
     if (F.fx) h += '<div class="bar fx no-print">' + selects + (clear ? '<div>' + clear + '</div>' : '') + '</div>';
   }
 
+  if (all.length) h += listQuick();
   if (!rows.length) {
     return h + '<div class="sheet"><div class="empty"><b>אין תצפיות שמתאימות לסינון</b>נסה להרחיב את החיפוש.' +
       '<br><button type="button" class="btn" data-act="listClear">נקה סינון</button></div></div>';
@@ -329,16 +340,8 @@ VIEWS.obs = function () {
 
   var h = '<button type="button" class="back no-print" data-act="go" data-v="list">' + ic('back') + 'לכל התצפיות</button>';
   h += '<div class="print-only" style="font-size:12px;margin-bottom:6px">ניטור תצפיות · משוב תצפית · הופק ' + fmtD(D.today) + '</div>';
-  h += '<div class="ph"><div><button type="button" class="name" style="border:0;background:none;padding:0;text-align:start" data-act="go" data-v="card" data-n="' + esc(o.m) + '">' + esc(o.m || '(בלי שם)') + '</button>' +
-    '<div class="sub" style="margin-top:4px">' + fmtD(o.d) + (o.d ? ' · ' + ago(o.d) : '') + (o.sc ? ' · ' + esc(o.sc) : '') + (o.ra ? ', ' + esc(o.ra) : '') + '</div></div><span class="sp"></span>' +
-    '<div class="row-btns no-print">' +
-    (o.e ? '<button type="button" class="btn pri" data-act="editObs" data-r="' + o.r + '">' + ic('edit') + (o.dn ? 'עריכה' : 'המשך מילוי') + '</button>' : '') +
-    (o.doc ? '<a class="btn" href="' + esc(o.doc) + '" target="_blank" rel="noopener">' + ic('doc') + 'דוח משוב</a>' : '') +
-    (o.dn && o.e ? '<button type="button" class="btn" data-act="sendFb" data-r="' + o.r + '">' + ic('send') + 'שלח למש"קית</button>' : '') +
-    (o.dn ? '<button type="button" class="btn" data-act="go" data-v="talk" data-r="' + o.r + '">' + ic('talk') + 'הכנה לשיחת משוב</button>' : '') +
-    '<button type="button" class="btn" data-act="print">' + ic('print') + 'הדפסה</button>' +
-    (D.user.isAdmin ? '<button type="button" class="btn danger" data-act="delObs" data-r="' + o.r + '">' + ic('trash') + 'מחיקה</button>' : '') +
-    '</div></div>';
+  if (ST.done === o.r) h += doneHtml(o);
+  h += obsHero(o) + '<div class="row-btns o-acts no-print">' + obsBtns(o) + '</div>';
 
   if (!o.e && D.user.canWrite && !D.user.isAdmin) {
     h += '<p class="sub no-print own-note">את התצפית הזו יכול לערוך רק מי שהזין אותה, או מנהל המערכת.</p>';
@@ -355,12 +358,8 @@ VIEWS.obs = function () {
         (o.fb !== 'בהמשך' ? '<button type="button" class="btn sm" data-act="fbSet" data-r="' + o.r + '" data-val="בהמשך">יועבר בהמשך</button>' : '') + '</div>' : '') + '</div></div>';
   }
 
-  var scoreBox = '<div class="sheet"><div class="hd"><h2>ציון</h2><span class="sp"></span>' + scHtml(o.s, { big: 1, miss: o.sm }) + '</div><div class="bd">';
-  cfg.criteria.forEach(function (c, i) {
-    var v = o.c[i], tx = x && x.details ? x.details[i] : '';
-    scoreBox += '<div class="crit-row"><div class="top"><b>' + esc(c.label) + '</b>' + dots(v) + '<span class="val num">' + (typeof v === 'number' ? v : '') + '</span></div>' +
-      (tx && tx !== '-' ? '<div class="tx">' + esc(tx) + '</div>' : '') + '</div>';
-  });
+  var pv = prevOf(o), scoreBox = '<div class="sheet"><div class="hd"><h2>ציון בכל קריטריון</h2>' + (pv ? '<span class="note">הקו בפס: הציון בפעם הקודמת</span>' : '') + '</div><div class="bd">';
+  cfg.criteria.forEach(function (c, i) { scoreBox += critRow(o, c, i, x && x.details ? x.details[i] : '', pv); });
   scoreBox += '</div></div>';
 
   var kv = [['רשות', o.ra], ['בית ספר', o.sc], ['כיתה', o.k], ['שיפט', o.sh], ['שיעור', o.le],
@@ -372,7 +371,7 @@ VIEWS.obs = function () {
     kv.filter(function (p) { return p[1]; }).map(function (p) { return '<dt>' + esc(p[0]) + '</dt><dd>' + esc(p[1]) + '</dd>'; }).join('') + '</dl></div></div>';
 
   var texts = '<div class="sheet"><div class="hd"><h2>משוב מילולי</h2></div><div class="bd">';
-  if (!x) texts += '<div class="spin">טוען…</div>';
+  if (!x) texts += skel('text');
   else if (x.err) texts += '<div class="empty">' + esc(x.err) + '</div>';
   else {
     var parts = [['נקודות לשימור', x.keep], ['נקודות לשיפור', x.improve], ['יעדים שסוכמו עם המש"קית', x.goals], ['התייחסות אישית', x.personal], ['הערות על המתגברת' + (o.bo && (x.boosts || []).length ? ' (' + o.bo + ')' : ''), x.boostNote]]
@@ -483,7 +482,7 @@ VIEWS.talk = function () {
   var back = '<button type="button" class="back no-print" data-act="go" data-v="obs" data-r="' + (o ? o.r : '') + '">' + ic('back') + 'חזרה לתצפית</button>';
   if (!o) return back + '<div class="sheet"><div class="empty">התצפית לא נמצאה.</div></div>';
   var x = DETAIL[o.r];
-  if (!x) { loadDetail(o.r); return back + '<div class="sheet"><div class="spin">טוען…</div></div>'; }
+  if (!x) { loadDetail(o.r); return back + '<div class="sheet">' + skel('text') + '</div>'; }
   if (x.err) return back + '<div class="sheet"><div class="empty">' + esc(x.err) + '</div></div>';
   var t = function (v) { return v && v !== '-' ? String(v) : ''; };
   var idx = cr.map(function (c, i) { return i; }).filter(function (i) { return typeof o.c[i] === 'number'; });

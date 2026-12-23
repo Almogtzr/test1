@@ -18,6 +18,8 @@ function mashRows() {
     if (F.ra && p.ra.indexOf(F.ra) === -1) return false;
     if (F.who && p.mn.indexOf(F.who) === -1 && p.mf.indexOf(F.who) === -1) return false;
     if (F.st === 'nomd') { if (!madMissing(st.n)) return false; }
+    else if (F.st === 'low') { if (st.lastScore === null || st.lastScore === undefined || st.lastScore >= D.cfg.low) return false; }
+    else if (F.st === 'mon') { if (!st.last || st.last.d.slice(0, 7) !== D.today.slice(0, 7)) return false; }
     else if (F.st && st.status !== F.st) return false;
     if (F.tr && p.tr !== F.tr) return false;
     return true;
@@ -32,9 +34,10 @@ VIEWS.mash = function () {
     sel('mashRa', F.ra, 'כל הרשויות', heSort(uniq([].concat.apply([], allP.map(function (p) { return p.ra; }))))) +
     (whoList.length > 1 ? sel('mashWho', F.who, 'כל המנה"דים והמפקדות', whoList) : '') +
     (hasTrack() ? sel('mashTr', F.tr, 'כל המסלולים', ['מדמ"ח', 'גשרים']) : '') +
-    sel('mashSt', F.st, 'כל המצבים', [['never', 'טרם נצפו'], ['risk', 'בסיכון'], ['below', 'מתחת ליעד'], ['ok', 'תקין']].concat(hasTrack() ? [['nomd', 'מדמ"ח: לא נצפו בשיעור מדמ"ח']] : [])) +
+    sel('mashSt', F.st, 'כל המצבים', [['never', 'טרם נצפו'], ['low', 'ציון אחרון נמוך'], ['mon', 'נצפו החודש'], ['risk', 'בסיכון'], ['below', 'מתחת ליעד'], ['ok', 'תקין']].concat(hasTrack() ? [['nomd', 'מדמ"ח: לא נצפו בשיעור מדמ"ח']] : [])) +
     ((F.q || F.ra || F.who || F.st || F.tr) ? '<button type="button" class="btn ghost sm" data-act="mashClear">נקה סינון</button>' : '') +
     '<span class="cnt">' + rows.length + (rows.length === names.length ? '' : ' מתוך ' + names.length) + '</span></div>';
+  if (names.length) h += mashQuick();
   var shF = (fltOf('mash') || {}).sh || [];
   if (shF.length) h += '<p class="sub">מוצגות רק תצפיות בשיפט: ' + esc(shF.join(', ')) + '. "טרם נצפתה" פירושו שלא נצפתה בשיפט הזה.</p>';
   if (!names.length) return h + '<div class="sheet"><div class="empty"><b>עוד אין כאן מש"קיות</b>אחרי שתזין תצפית, המש"קית תופיע כאן עם ההיסטוריה שלה.</div></div>';
@@ -85,7 +88,8 @@ VIEWS.card = function () {
   var h = back + '<div class="ph"><div><div class="name">' + esc(name) + '</div><div class="sub" style="margin-top:4px">' +
     esc(p.ra.join(' / ') || 'רשות לא ידועה') + (p.mc ? ' · מחזור ' + esc(p.mc) : '') + '</div></div>' +
     '<span style="align-self:center">' + statusChip(st) + trChip(name) + '</span><span class="sp"></span>' +
-    (D.user.canWrite ? '<button type="button" class="btn pri no-print" data-act="go" data-v="form" data-n="' + esc(name) + '">' + ic('plus') + 'תצפית חדשה עליה</button>' : '') + '</div>';
+    (D.user.canWrite ? '<button type="button" class="btn pri no-print" data-act="go" data-v="form" data-n="' + esc(name) + '">' + ic('plus') + 'תצפית חדשה עליה</button>' : '') +
+    (st.total ? '<button type="button" class="btn no-print" data-act="go" data-v="sum" data-n="' + esc(name) + '">' + ic('doc') + 'דף סיכום להדפסה</button>' : '') + '</div>';
 
   if (p.unknown) h += '<div class="callout warn"><div class="x"><b>אינה מופיעה בקובץ השיוך</b><br>השם הזה קיים בתצפיות אבל לא בטבלת המש"קיות, ולכן אין לה מפקדת, מנה"ד ומחזור. בדרך כלל זו שגיאת כתיב בשם.</div></div>';
 
@@ -114,15 +118,11 @@ VIEWS.card = function () {
       (D.user.canWrite ? '<br><button type="button" class="btn pri" data-act="go" data-v="form" data-n="' + esc(name) + '">הזן תצפית ראשונה</button>' : '') + '</div></div>' + info + '</div>';
   }
 
-  var scored = list.filter(function (o) { return o.s !== null; });
-  var trend = '<div class="sheet"><div class="hd"><h2>הציון לאורך זמן</h2></div><div class="bd">' +
-    (scored.length >= 2 ? lineChart(scored.map(function (o) { return { x: fmtS(o.d), y: o.s, tip: f1(o.s) + '|' + fmtD(o.d) + '|' + (o.ob || '') }; }), { thr: cfg.low, fill: true, label: 'הציון של ' + name + ' לאורך זמן' })
-      : '<div class="muted">צריך לפחות שתי תצפיות עם ציון כדי לראות מגמה.</div>') + '</div></div>';
   var crit = '<div class="sheet"><div class="hd"><h2>ממוצע לפי קריטריון</h2><span class="note">הצורה מראה איפה היא חזקה ואיפה פחות, מול ממוצע התוכנית</span></div><div class="bd rad-bd">' +
     radarChart(cfg.criteria.map(function (c) { return c.short || c.label; }), st.ca, X.nat.ca, { label: 'פרופיל הקריטריונים של ' + name }) +
     '<div class="rad-b">' + hbars(cfg.criteria.map(function (c, i) { return { l: c.label, v: st.ca[i], ref: X.nat.ca[i], tip: f2(st.ca[i]) + '|' + c.label + '|ממוצע כללי ' + f2(X.nat.ca[i]) }; }), 5) +
     '<div class="legend"><span><i></i>' + esc(name) + '</span><span><i class="rf"></i>ממוצע כללי</span></div></div></div></div>';
-  h += '<div class="cols tri tri-card"><div class="tri-a">' + trend + '</div><div class="tri-b">' + crit + '</div><div class="tri-c">' + info + '</div></div>';
+  h += bridgeCard(name, st) + '<div class="cols c21 card-2">' + crit + info + '</div>';
   h += personFileHtml(name);
 
   var desc = list.slice().reverse();
@@ -153,7 +153,7 @@ function personFileHtml(name) {
   if (!F) { loadPersonFile(name); }
   var h = '<div class="sheet pfile"><div class="hd"><h2>התיק האישי</h2><span class="note">מסלול ההתפתחות, מהתצפית הראשונה לאחרונה</span><span class="sp"></span>' +
     '<button type="button" class="btn sm no-print" data-act="print">' + ic('print') + 'הדפס תיק</button></div><div class="bd">';
-  if (!F || F.loading) return h + '<div class="spin">טוען את התיק…</div></div></div>';
+  if (!F || F.loading) return h + '' + skel('text', 'טוען את התיק…') + '</div></div>';
   if (F.err) return h + '<div class="muted">' + esc(F.err) + '</div></div></div>';
   var it = F.items.filter(function (x) { return x.dn; });
   if (!it.length) return h + '<div class="muted">עוד אין תצפיות שהסתיימו.</div></div></div>';
@@ -187,5 +187,5 @@ function loadPersonFile(name) {
   ST.pfile = { name: name, loading: true };
   call('apiPersonFile', name).then(function (r) { ST.pfile = { name: name, items: r.items }; })
     .catch(function (e) { ST.pfile = { name: name, err: cleanErr(e) }; })
-    .then(function () { if (ST.view === 'card' && ST.p.n === name) render(); });
+    .then(function () { if ((ST.view === 'card' || ST.view === 'sum') && ST.p.n === name) render(); });
 }

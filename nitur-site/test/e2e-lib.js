@@ -47,7 +47,7 @@ async function open(opts) {
   const T = opts.T || build(opts.build || {});
   const S = opts.S || new Server(T.wb, [OUT + 'gas/SheetCode.gs', OUT + 'gas/WebApp.gs']);
   const browser = opts.browser || await chromium.launch();
-  const ctx = await browser.newContext({ viewport: opts.viewport || { width: 1366, height: 900 }, deviceScaleFactor: opts.dpr || 1, locale: 'he-IL', timezoneId: 'Asia/Jerusalem', hasTouch: !!opts.touch, userAgent: opts.ua || undefined });
+  const ctx = await browser.newContext({ viewport: opts.viewport || { width: 1366, height: 900 }, deviceScaleFactor: opts.dpr || 1, locale: 'he-IL', timezoneId: 'Asia/Jerusalem', reducedMotion: opts.motion ? 'no-preference' : 'reduce', hasTouch: !!opts.touch, userAgent: opts.ua || undefined });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push('PAGEERROR ' + e.message));
@@ -67,6 +67,8 @@ async function open(opts) {
   await page.addInitScript(() => { window.__TOAST_MS = 20000; });
   // שמירה אוטומטית לשרת כבויה כברירת מחדל, כדי שלא תתערב בבדיקות אחרות. נבדקת בנפרד
   await page.addInitScript(() => { window.__SAVE_IDLE_MS = 6e6; window.__SAVE_MAX_MS = 6e6; window.__AUTOSAVE_MS = 6e6; });
+  // הסיור הראשון לא קופץ באמצע בדיקות אחרות. נבדק בנפרד (opts.tour)
+  if (!opts.tour) await page.addInitScript(() => { window.__NO_TOUR = true; });
   if (opts.init) await page.addInitScript(opts.init);
   await page.addInitScript(e => { window.__EMAIL = e; }, opts.email === undefined ? 'almogt@cyber.org.il' : opts.email);
   await page.goto('file://' + HTML);

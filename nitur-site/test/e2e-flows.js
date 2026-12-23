@@ -51,7 +51,7 @@ async function rateAll(p, vals) {
   ok((await txt(p, '.ledger .cell:first-child .v')).trim() === String(srv.obs.filter(o => o.m && o.d).length), 'מספר התצפיות במסך הבית תואם לשרת');
   ok(await p.isVisible('.rail [data-nav="adm"]'), 'מנהל רואה "ניהול"');
   ok(/almogt/.test(await txt(p, '.rail .me')), 'המשתמש מוצג');
-  ok((await txt(p, '.hero h1')).trim() === 'ניטור תצפיות' && /שלום, almogt/.test(await txt(p, '.hero')), 'כותרת "ניטור תצפיות" וברכה');
+  ok((await txt(p, '.hero h1')).trim() === 'ניטור תצפיות' && /(בוקר טוב|צהריים טובים|ערב טוב|לילה טוב), almogt/.test(await txt(p, '.hero')), 'כותרת "ניטור תצפיות" וברכה');
   ok(await p.evaluate(() => { const i = document.querySelector('.rail .rail-logo'); return !!i && i.complete && i.naturalWidth > 100 && /^data:image\/webp/.test(i.src); }), 'לוגו גשרים בסרגל, מוטמע בקובץ');
   ok(await p.evaluate(() => { const i = document.querySelector('#gate .gate-logo'); return !!i && i.naturalWidth > 100; }), 'לוגו גשרים במסך הכניסה');
   ok(await p.locator('.acts .act').count() === 3, 'שלושה כרטיסי "מה דורש תשומת לב"');
@@ -300,13 +300,14 @@ async function rateAll(p, vals) {
   ok((await txt(p, '[data-act="pkMash"] .v')).trim().length > 2 && (await txt(p, '[data-act="pkRashut"] .v')).trim().length > 1, '"תצפית חדשה עליה" פותח טופס עם המש"קית והרשות');
   await p.click('.rail [data-nav="rep"]'); await settle(p);
   for (const t of ['nat', 'dim', 'resp', 'obsv', 'month', 'mad']) {
-    await p.click(`[data-act="tab"][data-t="${t}"]`); await settle(p);
+    if (await p.locator('.back[data-t="hub"]').count()) { await p.click('.back[data-t="hub"]'); await settle(p); }
+    await p.click(`.hub-c[data-t="${t}"]`); await settle(p);
     ok(await p.locator('#main .sheet').count() >= 1 && !/המסך לא נטען/.test(await txt(p, '#main')), 'דוח "' + t + '" מוצג');
   }
-  await p.click('[data-act="tab"][data-t="nat"]'); await settle(p);
+  await p.click('.back[data-t="hub"]'); await settle(p); await p.click('.hub-c[data-t="nat"]'); await settle(p);
   const foot = parseFloat((await txt(p, 'table.t tfoot td:last-child')).trim()), avg = await p.evaluate(() => X.nat.avg);
   ok(Math.abs(foot - avg) < 1, 'סכום "תרומה לציון" צמוד לממוצע הכללי: ' + foot + ' מול ' + avg.toFixed(1));
-  await p.click('[data-act="tab"][data-t="dim"]'); await settle(p);
+  await p.click('.back[data-t="hub"]'); await settle(p); await p.click('.hub-c[data-t="dim"]'); await settle(p);
   for (const d of ['sc', 'sh', 'mz', 'pl', 'mc', 'm', 'ra']) { await p.selectOption('[data-ch="repDim"]', d); await settle(p); ok(await p.locator('table.t tbody tr').count() > 0, 'פילוח לפי ' + d); }
   const sumN = await p.evaluate(() => pivot(X.valid, o => o.ra).reduce((s, r) => s + r.n, 0) === X.valid.filter(o => o.ra).length);
   ok(sumN, 'סכום הפילוח שווה למספר התצפיות');
@@ -461,7 +462,7 @@ async function rateAll(p, vals) {
   delete T.wb.props.W_OPEN;
   s = await open({ browser, T, S, email: 'guest.m@gmail.com', viewport: { width: 390, height: 844 }, dpr: 2, touch: true }); p = s.page;
   ok(await p.evaluate(() => document.getElementById('gate').hidden && D.user.role === 'משתמש'), 'משתמש gmail נכנס כ"משתמש"');
-  ok(/שלום, guest.m/.test(await txt(p, '.hero')) && /כל התצפיות/.test(await txt(p, '#main')), 'ברכה עם השם, וכל התצפיות');
+  ok(/(בוקר טוב|צהריים טובים|ערב טוב|לילה טוב), guest.m/.test(await txt(p, '.hero')) && /כל התצפיות/.test(await txt(p, '#main')), 'ברכה עם השם, וכל התצפיות');
   ok(await p.evaluate(() => D.obs.length > 100), 'רואה את כל התצפיות');
   await p.tap('.tabbar [data-nav="more"]');
   ok(!/ניהול/.test(await txt(p, '.dlg .opts')) && /guest.m@gmail.com/.test(await txt(p, '.dlg')), 'בלי ניהול, ומוצג המייל');
@@ -1085,7 +1086,10 @@ async function rateAll(p, vals) {
     await p.click('[data-act="mapBy"][data-val="days"]'); await settle(p);
     ok(/יותר מחודש/.test(await txt(p, '.stack-legend')) && /הכי הרבה זמן/.test(await txt(p, '#main')), 'מפה: מעבר לצביעה לפי זמן מאז תצפית');
     await p.locator('.ilmap .pin[data-key="אילת"]').click(); await settle(p);
-    ok(await p.evaluate(() => ST.view === 'list' && ST.list.ra === 'אילת'), 'לחיצה על נקודה פותחת את התצפיות של הרשות');
+    const eN = await p.evaluate(() => X.valid.filter(o => o.ra === 'אילת').length), dlg = await txt(p, '.dlg');
+    ok(/אילת/.test(dlg) && (await txt(p, '.dlg .ledger .cell:nth-child(2) .v')).trim() === String(eN) && await p.locator('.dlg .hb, .dlg .chart svg').count() > 0, 'לחיצה על נקודה פותחת סיכום של הרשות, עם ' + eN + ' תצפיות');
+    await p.click('.dlg [data-act="raGo"]'); await settle(p);
+    ok(await p.evaluate(n => ST.view === 'list' && ST.list.ra === 'אילת' && listRows().length === n, eN), 'מהסיכום עוברים לתצפיות של הרשות');
     // רשימות
     await p.evaluate(() => { ST.tab.adm = 'lists'; go('adm'); }); await settle(p);
     const n0 = await p.locator('.lst-i').count();
@@ -1277,7 +1281,7 @@ async function rateAll(p, vals) {
     const screens = await p.evaluate(() => {
       const n = Object.keys(X.byMash).sort((a, b) => X.byMash[b].length - X.byMash[a].length)[0];
       const o = X.valid.filter(o => o.dn && o.s !== null)[0];
-      return [['home'], ['list'], ['mash'], ['card', { n }], ['obs', { r: o.r }], ['talk', { r: o.r }], ['concl'], ['a11y'], ['form', {}]]
+      return [['home'], ['list'], ['mash'], ['card', { n }], ['rep', {}, 'rep', 'hub'], ['obs', { r: o.r }], ['talk', { r: o.r }], ['concl'], ['a11y'], ['form', {}]]
         .concat(['nat', 'crit', 'dim', 'resp', 'obsv', 'month', 'cmp', 'follow', 'sc', 'boost', 'cohort', 'map', 'mad', 'best'].map(t => ['rep', {}, 'rep', t]))
         .concat(['alerts', 'reco', 'risk', 'quality', 'log'].map(t => ['care', {}, 'care', t]))
         .concat(['users', 'reports', 'lists', 'usage', 'sys'].map(t => ['adm', {}, 'adm', t]));

@@ -9,7 +9,7 @@ ST.flt = (function () { try { return JSON.parse(localStorage.getItem('nitur_flt'
 function fltSave() { try { localStorage.setItem('nitur_flt', JSON.stringify(ST.flt)); } catch (e) { } }
 function fltKey() {
   var v = ST.view;
-  if (v === 'rep') return ST.tab.rep === 'best' ? '' : 'rep:' + ST.tab.rep;
+  if (v === 'rep') return ST.tab.rep === 'best' || ST.tab.rep === 'hub' ? '' : 'rep:' + ST.tab.rep;
   if (v === 'care') return ST.tab.care === 'log' ? '' : 'care:' + ST.tab.care;
   return ['home', 'list', 'mash', 'concl'].indexOf(v) !== -1 ? v : '';
 }

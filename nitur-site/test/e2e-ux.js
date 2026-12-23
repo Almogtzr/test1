@@ -1,0 +1,170 @@
+/* חוויית השימוש של גרסה 3.17, בדפדפן אמיתי מול קוד השרת (בסימולציה).
+   הרצה: node test/e2e-ux.js   (חלק מ-npm test) */
+const { open, settle, build, Server, OUT } = require('./e2e-lib.js');
+const { chromium } = require('playwright');
+let pass = 0, fail = 0;
+const ok = (c, m) => { if (c) pass++; else { fail++; console.log('  ✗ FAIL: ' + m); } };
+const sec = t => console.log('\n— ' + t);
+const txt = (p, s) => p.locator(s).first().innerText();
+const srv = T => new Server(T.wb, [OUT + 'gas/SheetCode.gs', OUT + 'gas/WebApp.gs']);
+const PHONE = { viewport: { width: 390, height: 844 }, touch: true };
+
+(async () => {
+  const browser = await chromium.launch(), errs = [];
+  const T = build(); T.wb.props.W_TRACK = JSON.stringify({ n: Object.fromEntries(T.roster.slice(0, 30).map(r => [r.name, 1])), p: {} });
+  const S = srv(T);
+  const goer = p => async (v, prm, tab) => { await p.evaluate(([v, prm, tab]) => { if (tab) ST.tab.rep = tab; if (FORM) { FORM.saved = true; FORM.dirty = false; } go(v, prm || {}, { force: true }); }, [v, prm, tab]); await settle(p); };
+
+  const wide = async () => {
+    const s = await open({ browser, T, S }), p = s.page, goTo = goer(p); await settle(p);
+    sec('ברכה (2)');
+    ok(await p.evaluate(() => [6, 13, 19, 23, 3].map(dayPart).join() === 'בוקר טוב,צהריים טובים,ערב טוב,לילה טוב,לילה טוב'), 'הברכה לפי השעה');
+    const g = await p.evaluate(() => {
+      const real = isMine, l = X.valid.filter(o => o.dn), set = l.filter(o => o.fb !== 'כן').slice(0, 2), dr = X.drafts; X.drafts = [];
+      window.isMine = o => set.includes(o); const h = document.createElement('div'); h.innerHTML = greetHtml(); window.isMine = real; X.drafts = dr; return h.textContent;
+    });
+    ok(g === 'יש לך 2 משובים לסמן.', 'מה מחכה לי: ' + g);
+
+    sec('לוח שנה (5)');
+    const day = await p.evaluate(() => { const b = $('.cal .cd[data-act]:last-of-type') || $('.cal .cd[data-act]'), d = b.dataset.x.slice(4); b.click(); return { d, n: X.valid.filter(o => o.d === d).length }; }); await settle(p);
+    ok(await p.evaluate(x => ST.view === 'list' && listRows().length === x.n && listRows().every(o => o.d === x.d), day), 'לחיצה על יום פותחת בדיוק את התצפיות שלו (' + day.n + ')');
+    ok(await p.locator('.qf-b.x').count() === 1, 'הסינון של היום מוצג כתג');
+    await p.click('.qf-b.x'); await settle(p);
+    ok(await p.evaluate(() => listRows().length === X.valid.length || listRows().length > 100), 'הסרת התג מחזירה את כל התצפיות');
+
+    sec('סינון מהיר ועמודות (27, 29)');
+    for (const [k, v] of [['st', 'low'], ['when', 'm'], ['st', 'nofb']]) {
+      const sel = `.qf-b[data-k="${k}"][data-val="${v}"]`, n = +(await txt(p, sel + ' span')); await p.click(sel); await settle(p);
+      ok(await p.evaluate(() => listRows().length) === n && await p.getAttribute(sel, 'aria-pressed') === 'true', 'תצפיות, כפתור ' + v + ': המספר עליו (' + n + ') הוא מספר השורות');
+      await p.click(sel); await settle(p);
+    }
+    await goTo('mash');
+    for (const v of ['never', 'low', 'mon', 'nomd']) {
+      const sel = `.qf-b[data-val="${v}"]`, n = +(await txt(p, sel + ' span')); await p.click(sel); await settle(p);
+      ok(await p.evaluate(() => mashRows().length) === n, 'מש"קיות, כפתור ' + v + ': ' + n);
+      await p.click(sel); await settle(p);
+    }
+    const th = () => p.locator('#main table.t >> nth=0').locator('thead th').count(), c0 = await th();
+    await p.click('[data-act="colsOpen"]'); const off = await p.locator('.cols-l input:not(:disabled)').first().getAttribute('value');
+    ok(await p.locator('.cols-l input:disabled').count() >= 1, 'עמודת השם תמיד מוצגת');
+    await p.uncheck(`.cols-l input[value="${off}"]`); await p.click('[data-act="colsSave"]'); await settle(p);
+    ok(await th() === c0 - 1 && /מתוך/.test(await txt(p, '.colb')), 'עמודה שהוסתרה נעלמת מהטבלה');
+    await p.reload(); await p.waitForFunction(() => document.getElementById('gate').hidden); await settle(p); await goTo('mash');
+    ok(await th() === c0 - 1, 'הבחירה נשמרת אחרי רענון');
+    await p.click('[data-act="colsOpen"]'); await p.click('[data-act="colsAll"]'); await settle(p);
+    ok(await th() === c0, '"כל העמודות" מחזיר הכל');
+
+    sec('כרטיס: גשר, השוואה, דף סיכום (16, 17, 20)');
+    const n = await p.evaluate(() => Object.keys(X.byMash).sort((a, b) => X.byMash[b].length - X.byMash[a].length)[0]), tot = await p.evaluate(n => X.ms[n].total, n);
+    await goTo('card', { n });
+    ok(await p.locator('.bridge .br-s').count() === Math.min(tot, await p.locator('.bridge .br-s').count()) && await p.locator('.bridge .br-s').count() > 1, 'הגשר מציג את התצפיות');
+    await p.click('[data-act="cmpOpen"]'); await settle(p);
+    ok(await p.locator('.cmp-r').count() === await p.evaluate(() => D.cfg.criteria.length), 'השוואה: כל הקריטריונים זה מול זה');
+    const same = await p.evaluate(() => { const o = X.byRow[+$('#cmpa').value], w = X.byRow[+$('#cmpb').value], c = [...$$('.cmp-r')[0].querySelectorAll('.cmp-c b')].map(e => +e.textContent); return !o || !w || (c[0] === o.c[0] && c[1] === w.c[0]); });
+    ok(same, 'השוואה: המספרים הם של התצפיות שנבחרו');
+    const second = await p.locator('#cmpa option').nth(1).getAttribute('value'); await p.selectOption('#cmpa', second); await settle(p);
+    ok(await p.inputValue('#cmpa') === second, 'אפשר להחליף תצפית');
+    await p.evaluate(() => closeDlg(null));
+    await goTo('sum', { n }); await p.waitForTimeout(150);
+    ok((await txt(p, '.sum h1')).trim() === n && await p.locator('.sum .br-s').count() > 1, 'דף סיכום על המש"קית');
+    const pdf = await p.pdf({ format: 'A4', preferCSSPageSize: true }), pages = (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length;
+    ok(pages === 1, 'דף הסיכום מודפס בעמוד אחד (' + pages + ')');
+
+    sec('תצפית, סיום, טופס (8, 11, 13, 21)');
+    const o = await p.evaluate(() => { const o = X.valid.filter(o => o.dn && o.s && prevOf(o) && prevOf(o).s !== null && prevOf(o).s !== o.s)[0]; return { r: o.r, m: o.m, s: o.s, d: Math.round(Math.abs(o.s - prevOf(o).s) * 10) / 10 }; });
+    await goTo('obs', { r: o.r });
+    ok(await p.locator('.ohero').count() === 1 && (await txt(p, '.o-dl')).includes(String(o.d)), 'תצפית: השינוי מהפעם הקודמת (' + o.d + ')');
+    await p.evaluate(r => { ST.done = r; render(); }, o.r); await settle(p);
+    ok((await txt(p, '.done')).includes(o.m), 'מסך סיום עם שם המש"קית'); await p.click('[data-act="doneOff"]'); await settle(p);
+    ok(await p.locator('.done').count() === 0, '"לתצפית המלאה" סוגר את מסך הסיום');
+    await goTo('form'); await p.evaluate(n => { ACT.pkMashSet ? 0 : 0; FORM.f.mashakit = n; render(); }, n); await settle(p);
+    const was = await p.evaluate(n => { const l = X.valid.filter(o => o.m === n && o.dn).sort((a, b) => a.d < b.d ? 1 : -1)[0]; return l.c[1]; }, n);
+    const mark = await p.locator('.rub[data-rub="1"] [data-was="1"]').count();
+    ok(mark === (typeof was === 'number' ? 1 : 0) && (!mark || (await p.getAttribute('.rub[data-rub="1"] [data-was="1"]', 'class')).includes('rv' + was)), 'הציון הקודם (' + was + ') מסומן על הסולם');
+    await p.evaluate(() => { FORM.f.keep = 'שימור לבדיקה'; FORM.f.quotes = [{ t: 'ציטוט פנימי', s: true }]; render(); }); await p.click('[data-act="fPreview"]:visible'); await settle(p);
+    const pv = await txt(p, '.pv'); ok(pv.includes(n) && pv.includes('שימור לבדיקה') && !pv.includes('ציטוט פנימי'), 'תצוגה מקדימה: המשוב, בלי מה שלא נשלח למש"קית');
+    await p.evaluate(() => { closeDlg(null); FORM.saved = true; FORM.dirty = false; lsDel(DRAFT_KEY); });
+
+    sec('דוחות (33, 34, 35, 37)');
+    await goTo('home'); await p.click('.rail [data-nav="rep"]'); await settle(p);
+    const L = await p.evaluate(() => repList());
+    ok(await p.locator('.hub-c').count() === L.length && L.length === 14, 'דף הפתיחה: כרטיס לכל אחד מ-' + L.length + ' הדוחות');
+    for (const t of L) {
+      const card = (await txt(p, `.hub-c[data-t="${t}"] .hub-s`)).trim();
+      await p.click(`.hub-c[data-t="${t}"]`); await settle(p); if (t === 'best') await p.waitForTimeout(150);
+      const say = (await txt(p, '#main .say')).trim(), bad = /undefined|NaN|null|—/.test(say);
+      ok(say.length > 12 && !bad && (say === card || t === 'cmp' || t === 'best'), 'משפט מסקנה בדוח ' + t + ': ' + say);
+      await p.click('.back[data-t="hub"]'); await settle(p);
+    }
+    const nat = await p.evaluate(() => repSay('nat')); ok(nat.includes(String(await p.evaluate(() => f1(X.nat.avg)))), 'המספר במשפט הוא הממוצע של הדוח');
+    await p.click('.hub-c[data-t="nat"]'); await settle(p);
+    const bars = await p.locator('#main .hit[data-x^="sc:"]').count(); let sum = 0;
+    for (let i = 0; i < bars; i++) {
+      const b = p.locator('#main .hit[data-x^="sc:"]').nth(i), lab = await b.getAttribute('aria-label'); await b.focus(); await p.keyboard.press('Enter'); await settle(p);
+      const c = await p.evaluate(() => listRows().length); sum += c; ok(ok_num(lab, c), 'עמודה "' + lab + '" פותחת ' + c + ' תצפיות'); await goTo('rep', {}, 'nat');
+    }
+    ok(sum === await p.evaluate(() => X.valid.filter(o => o.s !== null).length), 'סכום כל העמודות = כל התצפיות עם ציון');
+    const ra = await p.evaluate(() => { const r = X.valid[0].ra; ST.flt['rep:nat'] = { ra: [r] }; render(); return r; }); await settle(p);
+    await p.locator('#main .hit[data-x^="mon:"]').last().click(); await settle(p);
+    ok(await p.evaluate(r => ST.view === 'list' && X.valid.length > 0 && listRows().every(o => o.ra === r), ra), 'הסינון של הדוח עובר לרשימה');
+    await p.evaluate(() => { ST.flt = {}; fltSave(); ST.list.x = null; });
+    await goTo('rep', {}, 'crit'); const seg = p.locator('.stack [data-x^="cr:"]').first(), sl = await seg.getAttribute('aria-label'); await seg.click(); await settle(p);
+    ok(ok_num(sl.split(':').pop(), await p.evaluate(() => listRows().length)), 'צבע בהתפלגות פותח את התצפיות: ' + sl);
+    await goTo('rep', {}, 'nat');
+    const im = await p.evaluate(() => chartCanvas($('#main .chart').closest('.sheet')).then(c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let k = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 2] > 150 && d[i] < 90) k++; return { w: c.width, png: c.toDataURL().slice(0, 14), k }; }));
+    ok(im.w > 400 && im.png === 'data:image/png' && im.k > 500, 'הגרף הופך לתמונה, עם העמודות הכחולות');
+    await p.evaluate(() => { Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true }); }); await p.click('#main .img-b >> nth=0'); await p.waitForSelector('.ch-img');
+    ok(/\.png$/.test(await p.getAttribute('.dlg a[download]', 'download')), 'כשההעתקה חסומה: התמונה נפתחת, עם הורדה'); await p.evaluate(() => closeDlg(null));
+    errs.push(...s.errors); await s.ctx.close();
+  };
+  const ok_num = (lab, c) => c === 1 ? /תצפית אחת|(^|\D)1(\D|$)/.test(lab) : new RegExp('(^|\\D)' + c + '(\\D|$)').test(lab);
+
+  const phone = async () => {
+    const T2 = build(), s = await open({ browser, T: T2, S: srv(T2), ...PHONE }), p = s.page, goTo = goer(p); await settle(p);
+    sec('טלפון: בית מקוצר, פס פעולות, החלקה (40, 41, 42)');
+    ok(await p.locator('.fold').count() >= 5 && await p.locator('.fold[open]').count() === 0, 'חלקי הבית מקופלים');
+    await p.tap('.fold[data-fold] >> nth=1 >> summary'); await settle(p); await p.evaluate(() => render()); await settle(p);
+    ok(await p.locator('.fold[open]').count() === 1, 'חלק שנפתח נשאר פתוח אחרי עדכון');
+    ok(await p.evaluate(() => $('#thumb').hidden), 'בבית אין פס פעולות');
+    const sw = async dx => { await p.evaluate(dx => { const m = $('#main'), x = dx > 0 ? 80 : 310, tgt = $('#main .hero, #main h1') || m; const t = X => new Touch({ identifier: 1, target: tgt, clientX: X, clientY: 200 }); tgt.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [t(x)], changedTouches: [t(x)] })); tgt.dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [], changedTouches: [t(x + dx)] })); }, dx); await settle(p); };
+    await sw(150); ok(await p.evaluate(() => ST.view) === 'list', 'החלקה ימינה: תצפיות');
+    ok(await p.evaluate(() => { const b = $('#thumb').getBoundingClientRect(); return !$('#thumb').hidden && b.bottom <= innerHeight && $$('#thumb button').every(x => x.offsetHeight >= 44); }), 'פס פעולות למטה, כפתורים בגודל אצבע');
+    await sw(150); ok(await p.evaluate(() => ST.view) === 'mash', 'עוד החלקה: מש"קיות');
+    await sw(150); ok(await p.evaluate(() => ST.view === 'rep' && ST.tab.rep === 'hub'), 'עוד החלקה: דוחות, בדף הפתיחה');
+    await sw(-150); ok(await p.evaluate(() => ST.view) === 'mash', 'החלקה שמאלה חוזרת'); await sw(-40); ok(await p.evaluate(() => ST.view) === 'mash', 'תנועה קצרה לא מעבירה מסך');
+    await goTo('rep', {}, 'nat'); await sw(150); ok(await p.evaluate(() => ST.tab.rep) === 'month', 'בתוך דוח: ללשונית הבאה');
+    await p.tap('#thumb [data-t="hub"]'); await settle(p); ok(await p.locator('.hub-c').count() > 10, '"כל הדוחות" מפס הפעולות');
+    const o = await p.evaluate(() => { const o = X.valid.filter(o => o.dn)[0]; return { r: o.r, m: o.m }; });
+    await goTo('obs', { r: o.r }); await p.tap('#thumb button:last-child'); await settle(p); ok(await p.locator('.dlg .opt').count() >= 3, 'תצפית: "עוד" פותח את שאר הפעולות'); await p.evaluate(() => closeDlg(null));
+    const bad = [];
+    for (const w of [390, 1366]) { await p.setViewportSize({ width: w, height: 844 }); for (const [v, prm, t] of [['sum', { n: o.m }], ['card', { n: o.m }], ['obs', { r: o.r }], ['rep', {}, 'hub'], ['rep', {}, 'map']]) { await goTo(v, prm, t); const x = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (x > 1) bad.push(w + ' ' + v + ' ' + x); } }
+    ok(!bad.length, 'בלי גלילה לצד במסכים החדשים ' + bad);
+    errs.push(...s.errors); await s.ctx.close();
+  };
+
+  const other = async () => {
+    const T3 = build(), S3 = srv(T3);
+    sec('משתמש רגיל: בלי לוח שנה, עם סיור (5, 45)');
+    const s = await open({ browser, T: T3, S: S3, email: 'guest.m@gmail.com', tour: true }), p = s.page; await p.waitForSelector('.tour-c');
+    ok(await p.locator('.cal').count() === 0 && await p.evaluate(() => calHtml() === ''), 'לוח השנה לא מוצג למי שאינו המנהל');
+    const seen = [];
+    for (let i = 0; i < 4; i++) { seen.push(await txt(p, '.tour-c h2')); ok(await p.evaluate(() => { const c = $('.tour-c').getBoundingClientRect(); return c.left >= 0 && c.right <= innerWidth && c.top >= 0 && c.bottom <= innerHeight; }), 'צעד ' + (i + 1) + ' כולו במסך'); await p.click('.tour-c .btn.pri'); }
+    ok(new Set(seen).size === 4 && await p.locator('.tour').count() === 0, 'ארבעה צעדים, ונסגר בסיום');
+    await p.reload(); await p.waitForFunction(() => document.getElementById('gate').hidden); await p.waitForTimeout(1000);
+    ok(await p.locator('.tour').count() === 0, 'הסיור לא חוזר בכניסה הבאה');
+    errs.push(...s.errors); await s.ctx.close();
+    sec('טעינה ומעברים (48, 49)');
+    const m = await open({ browser, T: T3, S: S3, motion: true }), q = m.page; await settle(q);
+    ok(await q.evaluate(() => { go('list'); return $('#main').classList.contains('enter') && getComputedStyle($('#main')).animationName !== 'none'; }), 'מעבר עדין בין מסכים');
+    await q.waitForTimeout(700); ok(await q.evaluate(() => !$('#main').classList.contains('enter')), 'המעבר מסתיים ולא נשאר');
+    await q.emulateMedia({ reducedMotion: 'reduce' }); ok(await q.evaluate(() => { go('mash'); const c = getComputedStyle($('#main')); return c.animationName === 'none' || parseFloat(c.animationDuration) < .01; }), 'בלי תנועה למי שביקש פחות תנועה');
+    await q.evaluate(() => { window.__LAG = 1200; const o = X.valid.filter(o => o.dn)[0]; go('obs', { r: o.r }); }); ok(await q.locator('.skel[role="status"]').count() >= 1, 'בזמן טעינה: צורת התוכן'); await q.waitForTimeout(1600); ok(await q.locator('.skel').count() === 0, 'והתוכן מחליף אותה');
+    errs.push(...m.errors); await m.ctx.close();
+  };
+  const res = await Promise.allSettled([wide(), phone(), other()]);
+  res.forEach(r => { if (r.status === 'rejected') ok(false, 'CRASHED: ' + r.reason.stack.split('\n').slice(0, 6).join('\n')); });
+  await browser.close();
+  ok(!errs.length, 'אין שגיאות JavaScript: ' + errs.slice(0, 3).join(' || '));
+  console.log('\n' + (fail ? '✗ ' : '✓ ') + pass + ' עברו, ' + fail + ' נכשלו');
+  process.exit(fail ? 1 : 0);
+})();

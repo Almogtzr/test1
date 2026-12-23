@@ -66,7 +66,7 @@ REP.map = function () {
     '<polygon class="il" points="' + pts + '"/>';
   placed.slice().sort(function (a, b) { return b.n - a.n; }).forEach(function (r) {
     var rad = 4 + 9 * Math.sqrt(r.n / maxN);
-    svg += '<circle class="pin" cx="' + r.xy[0].toFixed(1) + '" cy="' + r.xy[1].toFixed(1) + '" r="' + rad.toFixed(1) + '" style="fill:' + color(r) + '" tabindex="0" role="button" aria-label="' + esc(r.key) + '" data-act="dimRow" data-dim="ra" data-key="' + esc(r.key) + '" data-tip="' + esc(tipOf(r)) + '"/>';
+    svg += '<circle class="pin" cx="' + r.xy[0].toFixed(1) + '" cy="' + r.xy[1].toFixed(1) + '" r="' + rad.toFixed(1) + '" style="fill:' + color(r) + '" tabindex="0" role="button" aria-label="' + esc(r.key) + '" data-act="raSum" data-key="' + esc(r.key) + '" data-tip="' + esc(tipOf(r)) + '"/>';
   });
   svg += '</svg>';
   var legend = mode === 'days'
@@ -74,15 +74,15 @@ REP.map = function () {
     : [['var(--green)', low + 8 + ' ומעלה'], ['var(--yellow)', low + '–' + (low + 7)], ['var(--red)', 'מתחת ל-' + low]];
   var side = rows.slice().sort(function (a, b) { return mode === 'days' ? (a.last < b.last ? -1 : 1) : ((a.avg === null ? 999 : a.avg) - (b.avg === null ? 999 : b.avg)); });
   var h = '<div class="bar no-print">' + seg('mapBy', mode, [['avg', 'לפי ממוצע'], ['days', 'לפי זמן מאז תצפית']]) +
-    '<span class="cnt">' + placed.length + ' רשויות על המפה · גודל הנקודה = מספר התצפיות · לחיצה פותחת את התצפיות</span></div>';
-  h += '<div class="cols c21 map-cols"><div class="sheet"><div class="bd map-bd">' + svg +
+    '<span class="cnt">' + placed.length + ' רשויות על המפה · גודל הנקודה = מספר התצפיות · לחיצה פותחת סיכום של הרשות</span></div>';
+  h += '<div class="cols c21 map-cols"><div class="sheet"><div class="hd"><h2>' + (mode === 'days' ? 'זמן מאז התצפית האחרונה' : 'ממוצע הציונים לפי רשות') + '</h2></div><div class="bd map-bd">' + svg +
     '<div class="stack-legend">' + legend.map(function (l) { return '<span><i style="background:' + l[0] + '"></i>' + esc(l[1]) + '</span>'; }).join('') + '</div></div></div>' +
     '<div class="sheet"><div class="hd"><h2>' + (mode === 'days' ? 'הכי הרבה זמן בלי תצפית' : 'הממוצע הנמוך ביותר') + '</h2></div>' + table('mapSide', [
       { k: 'key', t: 'רשות', f: function (r) { return '<span class="dotc" style="background:' + color(r) + '"></span><b>' + esc(r.key) + '</b>'; } },
       { k: 'avg', t: 'ממוצע', n: 1, f: function (r) { return scHtml(r.avg); } },
       { k: 'n', t: 'תצפיות', n: 1 },
       { k: 'last', t: 'אחרונה', f: function (r) { return '<span class="num">' + ago(r.last) + '</span>'; } }
-    ], side.slice(0, 12), { row: function (r) { return 'data-act="dimRow" data-dim="ra" data-key="' + esc(r.key) + '" tabindex="0"'; } }) + '</div></div>';
+    ], side.slice(0, 12), { row: function (r) { return 'data-act="raSum" data-key="' + esc(r.key) + '" tabindex="0"'; } }) + '</div></div>';
   if (missing.length) h += '<div class="callout"><div class="x"><b>' + missing.length + ' רשויות שלא אותרו על המפה</b><br>' + missing.map(function (r) { return esc(r.key); }).join(', ') + '. המיקומים לפי שם — אפשר להוסיף שם לטבלה בקוד (src/js/map.js).</div></div>';
   return h;
 };

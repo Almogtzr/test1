@@ -77,7 +77,7 @@ function lineSvg(pts, o) {
       s += '<text class="lab" x="' + X_(i) + '" y="' + (H - 7) + '" text-anchor="middle">' + esc(p.x) + '</text>';
     }
     if (p.y === null || p.y === undefined) return;
-    s += '<rect class="hit" x="' + (X_(i) - Math.max(bw / 2, 12)) + '" y="' + T + '" width="' + Math.max(bw, 24) + '" height="' + ih + '" tabindex="0" data-tip="' + esc(p.tip || (p.y + '|' + p.x)) + '"/>' +
+    s += '<rect class="hit" x="' + (X_(i) - Math.max(bw / 2, 12)) + '" y="' + T + '" width="' + Math.max(bw, 24) + '" height="' + ih + '" tabindex="0"' + goAttr(p) + ' data-tip="' + esc(p.tip || (p.y + '|' + p.x)) + '"/>' +
       '<circle class="pt mk" cx="' + X_(i) + '" cy="' + Y_(p.y) + '" r="4"/>';
   });
   if (lastI >= 0 && !(o.thr !== undefined && Math.abs(Y_(pts[lastI].y) - Y_(o.thr)) < 12 && lastI === n - 1)) {
@@ -107,7 +107,7 @@ function colSvg(pts, o) {
   pts.forEach(function (p, i) {
     var cx = L + slot * i + slot / 2, x = cx - bw / 2, y = Y_(p.y || 0), h = T + ih - y, r = Math.min(4, h, bw / 2);
     if ((n - 1 - i) % every === 0) s += '<text class="lab" x="' + cx + '" y="' + (H - 7) + '" text-anchor="middle">' + esc(p.x) + '</text>';
-    s += '<rect class="hit" x="' + (L + slot * i) + '" y="' + T + '" width="' + slot + '" height="' + ih + '" tabindex="0" data-tip="' + esc(p.tip || ((p.y || 0) + '|' + p.x)) + '"/>';
+    s += '<rect class="hit" x="' + (L + slot * i) + '" y="' + T + '" width="' + slot + '" height="' + ih + '" tabindex="0"' + goAttr(p) + ' data-tip="' + esc(p.tip || ((p.y || 0) + '|' + p.x)) + '"/>';
     if (h > 0) {
       s += '<path class="col mk" d="M' + x + ' ' + (T + ih) + ' V' + (y + r) + ' Q' + x + ' ' + y + ' ' + (x + r) + ' ' + y +
         ' H' + (x + bw - r) + ' Q' + (x + bw) + ' ' + y + ' ' + (x + bw) + ' ' + (y + r) + ' V' + (T + ih) + ' Z"/>';
@@ -117,6 +117,8 @@ function colSvg(pts, o) {
   return s + '</svg>';
 }
 
+/* p.go: לחיצה על הנקודה או העמודה פותחת את מה שמאחוריה */
+function goAttr(p) { return p.go ? ' role="button" aria-label="' + esc(String(p.tip || p.x).split('|').join(', ')) + '" ' + p.go : ''; }
 var CHK = { line: lineSvg, col: colSvg };
 
 /* פסים אופקיים. items: [{l, v, ref, tip}] ; max: קצה הסקאלה */
@@ -135,13 +137,13 @@ function hbars(items, max, o) {
 }
 
 /* התפלגות ציונים */
-function histogram(list) {
+function histogram(list, per) {
   var bins = [['עד 49', 0, 50], ['50–59', 50, 60], ['60–69', 60, 70], ['70–79', 70, 80], ['80–89', 80, 90], ['90–100', 90, 101]];
   var scored = list.filter(function (o) { return o.s !== null; });
   if (!scored.length) return '<div class="empty">אין עדיין ציונים להצגה</div>';
   return colChart(bins.map(function (b) {
     var n = scored.filter(function (o) { return o.s >= b[1] && o.s < b[2]; }).length;
-    return { x: b[0], y: n, tip: n + ' תצפיות|ציון ' + b[0] + '|' + Math.round(n / scored.length * 100) + '% מהתצפיות' };
+    return { x: b[0], y: n, tip: n + ' תצפיות|ציון ' + b[0] + '|' + Math.round(n / scored.length * 100) + '% מהתצפיות', go: n ? goSc(b[1], b[2], b[0], per) : '' };
   }), { label: 'התפלגות הציונים', h: 190, w: isWide() ? 500 : 350 });
 }
 

@@ -36,7 +36,7 @@ function cpFilter() {
   FDIMS.forEach(function (d) { if (F && (F[d[0]] || []).length) out.push(d[1] + ': ' + F[d[0]].join(', ')); });
   if (ST.view === 'list') {
     var L = ST.list, nm = function (l, v) { return (l.filter(function (x) { return x[0] === v; })[0] || [0, v])[1]; };
-    [L.q && 'חיפוש: ' + L.q, L.ra, L.sh, L.st && nm(LIST_ST, L.st), L.when && nm(LIST_WHEN(), L.when), L.pl, L.ob].forEach(function (v) { if (v) out.push(v); });
+    [L.q && 'חיפוש: ' + L.q, L.ra, L.sh, L.st && nm(LIST_ST, L.st), L.when && nm(LIST_WHEN(), L.when), L.pl, L.ob, L.x && L.x.t].forEach(function (v) { if (v) out.push(v); });
   } else if (ST.view !== 'card') {
     $$('#main .bar select, #main .bar input[type=search], #main .bar .seg .on').forEach(function (e) {
       var v = e.tagName === 'SELECT' ? (e.value && e.selectedIndex >= 0 ? e.options[e.selectedIndex].text : '') : e.tagName === 'INPUT' ? (e.value && 'חיפוש: ' + e.value) : e.textContent;

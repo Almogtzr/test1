@@ -13,10 +13,10 @@ T.wb.props.W_TRACK = JSON.stringify({ n: Object.fromEntries(T.roster.slice(0, 30
   await p.evaluate(() => go('obs', { r: X.valid[3].r })); await settle(p); await p.waitForTimeout(200); await shot('obs');
   await nav('mash'); await shot('mash', false);
   await p.evaluate(() => { const n = Object.keys(X.byMash).sort((a, b) => X.byMash[b].length - X.byMash[a].length)[0]; go('card', { n }); }); await shot('card');
-  await nav('rep'); await shot('rep-nat');
+  await nav('rep'); await shot('rep-hub'); await p.evaluate(() => { ST.tab.rep = 'nat'; render(); }); await shot('rep-nat');
   for (const t of ['crit', 'dim', 'resp', 'obsv', 'month', 'follow', 'mad', 'cmp', 'sc', 'boost', 'cohort', 'map', 'best']) { await p.evaluate(t => { ST.tab.rep = t; render(); }, t); await shot('rep-' + t, t === 'crit' || t === 'follow' || t === 'cohort' || t === 'boost'); }
   await p.evaluate(() => { ST.tab.rep = 'month'; ST.rep.month = monthly(X.valid).slice(-1)[0].key; render(); }); await shot('rep-month-one');
-  await p.evaluate(() => { ST.rep.month = ''; });
+  await p.evaluate(() => { ST.rep.month = ''; ST.tab.rep = 'map'; render(); ACT.raSum({ dataset: { key: X.valid[0].ra } }); }); await shot('ra', false); await p.evaluate(() => { closeDlg(null); ST.tab.rep = 'nat'; render(); return chartCanvas(document.querySelector('#main .chart').closest('.sheet')).then(c => { document.body.insertAdjacentHTML('beforeend', '<img id="cv" style="position:fixed;inset:0;z-index:999;max-width:100%" src="' + c.toDataURL() + '">'); }); }); await shot('chart-img', false); await p.evaluate(() => { document.getElementById('cv').remove(); });
   await nav('concl'); await shot('concl'); await nav('a11y'); await shot('a11y');
   await nav('care'); await shot('care-alerts', false);
   for (const t of ['reco', 'risk', 'quality', 'log']) { await p.evaluate(t => { ST.tab.care = t; render(); }, t); await settle(p); await shot('care-' + t, false); }
@@ -38,6 +38,14 @@ T.wb.props.W_TRACK = JSON.stringify({ n: Object.fromEntries(T.roster.slice(0, 30
   await p.evaluate(() => { ST.tab.rep = 'crit'; go('rep'); }); await shot('dark-rep-crit', false);
   await nav('form'); await shot('dark-form', false);
   await p.evaluate(() => { FORM.dirty = false; ACT.theme(); });
+  // 3.17
+  const top = () => p.evaluate(() => Object.keys(X.byMash).sort((a, b) => X.byMash[b].length - X.byMash[a].length)[0]);
+  await p.evaluate(() => { const o = X.valid.filter(o => o.dn && o.s && prevOf(o) && prevOf(o).s < o.s)[0]; ST.done = o.r; go('obs', { r: o.r }); }); await settle(p); await p.waitForTimeout(250); await shot('done', false);
+  const nm = await top();
+  await p.evaluate(n => go('sum', { n }), nm); await settle(p); await p.waitForTimeout(250); await shot('sum');
+  await p.evaluate(n => { go('card', { n }); ACT.cmpOpen({ dataset: { n } }); }, nm); await settle(p); await p.waitForTimeout(250); await shot('cmp', false); await p.evaluate(() => closeDlg(null));
+  await nav('form'); await p.evaluate(() => { const o = X.valid.filter(o => o.dn && o.m)[0]; Object.assign(FORM.f, { mashakit: o.m, rashut: o.ra, school: o.sc, shift: o.sh, klass: "ז'2", observer: o.ob, keep: 'פתיחה חדה שחיברה את התלמידים', improve: 'לתת יותר זמן לתרגול עצמאי', scores: [4, 4, 3, 5, 4, 4] }); render(); ACT.fPreview(); }); await settle(p); await shot('preview', false);
+  await p.evaluate(() => { closeDlg(null); FORM.dirty = false; FORM.saved = true; }); await nav('home'); await p.evaluate(() => ACT.tour()); await shot('tour', false); await p.evaluate(() => ACT.tourEnd());
   console.log(s.errors.length ? s.errors.join('\n') : 'NO JS ERRORS (' + which + ')');
   await s.browser.close();
 })().catch(e => { console.error('E2E FAILED:', e.message); process.exit(1); });
