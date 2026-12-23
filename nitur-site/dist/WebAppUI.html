@@ -1306,8 +1306,10 @@ button.cd:hover{outline:2px solid var(--g-cyan-ink);outline-offset:1px}
 .who-g{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));margin-bottom:18px}
 @media(min-width:1100px){.who-g{grid-template-columns:repeat(3,1fr)}}
 .who-c{display:flex;gap:12px;align-items:flex-start;text-align:start;padding:16px;border:1px solid var(--rule);border-radius:14px;background:var(--sheet);color:var(--ink);box-shadow:var(--shadow)}
-.who-c:hover{border-color:var(--blue)}
-.who-n{flex:0 0 34px;height:34px;line-height:34px;text-align:center;border-radius:50%;background:var(--g-cyan-wash);color:var(--g-cyan-ink);font-weight:700;font-size:16px}
+.who-c:hover{box-shadow:0 0 0 1px var(--prc),var(--shadow)}
+.pr1{--prc:var(--red);--prw:var(--red-wash)}.pr2{--prc:var(--orange);--prw:var(--orange-wash)}.pr3{--prc:var(--yellow);--prw:var(--yellow-wash)}.pr4{--prc:var(--blue-mark);--prw:var(--blue-wash)}
+.who-c{border-inline-start:6px solid var(--prc)}
+.who-n{flex:0 0 34px;height:34px;line-height:34px;text-align:center;border-radius:50%;background:var(--prw);color:var(--ink);font-weight:700;font-size:16px}
 .who-t{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:5px}
 .who-t b{font-size:17px;line-height:1.3}
 .who-m{font-size:13px;color:var(--ink-2)}
@@ -1318,6 +1320,20 @@ button.cd:hover{outline:2px solid var(--g-cyan-ink);outline-offset:1px}
 .who-h{margin:4px 2px 0;font-size:14px;color:var(--ink-2)}
 .who-h summary{cursor:pointer;font-weight:600;min-height:32px}
 .who-h p{max-width:75ch;line-height:1.6;margin:4px 0 0}
+.who-p{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:0 0 20px}
+.who-pb{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:0 12px;text-align:start;padding:12px 16px;border:1px solid var(--prc);border-radius:14px;background:var(--prw);color:var(--ink)}
+.who-pb b{grid-row:1/3;font-size:32px;line-height:1;min-width:1.1em}
+.who-pb span{font-weight:600;font-size:15px}
+.who-pb small{font-size:13px;color:var(--ink-2)}
+.who-pb.on{box-shadow:inset 0 0 0 2px var(--prc),0 0 0 2px var(--ink)}
+.who-pb:disabled{opacity:1;border-color:var(--rule);background:var(--sheet);color:var(--ink-2);cursor:default}
+tr[data-pr] td:first-child{border-inline-start:5px solid var(--red)}
+tr[data-pr="2"] td:first-child{border-inline-start-color:var(--orange)}
+tr[data-pr="3"] td:first-child{border-inline-start-color:var(--yellow)}
+tr[data-pr="4"] td:first-child{border-inline-start-color:var(--blue-mark)}
+.li.who-li{border-inline-start:5px solid var(--prc)}
+@media(max-width:900px){.who-p{grid-template-columns:1fr 1fr;gap:8px}.who-pb{padding:10px 12px;gap:0 8px}.who-pb b{font-size:26px}.who-pb span{font-size:14px}.who-pb small{font-size:12px}}
+@media print{.who-pb,.who-c,tr[data-pr] td:first-child,.who-n{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 
 </style>
 </head>
@@ -1355,7 +1371,7 @@ var ST = {
 };
 var ACT = {}, VIEWS = {}, CH = {}, INP = {};
 /* גרסת הממשק — חייבת להיות זהה ל-WEB.VERSION בשרת. BUILD נכתב בזמן הבנייה. */
-var UI_VERSION = '3.20', BUILD = '2026-12-23 (44cf89c)';
+var UI_VERSION = '3.21', BUILD = '2026-12-23 (8abc006)';
 
 function $(s, el) { return (el || document).querySelector(s); }
 function $$(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }
@@ -5047,6 +5063,9 @@ CH.cmpSel = function (el) {
 /* ---------- במי לצפות (3.20) ----------
    ניקוד לכל מש"קית לפי מה שידוע עליה היום, וכל נקודה מגיעה עם סיבה כתובה.
    מי שנצפתה ממש לאחרונה לא מומלצת: קודם משוב וזמן ליישם, ואז תצפית חוזרת. */
+/* עדיפות לפי הניקוד: צבע ומילה יחד, כדי שיהיה ברור גם בלי להבחין בצבעים */
+var WHOP = [null, ['דחוף', 'red', 60, 'לתאם השבוע'], ['גבוהה', 'orange', 45, 'לתאם בקרוב'], ['בינונית', 'yellow', 20, 'לתכנן לחודש הקרוב'], ['רגילה', 'blue', 0, 'כשמתאפשר']];
+function whoPri(pts) { return pts >= WHOP[1][2] ? 1 : pts >= WHOP[2][2] ? 2 : pts >= WHOP[3][2] ? 3 : 4; }
 var WHO_REST = 14;   // ימים אחרי תצפית שבהם עוד מוקדם לחזור
 var WHOK = { never: ['טרם נצפתה', 'yellow'], low: ['ציון נמוך', 'red'], drop: ['ירידה בציון', 'orange'], mad: ['חסרה תצפית מדמ"ח', 'blue'], stale: ['מזמן לא נצפתה', 'plain'], goal: ['חסרה ליעד', 'plain'] };
 function whoNext() {
@@ -5088,7 +5107,7 @@ function whoNext() {
       }
     }
     if (!k) return;
-    var r = { n: n, k: k, pts: pts, why: why, st: st, ra: p.ra.join(' / ') || '—', mn: p.mn.join(' / ') || '—', mf: p.mf.join(' / ') || '—' };
+    var r = { n: n, k: k, pts: pts, pr: whoPri(pts), why: why, st: st, ra: p.ra.join(' / ') || '—', mn: p.mn.join(' / ') || '—', mf: p.mf.join(' / ') || '—' };
     if (st.total && st.age <= WHO_REST) { if (k === 'low' || k === 'drop') W.rest.push(r); return; }
     W.list.push(r); W.by[k].push(r);
   });
@@ -5096,45 +5115,52 @@ function whoNext() {
   W.list.sort(srt); W.rest.sort(srt); W.list.forEach(function (r, i) { r.i = i + 1; });
   return (X.who = W);
 }
-function whoChip(r) { return '<span class="chip ' + WHOK[r.k][1] + '">' + esc(WHOK[r.k][0]) + '</span>'; }
+function whoChip(r) { return '<span class="chip ' + WHOP[r.pr][1] + '">' + WHOP[r.pr][0] + '</span>'; }
 REP.who = function () {
   if (!X.universe.length) return '<div class="sheet"><div class="empty"><b>אין מש"קיות להמלצה</b>ההמלצות נבנות מקובץ השיוך. בדוק את הסינון, או שאין מש"קיות באחריותך.</div></div>';
-  var W = whoNext(), cfg = D.cfg, cur = ST.rep.who || 'all'; if (cur !== 'all' && !W.by[cur].length) cur = 'all';
+  var W = whoNext(), cfg = D.cfg, cnt = [0, 0, 0, 0, 0]; W.list.forEach(function (r) { cnt[r.pr]++; });
+  var P = cnt[ST.rep.whoP] ? ST.rep.whoP : 0, L = P ? W.list.filter(function (r) { return r.pr === P; }) : W.list;
+  var by = {}; Object.keys(WHOK).forEach(function (k) { by[k] = L.filter(function (r) { return r.k === k; }); });
+  var cur = ST.rep.who || 'all'; if (cur !== 'all' && !by[cur].length) cur = 'all';
   if (!W.list.length && !W.rest.length) return '<div class="sheet"><div class="empty"><b>כולן נצפו ועומדות ביעד</b>אין כרגע מש"קית שדורשת תצפית.</div></div>';
   var go_ = function (r) { return 'data-act="go" data-v="card" data-n="' + esc(r.n) + '"'; }, h = '';
-  if (W.list.length) h += '<h2 class="sec-t">להתחיל מהן</h2><div class="who-g">' + W.list.slice(0, 6).map(function (r) {
-    return '<button type="button" class="who-c" ' + go_(r) + '><span class="who-n num" aria-hidden="true">' + r.i + '</span><span class="who-t"><b>' + esc(r.n) + '</b><span class="who-m">' + esc(r.ra) + (r.mn === '—' ? '' : ', מנה"ד: ' + esc(r.mn)) + '</span>' + whoChip(r) +
+  if (W.list.length) h += '<div class="who-p" role="group" aria-label="סינון לפי עדיפות">' + [1, 2, 3, 4].map(function (i) {
+    return '<button type="button" class="who-pb pr' + i + (P === i ? ' on' : '') + '" data-act="whoP" data-val="' + i + '" aria-pressed="' + (P === i) + '"' + (cnt[i] ? '' : ' disabled') + '><b class="num">' + cnt[i] + '</b><span>עדיפות ' + (i === 1 ? 'דחופה' : WHOP[i][0]) + '</span><small>' + WHOP[i][3] + '</small></button>';
+  }).join('') + '</div>';
+  if (W.list.length) h += '<h2 class="sec-t">' + (P ? 'הראשונות בעדיפות ' + (P === 1 ? 'דחופה' : WHOP[P][0]) : 'להתחיל מהן') + '</h2><div class="who-g">' + L.slice(0, 6).map(function (r) {
+    return '<button type="button" class="who-c pr' + r.pr + '" ' + go_(r) + '><span class="who-n num" aria-hidden="true">' + r.i + '</span><span class="who-t"><b>' + esc(r.n) + '</b><span class="who-m">' + esc(r.ra) + (r.mn === '—' ? '' : ', מנה"ד: ' + esc(r.mn)) + '</span>' + whoChip(r) +
       '<span class="who-w">' + r.why.map(function (w) { return '<span>' + esc(w) + '</span>'; }).join('') + '</span></span></button>';
   }).join('') + '</div>';
   // ביקור אחד, כמה תצפיות
-  var box = {}; W.list.forEach(function (r) { person(r.n).ra.forEach(function (a) { var b = box[a] || (box[a] = { a: a, n: 0, pts: 0 }); b.n++; b.pts += r.pts; }); });
+  var box = {}; L.forEach(function (r) { person(r.n).ra.forEach(function (a) { var b = box[a] || (box[a] = { a: a, n: 0, pts: 0 }); b.n++; b.pts += r.pts; }); });
   var trip = Object.keys(box).map(function (a) { return box[a]; }).filter(function (b) { return b.n > 1; }).sort(function (a, b) { return b.pts - a.pts; }).slice(0, 6);
   if (trip.length > 1) h += '<div class="sheet"><div class="hd"><h2>ביקור אחד, כמה תצפיות</h2><span class="note">הרשויות שבהן הכי הרבה מש"קיות מחכות לתצפית</span></div><div class="bd who-r">' + trip.map(function (b) {
     return '<button type="button" class="btn" data-act="whoRa" data-key="' + esc(b.a) + '">' + esc(b.a) + ' <b class="num">' + b.n + '</b></button>';
   }).join('') + '</div></div>';
   if (W.list.length) {
-    var rows = cur === 'all' ? W.list : W.by[cur], lim = ST.rep.whoLim || 40;
-    h += '<h2 class="sec-t">כל הרשימה, לפי סדר ההמלצה</h2><div class="bar no-print who-s">' + seg('whoK', cur, [['all', 'הכל (' + W.list.length + ')']].concat(Object.keys(WHOK).filter(function (k) { return W.by[k].length; }).map(function (k) { return [k, WHOK[k][0] + ' (' + W.by[k].length + ')']; }))) + '</div>';
+    var rows = cur === 'all' ? L : by[cur], lim = ST.rep.whoLim || 40;
+    h += '<h2 class="sec-t">כל הרשימה, לפי סדר ההמלצה</h2><div class="bar no-print who-s">' + seg('whoK', cur, [['all', 'הכל (' + L.length + ')']].concat(Object.keys(WHOK).filter(function (k) { return by[k].length; }).map(function (k) { return [k, WHOK[k][0] + ' (' + by[k].length + ')']; }))) + '</div>';
     var cols = [
-      { k: 'i', t: 'סדר', n: 1 }, { k: 'n', t: 'מש"קית', f: function (r) { return '<b>' + esc(r.n) + '</b>'; } },
-      { k: 'k', t: 'סיבה עיקרית', v: function (r) { return WHOK[r.k][0]; }, f: whoChip }, { k: 'ra', t: 'רשות' }, { k: 'mn', t: 'מנה"ד' }, { k: 'mf', t: 'מפקדת' },
+      { k: 'i', t: 'סדר', n: 1 }, { k: 'pr', t: 'עדיפות', v: function (r) { return r.pr; }, f: whoChip }, { k: 'n', t: 'מש"קית', f: function (r) { return '<b>' + esc(r.n) + '</b>'; } },
+      { k: 'k', t: 'סיבה עיקרית', v: function (r) { return WHOK[r.k][0]; }, f: function (r) { return esc(WHOK[r.k][0]); } }, { k: 'ra', t: 'רשות' }, { k: 'mn', t: 'מנה"ד' }, { k: 'mf', t: 'מפקדת' },
       { k: 's', t: 'ציון אחרון', n: 1, v: function (r) { return r.st.lastScore; }, f: function (r) { return r.st.last ? scHtml(r.st.lastScore) : '—'; } },
       { k: 'age', t: 'נצפתה לאחרונה', v: function (r) { return r.st.last ? r.st.age : 99999; }, f: function (r) { return r.st.last ? esc(ago(r.st.last.d)) : '<span class="muted">אף פעם</span>'; } },
       { k: 'why', t: 'למה כדאי', c: 'w', v: function (r) { return r.why.join('. '); }, f: function (r) { return esc(r.why.join('. ')); } }];
     if (!isWide()) tblSort('who', cols, rows);
-    h += '<div class="sheet">' + (isWide() ? table('who', cols, rows, { limit: lim, moreAct: 'whoMore', row: function (r) { return go_(r) + ' tabindex="0"'; } })
+    h += '<div class="sheet">' + (isWide() ? table('who', cols, rows, { limit: lim, moreAct: 'whoMore', row: function (r) { return go_(r) + ' data-pr="' + r.pr + '" tabindex="0"'; } })
       : '<div class="list">' + rows.slice(0, lim).map(function (r) {
-        return '<button type="button" class="li" ' + go_(r) + '><span class="t">' + r.i + '. ' + esc(r.n) + '</span><span class="e">' + whoChip(r) + '</span><span class="m"><span>' + esc(r.ra) + '</span><span>' + esc(r.why.slice(0, 2).join('. ')) + '</span></span></button>';
+        return '<button type="button" class="li who-li pr' + r.pr + '" ' + go_(r) + '><span class="t">' + r.i + '. ' + esc(r.n) + '</span><span class="e">' + whoChip(r) + '</span><span class="m"><span>' + esc(r.ra) + '</span><span>' + esc(r.why.slice(0, 2).join('. ')) + '</span></span></button>';
       }).join('') + '</div>' + (rows.length > lim ? '<div class="more"><button type="button" class="btn sm" data-act="whoMore">הצג עוד</button></div>' : '')) + '</div>';
   }
   if (W.rest.length) h += '<div class="sheet"><div class="hd"><h2>עוד מוקדם לחזור אליהן</h2><span class="note">נצפו ב-' + WHO_REST + ' הימים האחרונים. קודם משוב וזמן ליישם, ואז תצפית חוזרת</span></div><div class="list">' + W.rest.map(function (r) {
     return '<button type="button" class="li" ' + go_(r) + '><span class="t">' + esc(r.n) + '</span><span class="e">' + scHtml(r.st.lastScore) + '</span><span class="m"><span>' + esc(r.ra) + '</span><span>נצפתה ' + esc(ago(r.st.last.d)) + '</span><span>' + (r.st.last.fb === 'כן' ? 'המשוב הועבר' : 'המשוב עוד לא הועבר') + '</span></span></button>';
   }).join('') + '</div></div>';
-  return h + '<details class="who-h"><summary>איך נקבע הסדר?</summary><p>כל סיבה מוסיפה משקל, ומי שהצטברו אצלה יותר סיבות עולה למעלה. הכי הרבה משקל: מי שטרם נצפתה, וציון אחרון מתחת ל-' + cfg.low + ' (יותר אם זה קרה פעמיים ברצף או אם זו התצפית היחידה). אחר כך: ירידה חדה, תצפית מדמ"ח שחסרה, יותר מ-' + cfg.staleDays + ' ימים בלי תצפית, ויעד של ' + cfg.target + ' תצפיות בסמסטר. זו המלצה, וההחלטה שלך.</p></details>';
+  return h + '<details class="who-h"><summary>איך נקבעת העדיפות?</summary><p>כל סיבה מוסיפה משקל, ומי שהצטברו אצלה יותר סיבות עולה למעלה. הכי הרבה משקל: מי שטרם נצפתה, וציון אחרון מתחת ל-' + cfg.low + ' (יותר אם זה קרה פעמיים ברצף או אם זו התצפית היחידה). אחר כך: ירידה חדה, תצפית מדמ"ח שחסרה, יותר מ-' + cfg.staleDays + ' ימים בלי תצפית, ויעד של ' + cfg.target + ' תצפיות בסמסטר. זו המלצה, וההחלטה שלך.</p></details>';
 };
+ACT.whoP = function (el) { var v = +el.dataset.val; ST.rep.whoP = ST.rep.whoP === v ? 0 : v; ST.rep.who = 'all'; ST.rep.whoLim = 0; render(); };
 ACT.whoK = function (el) { ST.rep.who = el.dataset.val; ST.rep.whoLim = 0; render(); };
 ACT.whoMore = function () { ST.rep.whoLim = (ST.rep.whoLim || 40) + 60; render(); };
-ACT.whoRa = function (el) { var F = ST.flt['rep:who'] || (ST.flt['rep:who'] = {}); F.ra = [el.dataset.key]; fltSave(); ST.rep.who = 'all'; render(); window.scrollTo(0, 0); };
+ACT.whoRa = function (el) { var F = ST.flt['rep:who'] || (ST.flt['rep:who'] = {}); F.ra = [el.dataset.key]; fltSave(); ST.rep.who = 'all'; ST.rep.whoP = 0; render(); window.scrollTo(0, 0); };
 
 /* ==========================================================================
    מפת הרשויות — מיקום משוער של כל רשות על קווי מתאר של ישראל.
@@ -6638,10 +6664,10 @@ function hiLo(rows, min, what) {
 function chg(d, unit) { return d > 0 ? 'עלייה של ' + d + (unit || '') : d < 0 ? 'ירידה של ' + Math.abs(d) + (unit || '') : 'ללא שינוי'; }
 var SAY = {
   who: function () {
-    var W = whoNext(), t = W.list.slice(0, 3).map(function (r) { return r.n; });
+    var W = whoNext(), t = W.list.slice(0, 3).map(function (r) { return r.n; }), u = W.list.filter(function (r) { return r.pr === 1; }).length;
     if (!X.universe.length) return 'אין מש"קיות שמתאימות לבחירה.';
     if (!t.length) return 'אין כרגע מש"קית שדורשת תצפית.';
-    return 'כדאי להתחיל עם ' + (t.length < 3 ? t.join(' ו') : t[0] + ', ' + t[1] + ' ו' + t[2]) + '. ' + (W.list.length === 1 ? 'מש"קית אחת ברשימה.' : W.list.length + ' מש"קיות ברשימה' + (W.by.never.length ? ', מתוכן ' + W.by.never.length + ' שטרם נצפו.' : '.'));
+    return 'כדאי להתחיל עם ' + (t.length < 3 ? t.join(' ו') : t[0] + ', ' + t[1] + ' ו' + t[2]) + '. ' + (W.list.length === 1 ? 'מש"קית אחת ברשימה.' : W.list.length + ' מש"קיות ברשימה' + (u ? ', מתוכן ' + u + ' בעדיפות דחופה.' : W.by.never.length ? ', מתוכן ' + W.by.never.length + ' שטרם נצפו.' : '.'));
   },
   nat: function () {
     var a = X.nat, m = monthly(X.valid), c = m[m.length - 1];

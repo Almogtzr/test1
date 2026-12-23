@@ -108,6 +108,13 @@ const PHONE = { viewport: { width: 390, height: 844 }, touch: true };
     ok((await txt(p, '.who-c')).includes(w.f), 'הראשונה ברשימה היא הכרטיס הראשון');
     for (const k of w.k) { await p.click(`[data-act="whoK"][data-val="${k}"]`); await settle(p); const m = +(await txt(p, `[data-act="whoK"][data-val="${k}"]`)).match(/\((\d+)\)/)[1]; ok(await p.evaluate(() => TBLS.find(t => t.id === 'who' || t.cols.some(c => c.k === 'why')).data.length) === m, 'סינון לפי סיבה ' + k + ': ' + m); }
     await p.click('[data-act="whoK"][data-val="all"]'); await settle(p);
+    const pc = await p.evaluate(() => [1, 2, 3, 4].map(i => whoNext().list.filter(r => r.pr === i).length));
+    ok(pc.reduce((a, b) => a + b, 0) === w.n && await p.evaluate(() => whoNext().list.every((r, i, L) => !i || L[i - 1].pr <= r.pr)), 'עדיפות לכל מש"קית, מהדחופה לרגילה: ' + pc);
+    ok(await p.evaluate(() => { const at = whoPri; return at(60) === 1 && at(59) === 2 && at(45) === 2 && at(44) === 3 && at(20) === 3 && at(19) === 4; }), 'גבולות העדיפות');
+    for (let i = 1; i <= 4; i++) if (pc[i - 1]) {
+      const b = `[data-act="whoP"][data-val="${i}"]`; ok(+(await txt(p, b + ' b')) === pc[i - 1], 'עדיפות ' + i + ': המספר בכפתור'); await p.click(b); await settle(p);
+      ok(await p.locator('#main table.t tbody tr').count() === Math.min(40, pc[i - 1]) && await p.locator(`#main table.t tbody tr:not([data-pr="${i}"]),.who-c:not(.pr${i})`).count() === 0 && await p.getAttribute(b, 'aria-pressed') === 'true', 'עדיפות ' + i + ': רק היא מוצגת'); await p.click(b); await settle(p);
+    }
     if (await p.locator('[data-act="whoRa"]').count()) {
       const r0 = p.locator('[data-act="whoRa"]').first(), ra = await r0.getAttribute('data-key'), c = +(await r0.locator('b').innerText()); await r0.click(); await settle(p);
       ok(await p.locator('#main table.t tbody tr').count() === c && (await txt(p, '.fbar')).includes(ra), 'לחיצה על רשות מסננת אליה: ' + c); await p.click('[data-act="fltClear"]'); await settle(p);

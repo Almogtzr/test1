@@ -38,10 +38,10 @@ function hiLo(rows, min, what) {
 function chg(d, unit) { return d > 0 ? 'עלייה של ' + d + (unit || '') : d < 0 ? 'ירידה של ' + Math.abs(d) + (unit || '') : 'ללא שינוי'; }
 var SAY = {
   who: function () {
-    var W = whoNext(), t = W.list.slice(0, 3).map(function (r) { return r.n; });
+    var W = whoNext(), t = W.list.slice(0, 3).map(function (r) { return r.n; }), u = W.list.filter(function (r) { return r.pr === 1; }).length;
     if (!X.universe.length) return 'אין מש"קיות שמתאימות לבחירה.';
     if (!t.length) return 'אין כרגע מש"קית שדורשת תצפית.';
-    return 'כדאי להתחיל עם ' + (t.length < 3 ? t.join(' ו') : t[0] + ', ' + t[1] + ' ו' + t[2]) + '. ' + (W.list.length === 1 ? 'מש"קית אחת ברשימה.' : W.list.length + ' מש"קיות ברשימה' + (W.by.never.length ? ', מתוכן ' + W.by.never.length + ' שטרם נצפו.' : '.'));
+    return 'כדאי להתחיל עם ' + (t.length < 3 ? t.join(' ו') : t[0] + ', ' + t[1] + ' ו' + t[2]) + '. ' + (W.list.length === 1 ? 'מש"קית אחת ברשימה.' : W.list.length + ' מש"קיות ברשימה' + (u ? ', מתוכן ' + u + ' בעדיפות דחופה.' : W.by.never.length ? ', מתוכן ' + W.by.never.length + ' שטרם נצפו.' : '.'));
   },
   nat: function () {
     var a = X.nat, m = monthly(X.valid), c = m[m.length - 1];

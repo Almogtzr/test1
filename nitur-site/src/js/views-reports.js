@@ -705,6 +705,9 @@ CH.cmpSel = function (el) {
 /* ---------- במי לצפות (3.20) ----------
    ניקוד לכל מש"קית לפי מה שידוע עליה היום, וכל נקודה מגיעה עם סיבה כתובה.
    מי שנצפתה ממש לאחרונה לא מומלצת: קודם משוב וזמן ליישם, ואז תצפית חוזרת. */
+/* עדיפות לפי הניקוד: צבע ומילה יחד, כדי שיהיה ברור גם בלי להבחין בצבעים */
+var WHOP = [null, ['דחוף', 'red', 60, 'לתאם השבוע'], ['גבוהה', 'orange', 45, 'לתאם בקרוב'], ['בינונית', 'yellow', 20, 'לתכנן לחודש הקרוב'], ['רגילה', 'blue', 0, 'כשמתאפשר']];
+function whoPri(pts) { return pts >= WHOP[1][2] ? 1 : pts >= WHOP[2][2] ? 2 : pts >= WHOP[3][2] ? 3 : 4; }
 var WHO_REST = 14;   // ימים אחרי תצפית שבהם עוד מוקדם לחזור
 var WHOK = { never: ['טרם נצפתה', 'yellow'], low: ['ציון נמוך', 'red'], drop: ['ירידה בציון', 'orange'], mad: ['חסרה תצפית מדמ"ח', 'blue'], stale: ['מזמן לא נצפתה', 'plain'], goal: ['חסרה ליעד', 'plain'] };
 function whoNext() {
@@ -746,7 +749,7 @@ function whoNext() {
       }
     }
     if (!k) return;
-    var r = { n: n, k: k, pts: pts, why: why, st: st, ra: p.ra.join(' / ') || '—', mn: p.mn.join(' / ') || '—', mf: p.mf.join(' / ') || '—' };
+    var r = { n: n, k: k, pts: pts, pr: whoPri(pts), why: why, st: st, ra: p.ra.join(' / ') || '—', mn: p.mn.join(' / ') || '—', mf: p.mf.join(' / ') || '—' };
     if (st.total && st.age <= WHO_REST) { if (k === 'low' || k === 'drop') W.rest.push(r); return; }
     W.list.push(r); W.by[k].push(r);
   });
@@ -754,42 +757,49 @@ function whoNext() {
   W.list.sort(srt); W.rest.sort(srt); W.list.forEach(function (r, i) { r.i = i + 1; });
   return (X.who = W);
 }
-function whoChip(r) { return '<span class="chip ' + WHOK[r.k][1] + '">' + esc(WHOK[r.k][0]) + '</span>'; }
+function whoChip(r) { return '<span class="chip ' + WHOP[r.pr][1] + '">' + WHOP[r.pr][0] + '</span>'; }
 REP.who = function () {
   if (!X.universe.length) return '<div class="sheet"><div class="empty"><b>אין מש"קיות להמלצה</b>ההמלצות נבנות מקובץ השיוך. בדוק את הסינון, או שאין מש"קיות באחריותך.</div></div>';
-  var W = whoNext(), cfg = D.cfg, cur = ST.rep.who || 'all'; if (cur !== 'all' && !W.by[cur].length) cur = 'all';
+  var W = whoNext(), cfg = D.cfg, cnt = [0, 0, 0, 0, 0]; W.list.forEach(function (r) { cnt[r.pr]++; });
+  var P = cnt[ST.rep.whoP] ? ST.rep.whoP : 0, L = P ? W.list.filter(function (r) { return r.pr === P; }) : W.list;
+  var by = {}; Object.keys(WHOK).forEach(function (k) { by[k] = L.filter(function (r) { return r.k === k; }); });
+  var cur = ST.rep.who || 'all'; if (cur !== 'all' && !by[cur].length) cur = 'all';
   if (!W.list.length && !W.rest.length) return '<div class="sheet"><div class="empty"><b>כולן נצפו ועומדות ביעד</b>אין כרגע מש"קית שדורשת תצפית.</div></div>';
   var go_ = function (r) { return 'data-act="go" data-v="card" data-n="' + esc(r.n) + '"'; }, h = '';
-  if (W.list.length) h += '<h2 class="sec-t">להתחיל מהן</h2><div class="who-g">' + W.list.slice(0, 6).map(function (r) {
-    return '<button type="button" class="who-c" ' + go_(r) + '><span class="who-n num" aria-hidden="true">' + r.i + '</span><span class="who-t"><b>' + esc(r.n) + '</b><span class="who-m">' + esc(r.ra) + (r.mn === '—' ? '' : ', מנה"ד: ' + esc(r.mn)) + '</span>' + whoChip(r) +
+  if (W.list.length) h += '<div class="who-p" role="group" aria-label="סינון לפי עדיפות">' + [1, 2, 3, 4].map(function (i) {
+    return '<button type="button" class="who-pb pr' + i + (P === i ? ' on' : '') + '" data-act="whoP" data-val="' + i + '" aria-pressed="' + (P === i) + '"' + (cnt[i] ? '' : ' disabled') + '><b class="num">' + cnt[i] + '</b><span>עדיפות ' + (i === 1 ? 'דחופה' : WHOP[i][0]) + '</span><small>' + WHOP[i][3] + '</small></button>';
+  }).join('') + '</div>';
+  if (W.list.length) h += '<h2 class="sec-t">' + (P ? 'הראשונות בעדיפות ' + (P === 1 ? 'דחופה' : WHOP[P][0]) : 'להתחיל מהן') + '</h2><div class="who-g">' + L.slice(0, 6).map(function (r) {
+    return '<button type="button" class="who-c pr' + r.pr + '" ' + go_(r) + '><span class="who-n num" aria-hidden="true">' + r.i + '</span><span class="who-t"><b>' + esc(r.n) + '</b><span class="who-m">' + esc(r.ra) + (r.mn === '—' ? '' : ', מנה"ד: ' + esc(r.mn)) + '</span>' + whoChip(r) +
       '<span class="who-w">' + r.why.map(function (w) { return '<span>' + esc(w) + '</span>'; }).join('') + '</span></span></button>';
   }).join('') + '</div>';
   // ביקור אחד, כמה תצפיות
-  var box = {}; W.list.forEach(function (r) { person(r.n).ra.forEach(function (a) { var b = box[a] || (box[a] = { a: a, n: 0, pts: 0 }); b.n++; b.pts += r.pts; }); });
+  var box = {}; L.forEach(function (r) { person(r.n).ra.forEach(function (a) { var b = box[a] || (box[a] = { a: a, n: 0, pts: 0 }); b.n++; b.pts += r.pts; }); });
   var trip = Object.keys(box).map(function (a) { return box[a]; }).filter(function (b) { return b.n > 1; }).sort(function (a, b) { return b.pts - a.pts; }).slice(0, 6);
   if (trip.length > 1) h += '<div class="sheet"><div class="hd"><h2>ביקור אחד, כמה תצפיות</h2><span class="note">הרשויות שבהן הכי הרבה מש"קיות מחכות לתצפית</span></div><div class="bd who-r">' + trip.map(function (b) {
     return '<button type="button" class="btn" data-act="whoRa" data-key="' + esc(b.a) + '">' + esc(b.a) + ' <b class="num">' + b.n + '</b></button>';
   }).join('') + '</div></div>';
   if (W.list.length) {
-    var rows = cur === 'all' ? W.list : W.by[cur], lim = ST.rep.whoLim || 40;
-    h += '<h2 class="sec-t">כל הרשימה, לפי סדר ההמלצה</h2><div class="bar no-print who-s">' + seg('whoK', cur, [['all', 'הכל (' + W.list.length + ')']].concat(Object.keys(WHOK).filter(function (k) { return W.by[k].length; }).map(function (k) { return [k, WHOK[k][0] + ' (' + W.by[k].length + ')']; }))) + '</div>';
+    var rows = cur === 'all' ? L : by[cur], lim = ST.rep.whoLim || 40;
+    h += '<h2 class="sec-t">כל הרשימה, לפי סדר ההמלצה</h2><div class="bar no-print who-s">' + seg('whoK', cur, [['all', 'הכל (' + L.length + ')']].concat(Object.keys(WHOK).filter(function (k) { return by[k].length; }).map(function (k) { return [k, WHOK[k][0] + ' (' + by[k].length + ')']; }))) + '</div>';
     var cols = [
-      { k: 'i', t: 'סדר', n: 1 }, { k: 'n', t: 'מש"קית', f: function (r) { return '<b>' + esc(r.n) + '</b>'; } },
-      { k: 'k', t: 'סיבה עיקרית', v: function (r) { return WHOK[r.k][0]; }, f: whoChip }, { k: 'ra', t: 'רשות' }, { k: 'mn', t: 'מנה"ד' }, { k: 'mf', t: 'מפקדת' },
+      { k: 'i', t: 'סדר', n: 1 }, { k: 'pr', t: 'עדיפות', v: function (r) { return r.pr; }, f: whoChip }, { k: 'n', t: 'מש"קית', f: function (r) { return '<b>' + esc(r.n) + '</b>'; } },
+      { k: 'k', t: 'סיבה עיקרית', v: function (r) { return WHOK[r.k][0]; }, f: function (r) { return esc(WHOK[r.k][0]); } }, { k: 'ra', t: 'רשות' }, { k: 'mn', t: 'מנה"ד' }, { k: 'mf', t: 'מפקדת' },
       { k: 's', t: 'ציון אחרון', n: 1, v: function (r) { return r.st.lastScore; }, f: function (r) { return r.st.last ? scHtml(r.st.lastScore) : '—'; } },
       { k: 'age', t: 'נצפתה לאחרונה', v: function (r) { return r.st.last ? r.st.age : 99999; }, f: function (r) { return r.st.last ? esc(ago(r.st.last.d)) : '<span class="muted">אף פעם</span>'; } },
       { k: 'why', t: 'למה כדאי', c: 'w', v: function (r) { return r.why.join('. '); }, f: function (r) { return esc(r.why.join('. ')); } }];
     if (!isWide()) tblSort('who', cols, rows);
-    h += '<div class="sheet">' + (isWide() ? table('who', cols, rows, { limit: lim, moreAct: 'whoMore', row: function (r) { return go_(r) + ' tabindex="0"'; } })
+    h += '<div class="sheet">' + (isWide() ? table('who', cols, rows, { limit: lim, moreAct: 'whoMore', row: function (r) { return go_(r) + ' data-pr="' + r.pr + '" tabindex="0"'; } })
       : '<div class="list">' + rows.slice(0, lim).map(function (r) {
-        return '<button type="button" class="li" ' + go_(r) + '><span class="t">' + r.i + '. ' + esc(r.n) + '</span><span class="e">' + whoChip(r) + '</span><span class="m"><span>' + esc(r.ra) + '</span><span>' + esc(r.why.slice(0, 2).join('. ')) + '</span></span></button>';
+        return '<button type="button" class="li who-li pr' + r.pr + '" ' + go_(r) + '><span class="t">' + r.i + '. ' + esc(r.n) + '</span><span class="e">' + whoChip(r) + '</span><span class="m"><span>' + esc(r.ra) + '</span><span>' + esc(r.why.slice(0, 2).join('. ')) + '</span></span></button>';
       }).join('') + '</div>' + (rows.length > lim ? '<div class="more"><button type="button" class="btn sm" data-act="whoMore">הצג עוד</button></div>' : '')) + '</div>';
   }
   if (W.rest.length) h += '<div class="sheet"><div class="hd"><h2>עוד מוקדם לחזור אליהן</h2><span class="note">נצפו ב-' + WHO_REST + ' הימים האחרונים. קודם משוב וזמן ליישם, ואז תצפית חוזרת</span></div><div class="list">' + W.rest.map(function (r) {
     return '<button type="button" class="li" ' + go_(r) + '><span class="t">' + esc(r.n) + '</span><span class="e">' + scHtml(r.st.lastScore) + '</span><span class="m"><span>' + esc(r.ra) + '</span><span>נצפתה ' + esc(ago(r.st.last.d)) + '</span><span>' + (r.st.last.fb === 'כן' ? 'המשוב הועבר' : 'המשוב עוד לא הועבר') + '</span></span></button>';
   }).join('') + '</div></div>';
-  return h + '<details class="who-h"><summary>איך נקבע הסדר?</summary><p>כל סיבה מוסיפה משקל, ומי שהצטברו אצלה יותר סיבות עולה למעלה. הכי הרבה משקל: מי שטרם נצפתה, וציון אחרון מתחת ל-' + cfg.low + ' (יותר אם זה קרה פעמיים ברצף או אם זו התצפית היחידה). אחר כך: ירידה חדה, תצפית מדמ"ח שחסרה, יותר מ-' + cfg.staleDays + ' ימים בלי תצפית, ויעד של ' + cfg.target + ' תצפיות בסמסטר. זו המלצה, וההחלטה שלך.</p></details>';
+  return h + '<details class="who-h"><summary>איך נקבעת העדיפות?</summary><p>כל סיבה מוסיפה משקל, ומי שהצטברו אצלה יותר סיבות עולה למעלה. הכי הרבה משקל: מי שטרם נצפתה, וציון אחרון מתחת ל-' + cfg.low + ' (יותר אם זה קרה פעמיים ברצף או אם זו התצפית היחידה). אחר כך: ירידה חדה, תצפית מדמ"ח שחסרה, יותר מ-' + cfg.staleDays + ' ימים בלי תצפית, ויעד של ' + cfg.target + ' תצפיות בסמסטר. זו המלצה, וההחלטה שלך.</p></details>';
 };
+ACT.whoP = function (el) { var v = +el.dataset.val; ST.rep.whoP = ST.rep.whoP === v ? 0 : v; ST.rep.who = 'all'; ST.rep.whoLim = 0; render(); };
 ACT.whoK = function (el) { ST.rep.who = el.dataset.val; ST.rep.whoLim = 0; render(); };
 ACT.whoMore = function () { ST.rep.whoLim = (ST.rep.whoLim || 40) + 60; render(); };
-ACT.whoRa = function (el) { var F = ST.flt['rep:who'] || (ST.flt['rep:who'] = {}); F.ra = [el.dataset.key]; fltSave(); ST.rep.who = 'all'; render(); window.scrollTo(0, 0); };
+ACT.whoRa = function (el) { var F = ST.flt['rep:who'] || (ST.flt['rep:who'] = {}); F.ra = [el.dataset.key]; fltSave(); ST.rep.who = 'all'; ST.rep.whoP = 0; render(); window.scrollTo(0, 0); };
