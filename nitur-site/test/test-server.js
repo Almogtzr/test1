@@ -345,6 +345,30 @@ throws(() => S.call(ADMIN, 'apiPresentation'), /המצגת לא נוצרה|נכ�
 r = S.call(OBS, 'apiRefresh');
 ok(r.ok, 'רענון ביוזמת משתמש');
 
+section('מסלול מדמ"ח מקובץ "כא גשרים"');
+{
+  const { Sheet } = require('./gas-sim.js');
+  ok(!('tr' in S.call(ADMIN, 'apiInit').roster[0]), 'בלי גישה לקובץ השיוך — אין שדה מסלול, והטעינה לא נופלת');
+  const R0 = T.roster[0], R1 = T.roster[1], R2 = T.roster[2];
+  const bk = { getSheetByName: n => n === 'משקיות' ? new Sheet('משקיות', [
+    ['מס"ד', 'שם מלא', 'מספר אישי', 'רשות', 'מסלול'],
+    [1, R0.name, R0.pid, 'x', 'גשרים מדמח'],
+    [2, R1.name + ' ', '', 'x', 'גשרים מדמ"ח'],
+    [3, 'שם אחר', R2.pid, 'x', 'גשרים מדמח'],
+    [4, 'מישהי', '1', 'x', 'גשרים']]) : null };
+  T.wb.books = { '1DjKCO0gbsplARuqtQE6L8dHw1rF_NklHdtKoG6BQBbc': bk };
+  ok(S.call(ADMIN, 'apiSyncRoster').ok, 'סנכרון שיוך עם קובץ זמין');
+  const t = JSON.parse(T.wb.props.W_TRACK);
+  ok(t.n[R0.name] && t.n[R1.name] && !t.n['מישהי'], 'נשמרו רק מש"קיות מדמ"ח (גם בכתיב עם גרשיים)');
+  const ro = S.call(OBS, 'apiInit').roster;
+  const tr = n => (ro.find(r => r.n === n) || {}).tr;
+  ok(tr(R0.name) === 'מדמ"ח' && tr(R1.name) === 'מדמ"ח', 'מסלול מדמ"ח לפי שם');
+  ok(tr(R2.name) === 'מדמ"ח', 'מסלול מדמ"ח לפי מספר אישי, גם כשהשם שונה');
+  ok(tr(T.roster[3].name) === 'גשרים', 'כל השאר: גשרים');
+  delete T.wb.books;
+  ok(S.call(ADMIN, 'apiSyncRoster').ok && JSON.parse(T.wb.props.W_TRACK).n[R0.name], 'כשל בקריאת הקובץ לא מוחק את המסלול הקודם');
+}
+
 
 section('אתר פתוח: מנהל אחד, כל השאר "משתמש"');
 {

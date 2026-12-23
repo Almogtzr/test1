@@ -76,7 +76,7 @@
 const WEB = {
   // חייב להיות זהה ל-UI_VERSION ב-src/js/core.js. האתר מזהיר כשהם שונים
   // (למשל כשהודבק רק אחד משני הקבצים).
-  VERSION: '3.11',
+  VERSION: '3.12',
   TITLE: 'ניטור תצפיות',
 
   // אתר פתוח: כל מי שנכנס (גם בלי חשבון מזוהה) מקבל את OPEN_ROLE —
@@ -1091,6 +1091,45 @@ function wRoster_() {
 }
 
 
+/* ---- מסלול: גשרים / גשרים מדמ"ח ----
+   עמודת "מסלול" בגיליון "משקיות" שבקובץ "כא גשרים". קריאה בלבד, בלי כתיבה לקובץ.
+   נשמר במאפיין W_TRACK (שמות ומספרים אישיים של מש"קיות מדמ"ח), ומתעדכן
+   בסנכרון השיוך, בסיכום השבועי, ובפעם הראשונה שאין נתון (ניסיון אחד בשעה). */
+const W_TRACK_MD = 'מדמ"ח', W_TRACK_REG = 'גשרים';
+function wTrackRead_() {
+  const id = wProps_().getProperty(CFG.ROSTER_PROP) || CFG.ROSTER_ID;
+  const s = SpreadsheetApp.openById(id).getSheetByName(CFG.ROSTER_MASHAKIT);
+  if (!s || s.getLastRow() < 2) return null;
+  const w = s.getLastColumn();
+  const hdr = s.getRange(1, 1, 1, w).getValues()[0].map(function (x) { return wS_(x); });
+  const iT = hdr.indexOf('מסלול'), iN = hdr.indexOf('שם מלא'), iP = hdr.indexOf('מספר אישי');
+  if (iT < 0 || iN < 0) return null;
+  const out = { n: {}, p: {}, at: Utilities.formatDate(new Date(), wTz_(), 'yyyy-MM-dd') };
+  s.getRange(2, 1, s.getLastRow() - 1, w).getValues().forEach(function (r) {
+    if (!/מד["'״]?מ["'״]?ח/.test(wS_(r[iT]))) return;
+    const n = wS_(r[iN]), p = iP < 0 ? '' : wS_(r[iP]);
+    if (n) out.n[n] = 1;
+    if (p) out.p[p] = 1;
+  });
+  return out;
+}
+function wTrackSync_() {
+  const p = wProps_();
+  p.setProperty('W_TRACK_TRY', String(Date.now()));
+  try {
+    const t = wTrackRead_();
+    if (t) { p.setProperty('W_TRACK', JSON.stringify(t)); return t; }
+  } catch (err) {}
+  return null;
+}
+function wTrack_() {
+  const p = wProps_();
+  try { const t = JSON.parse(p.getProperty('W_TRACK') || 'null'); if (t && t.n) return t; } catch (err) {}
+  if (Date.now() - Number(p.getProperty('W_TRACK_TRY') || 0) < 3600000) return null;
+  return wTrackSync_();
+}
+
+
 /** הרשימות מגיליון "נתונים": שיפטים, שיעורים, תפקידים ומתצפתים. */
 function wLists_() {
   return wCached_('LISTS', function () {
@@ -1243,6 +1282,7 @@ function apiInit() {
   const lists = wLists_();
   const schools = wSchools_(all);
   const mine = wMineSet_(u, roster);
+  const track = wTrack_();
 
   const obs = u.seesAll ? all
     : all.filter(function (o) { return wCanSee_(u, o, mine); });
@@ -1305,6 +1345,7 @@ function apiInit() {
     roster: roster.map(function (r) {
       const x = { n: r.n, ra: r.ra, pl: r.pl, mz: r.mz, mc: r.mc,
                   mf: r.mf, mn: r.mn, sus: r.sus };
+      if (track) x.tr = (track.n[r.n] || (r.pid && track.p[r.pid])) ? W_TRACK_MD : W_TRACK_REG;
       if (u.isAdmin) { x.pid = r.pid; x.x = r.x; }
       return x;
     }),
@@ -1951,6 +1992,7 @@ function apiSyncRoster() {
   let err = '';
   try { syncRosterFromFile(true); }
   catch (e) { err = (e && e.message) ? e.message : String(e); }
+  wTrackSync_();
   wBump_();
 
   const roster = wRoster_();
@@ -2218,6 +2260,7 @@ function wBackup_() {
 }
 
 function wJobWeekly() {
+  wTrackSync_();
   let bk = null, bkErr = '';
   try { bk = wBackup_(); } catch (err) { bkErr = (err && err.message) || String(err); }
   const w = wWeekly_();

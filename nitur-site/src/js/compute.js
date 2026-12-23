@@ -145,6 +145,7 @@ function recompute() {
     });
     if (r.mc) p.mc = r.mc;
     if (r.pid) p.pid = r.pid;
+    if (r.tr) p.tr = r.tr;
     if (r.x) p.x = r.x;
   });
 

@@ -166,7 +166,7 @@ function makeEnv(wb, state) {
       getActive: () => wb, getActiveSpreadsheet: () => wb,
       flush: () => { wb.getSheets().forEach(s => { if (s.onFlush) s.onFlush(s); }); },
       getUi: () => { throw new Error('Cannot call SpreadsheetApp.getUi() from this context.'); },
-      openById: () => { throw new Error('sim: openById לא נתמך'); },
+      openById: id => { if (wb.books && wb.books[id]) return wb.books[id]; throw new Error('sim: openById לא נתמך'); },
       ProtectionType: {}, BorderStyle: {}, CopyPasteType: {}, InterpolationType: {}
     }),
     Session: { getActiveUser: () => ({ getEmail: () => state.email }), getEffectiveUser: () => ({ getEmail: () => 'almogt@cyber.org.il' }), getScriptTimeZone: () => 'Asia/Jerusalem' },

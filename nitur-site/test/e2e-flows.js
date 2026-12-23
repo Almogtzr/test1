@@ -36,6 +36,7 @@ async function rateAll(p, vals) {
 (async () => {
   const browser = await chromium.launch();
   const T = build();
+  T.wb.props.W_TRACK = JSON.stringify({ n: Object.fromEntries(T.roster.slice(0, 6).map(r => [r.name, 1])), p: {} });
   T.wb.props.W_OPEN = '0'; // ההרשאות לפי תפקיד נבדקות במצב סגור; המצב הפתוח נבדק בסוף
   const S = new Server(T.wb, [OUT + 'gas/SheetCode.gs', OUT + 'gas/WebApp.gs']);
   const main = T.wb.getSheetByName('ניטור תצפיות');
@@ -250,6 +251,12 @@ async function rateAll(p, vals) {
   ok((await txt(p, '.bar .cnt')).trim() === String(await p.evaluate(() => X.universe.length)), 'כל המש"קיות מהשיוך');
   await p.selectOption('[data-ch="mashSt"]', 'never'); await settle(p);
   ok(await p.evaluate(() => mashRows().length > 0 && mashRows().every(s => s.total === 0)), 'סינון "טרם נצפו"');
+  await p.selectOption('[data-ch="mashTr"]', 'מדמ"ח'); await settle(p);
+  ok(await p.evaluate(() => mashRows().every(s => person(s.n).tr === 'מדמ"ח' && s.total === 0)), 'מסלול מדמ"ח + "טרם נצפו": רק מדמ"חיות שלא נצפו');
+  ok(await p.evaluate(() => { ST.mash.st = ''; return mashRows().length === X.universe.filter(n => person(n).tr === 'מדמ"ח').length && mashRows().length > 0; }), 'מסלול מדמ"ח בלבד: כל המדמ"חיות');
+  ok(await p.evaluate(() => fltValues('tr').sort().join(',') === ['גשרים', 'מדמ"ח'].sort().join(',')), 'מסלול גם בסינון הכללי');
+  ok(await p.evaluate(() => withFilter({ tr: ['מדמ"ח'] }, function () { return X.valid.length > 0 && X.valid.every(o => person(o.m).tr === 'מדמ"ח'); })), 'סינון כללי לפי מסלול מסנן גם את התצפיות');
+  await p.evaluate(() => { ST.mash.st = 'never'; ST.mash.tr = ''; render(); }); await settle(p);
   await p.click('table.t tbody tr >> nth=0'); await settle(p);
   ok(/עוד לא נצפתה/.test(await txt(p, '#main')) && await p.isVisible('[data-v="form"][data-n]'), 'כרטיס למש"קית בלי תצפיות, עם קיצור להזנה');
   await p.click('.empty [data-v="form"]'); await settle(p);

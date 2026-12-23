@@ -1,6 +1,7 @@
 /* ==========================================================================
    מסכים: מש"קיות, כרטיס מש"קית
    ========================================================================== */
+function trChip(n) { return person(n).tr === 'מדמ"ח' ? ' <span class="chip plain">מדמ"ח</span>' : ''; }
 function mashNames() {
   return X.universe.length ? X.universe : heSort(Object.keys(X.byMash));
 }
@@ -12,6 +13,7 @@ function mashRows() {
     if (F.ra && p.ra.indexOf(F.ra) === -1) return false;
     if (F.who && p.mn.indexOf(F.who) === -1 && p.mf.indexOf(F.who) === -1) return false;
     if (F.st && st.status !== F.st) return false;
+    if (F.tr && p.tr !== F.tr) return false;
     return true;
   });
 }
@@ -23,15 +25,16 @@ VIEWS.mash = function () {
   h += '<div class="bar no-print"><input class="in grow" type="search" data-inp="mashQ" value="' + esc(F.q) + '" placeholder="חיפוש: שם, רשות, מפקדת" aria-label="חיפוש">' +
     sel('mashRa', F.ra, 'כל הרשויות', heSort(uniq([].concat.apply([], allP.map(function (p) { return p.ra; }))))) +
     (whoList.length > 1 ? sel('mashWho', F.who, 'כל המנה"דים והמפקדות', whoList) : '') +
+    (hasTrack() ? sel('mashTr', F.tr, 'כל המסלולים', ['מדמ"ח', 'גשרים']) : '') +
     sel('mashSt', F.st, 'כל המצבים', [['never', 'טרם נצפו'], ['risk', 'בסיכון'], ['below', 'מתחת ליעד'], ['ok', 'תקין']]) +
-    ((F.q || F.ra || F.who || F.st) ? '<button type="button" class="btn ghost sm" data-act="mashClear">נקה סינון</button>' : '') +
+    ((F.q || F.ra || F.who || F.st || F.tr) ? '<button type="button" class="btn ghost sm" data-act="mashClear">נקה סינון</button>' : '') +
     '<span class="cnt">' + rows.length + (rows.length === names.length ? '' : ' מתוך ' + names.length) + '</span></div>';
   if (!names.length) return h + '<div class="sheet"><div class="empty"><b>עוד אין כאן מש"קיות</b>אחרי שתזין תצפית, המש"קית תופיע כאן עם ההיסטוריה שלה.</div></div>';
   if (!rows.length) return h + '<div class="sheet"><div class="empty"><b>אין מש"קיות שמתאימות לסינון</b><button type="button" class="btn" data-act="mashClear">נקה סינון</button></div></div>';
 
   if (isWide()) {
     h += '<div class="sheet">' + table('mash', [
-      { k: 'n', t: 'מש"קית', f: function (s) { return '<b>' + esc(s.n) + '</b>'; } },
+      { k: 'n', t: 'מש"קית', f: function (s) { return '<b>' + esc(s.n) + '</b>' + trChip(s.n); } },
       { k: 'ra', t: 'רשות', f: function (s) { return esc(person(s.n).ra.join(' / ') || '—'); }, v: function (s) { return person(s.n).ra.join(' '); } },
       { k: 'mf', t: 'מפקדת', f: function (s) { return esc(person(s.n).mf.join(' / ') || '—'); }, v: function (s) { return person(s.n).mf.join(' '); } },
       { k: 'mn', t: 'מנה"ד', f: function (s) { return esc(person(s.n).mn.join(' / ') || '—'); }, v: function (s) { return person(s.n).mn.join(' '); } },
@@ -44,7 +47,7 @@ VIEWS.mash = function () {
   } else {
     h += '<div class="sheet"><div class="list">' + rows.slice(0, F.limit).map(function (s) {
       var p = person(s.n);
-      return '<button type="button" class="li" data-act="go" data-v="card" data-n="' + esc(s.n) + '"><span class="t">' + esc(s.n) + '</span>' +
+      return '<button type="button" class="li" data-act="go" data-v="card" data-n="' + esc(s.n) + '"><span class="t">' + esc(s.n) + trChip(s.n) + '</span>' +
         '<span class="e">' + (s.total ? scHtml(s.avg === null ? null : r1(s.avg)) : '') + '</span>' +
         '<span class="m"><span>' + esc(p.ra.join(' / ') || '—') + '</span><span>' + s.total + ' תצפיות</span>' + statusChip(s) + '</span></button>';
     }).join('') + '</div>' + (rows.length > F.limit ? '<div class="more"><button type="button" class="btn sm" data-act="mashMore">הצג עוד</button></div>' : '') + '</div>';
@@ -55,7 +58,8 @@ INP.mashQ = function (el) { ST.mash.q = el.value; ST.mash.limit = 60; render(); 
 CH.mashRa = function (el) { ST.mash.ra = el.value; render(); };
 CH.mashWho = function (el) { ST.mash.who = el.value; render(); };
 CH.mashSt = function (el) { ST.mash.st = el.value; render(); };
-ACT.mashClear = function () { ST.mash = { q: '', ra: '', who: '', st: '', limit: 60 }; render(); };
+CH.mashTr = function (el) { ST.mash.tr = el.value; render(); };
+ACT.mashClear = function () { ST.mash = { q: '', ra: '', who: '', st: '', tr: '', limit: 60 }; render(); };
 ACT.mashMore = function () { ST.mash.limit += 60; render(); };
 
 /* ---------- כרטיס מש"קית ---------- */

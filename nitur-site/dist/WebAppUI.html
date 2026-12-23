@@ -878,7 +878,7 @@ var ST = {
 };
 var ACT = {}, VIEWS = {}, CH = {}, INP = {};
 /* גרסת הממשק — חייבת להיות זהה ל-WEB.VERSION בשרת. BUILD נכתב בזמן הבנייה. */
-var UI_VERSION = '3.11', BUILD = '2026-12-21 (f24198e)';
+var UI_VERSION = '3.12', BUILD = '2026-12-23 (d7ab8b5)';
 
 function $(s, el) { return (el || document).querySelector(s); }
 function $$(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }
@@ -1440,6 +1440,7 @@ function recompute() {
     });
     if (r.mc) p.mc = r.mc;
     if (r.pid) p.pid = r.pid;
+    if (r.tr) p.tr = r.tr;
     if (r.x) p.x = r.x;
   });
 
@@ -3421,6 +3422,7 @@ ACT.qStar = function (el) {
 /* ==========================================================================
    מסכים: מש"קיות, כרטיס מש"קית
    ========================================================================== */
+function trChip(n) { return person(n).tr === 'מדמ"ח' ? ' <span class="chip plain">מדמ"ח</span>' : ''; }
 function mashNames() {
   return X.universe.length ? X.universe : heSort(Object.keys(X.byMash));
 }
@@ -3432,6 +3434,7 @@ function mashRows() {
     if (F.ra && p.ra.indexOf(F.ra) === -1) return false;
     if (F.who && p.mn.indexOf(F.who) === -1 && p.mf.indexOf(F.who) === -1) return false;
     if (F.st && st.status !== F.st) return false;
+    if (F.tr && p.tr !== F.tr) return false;
     return true;
   });
 }
@@ -3443,15 +3446,16 @@ VIEWS.mash = function () {
   h += '<div class="bar no-print"><input class="in grow" type="search" data-inp="mashQ" value="' + esc(F.q) + '" placeholder="חיפוש: שם, רשות, מפקדת" aria-label="חיפוש">' +
     sel('mashRa', F.ra, 'כל הרשויות', heSort(uniq([].concat.apply([], allP.map(function (p) { return p.ra; }))))) +
     (whoList.length > 1 ? sel('mashWho', F.who, 'כל המנה"דים והמפקדות', whoList) : '') +
+    (hasTrack() ? sel('mashTr', F.tr, 'כל המסלולים', ['מדמ"ח', 'גשרים']) : '') +
     sel('mashSt', F.st, 'כל המצבים', [['never', 'טרם נצפו'], ['risk', 'בסיכון'], ['below', 'מתחת ליעד'], ['ok', 'תקין']]) +
-    ((F.q || F.ra || F.who || F.st) ? '<button type="button" class="btn ghost sm" data-act="mashClear">נקה סינון</button>' : '') +
+    ((F.q || F.ra || F.who || F.st || F.tr) ? '<button type="button" class="btn ghost sm" data-act="mashClear">נקה סינון</button>' : '') +
     '<span class="cnt">' + rows.length + (rows.length === names.length ? '' : ' מתוך ' + names.length) + '</span></div>';
   if (!names.length) return h + '<div class="sheet"><div class="empty"><b>עוד אין כאן מש"קיות</b>אחרי שתזין תצפית, המש"קית תופיע כאן עם ההיסטוריה שלה.</div></div>';
   if (!rows.length) return h + '<div class="sheet"><div class="empty"><b>אין מש"קיות שמתאימות לסינון</b><button type="button" class="btn" data-act="mashClear">נקה סינון</button></div></div>';
 
   if (isWide()) {
     h += '<div class="sheet">' + table('mash', [
-      { k: 'n', t: 'מש"קית', f: function (s) { return '<b>' + esc(s.n) + '</b>'; } },
+      { k: 'n', t: 'מש"קית', f: function (s) { return '<b>' + esc(s.n) + '</b>' + trChip(s.n); } },
       { k: 'ra', t: 'רשות', f: function (s) { return esc(person(s.n).ra.join(' / ') || '—'); }, v: function (s) { return person(s.n).ra.join(' '); } },
       { k: 'mf', t: 'מפקדת', f: function (s) { return esc(person(s.n).mf.join(' / ') || '—'); }, v: function (s) { return person(s.n).mf.join(' '); } },
       { k: 'mn', t: 'מנה"ד', f: function (s) { return esc(person(s.n).mn.join(' / ') || '—'); }, v: function (s) { return person(s.n).mn.join(' '); } },
@@ -3464,7 +3468,7 @@ VIEWS.mash = function () {
   } else {
     h += '<div class="sheet"><div class="list">' + rows.slice(0, F.limit).map(function (s) {
       var p = person(s.n);
-      return '<button type="button" class="li" data-act="go" data-v="card" data-n="' + esc(s.n) + '"><span class="t">' + esc(s.n) + '</span>' +
+      return '<button type="button" class="li" data-act="go" data-v="card" data-n="' + esc(s.n) + '"><span class="t">' + esc(s.n) + trChip(s.n) + '</span>' +
         '<span class="e">' + (s.total ? scHtml(s.avg === null ? null : r1(s.avg)) : '') + '</span>' +
         '<span class="m"><span>' + esc(p.ra.join(' / ') || '—') + '</span><span>' + s.total + ' תצפיות</span>' + statusChip(s) + '</span></button>';
     }).join('') + '</div>' + (rows.length > F.limit ? '<div class="more"><button type="button" class="btn sm" data-act="mashMore">הצג עוד</button></div>' : '') + '</div>';
@@ -3475,7 +3479,8 @@ INP.mashQ = function (el) { ST.mash.q = el.value; ST.mash.limit = 60; render(); 
 CH.mashRa = function (el) { ST.mash.ra = el.value; render(); };
 CH.mashWho = function (el) { ST.mash.who = el.value; render(); };
 CH.mashSt = function (el) { ST.mash.st = el.value; render(); };
-ACT.mashClear = function () { ST.mash = { q: '', ra: '', who: '', st: '', limit: 60 }; render(); };
+CH.mashTr = function (el) { ST.mash.tr = el.value; render(); };
+ACT.mashClear = function () { ST.mash = { q: '', ra: '', who: '', st: '', tr: '', limit: 60 }; render(); };
 ACT.mashMore = function () { ST.mash.limit += 60; render(); };
 
 /* ---------- כרטיס מש"קית ---------- */
@@ -4973,7 +4978,7 @@ ACT.repNote = function (el) {
    איך: לפני שהמסך מצויר, התצפיות והשיוך מסוננים והחישובים (X) נבנים מחדש
    רק עליהם; אחרי הציור הכל חוזר למלא.
    ========================================================================== */
-var FDIMS = [['ra', 'רשות'], ['mn', 'מנה"ד'], ['mf', 'מפקדת'], ['pl', 'פלוגה'], ['mz', 'מחוז'], ['mc', 'מחזור'], ['m', 'מש"קית']];
+var FDIMS = [['ra', 'רשות'], ['mn', 'מנה"ד'], ['mf', 'מפקדת'], ['pl', 'פלוגה'], ['mz', 'מחוז'], ['mc', 'מחזור'], ['tr', 'מסלול'], ['m', 'מש"קית']];
 ST.flt = (function () { try { return JSON.parse(localStorage.getItem('nitur_flt') || '{}') || {}; } catch (e) { return {}; } })();
 function fltSave() { try { localStorage.setItem('nitur_flt', JSON.stringify(ST.flt)); } catch (e) { } }
 function fltKey() {
@@ -4988,7 +4993,7 @@ function fltObs(F, o) {
   for (var i = 0; i < FDIMS.length; i++) {
     var k = FDIMS[i][0], want = F[k] || [];
     if (!want.length) continue;
-    var v = k === 'm' ? o.m : k === 'mc' ? (o.mc || person(o.m).mc) : o[k];
+    var v = k === 'm' ? o.m : k === 'mc' ? (o.mc || person(o.m).mc) : k === 'tr' ? person(o.m).tr : o[k];
     if (want.indexOf(v) === -1) return false;
   }
   return true;
@@ -5045,10 +5050,11 @@ function fltValues(k) {
   if (k === 'm') { Object.keys(X.people).forEach(function (n) { s[n] = 1; }); Object.keys(X.byMash).forEach(function (n) { s[n] = 1; }); }
   else {
     D.roster.forEach(function (r) { if (r[k]) s[r[k]] = 1; });
-    X.valid.forEach(function (o) { var v = k === 'mc' ? o.mc : o[k]; if (v) s[v] = 1; });
+    if (k !== 'tr') X.valid.forEach(function (o) { var v = k === 'mc' ? o.mc : o[k]; if (v) s[v] = 1; });
   }
   return heSort(Object.keys(s));
 }
+function hasTrack() { return D.roster.some(function (r) { return r.tr; }); }
 var FLTD = null;   // הבחירה בחלון, לפני "החל"
 ACT.fltOpen = function () {
   var key = fltKey(), F = fltOf(key) || {};
@@ -5060,7 +5066,7 @@ function fltDraw() {
   var d = FLTD, vals = fltValues(d.dim).filter(function (v) { return !d.q || v.indexOf(d.q) !== -1; });
   var sel = d.sel[d.dim];
   var html = '<div class="db fdlg">' +
-    '<div class="seg fdims" role="group" aria-label="לפי מה מסננים">' + FDIMS.map(function (x) {
+    '<div class="seg fdims" role="group" aria-label="לפי מה מסננים">' + FDIMS.filter(function (x) { return x[0] !== 'tr' || hasTrack(); }).map(function (x) {
       var c = d.sel[x[0]].length;
       return '<button type="button" class="' + (x[0] === d.dim ? 'on' : '') + '" data-act="fltDim" data-k="' + x[0] + '" aria-pressed="' + (x[0] === d.dim) + '">' + esc(x[1]) + (c ? ' (' + c + ')' : '') + '</button>';
     }).join('') + '</div>' +

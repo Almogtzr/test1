@@ -4,7 +4,7 @@
    איך: לפני שהמסך מצויר, התצפיות והשיוך מסוננים והחישובים (X) נבנים מחדש
    רק עליהם; אחרי הציור הכל חוזר למלא.
    ========================================================================== */
-var FDIMS = [['ra', 'רשות'], ['mn', 'מנה"ד'], ['mf', 'מפקדת'], ['pl', 'פלוגה'], ['mz', 'מחוז'], ['mc', 'מחזור'], ['m', 'מש"קית']];
+var FDIMS = [['ra', 'רשות'], ['mn', 'מנה"ד'], ['mf', 'מפקדת'], ['pl', 'פלוגה'], ['mz', 'מחוז'], ['mc', 'מחזור'], ['tr', 'מסלול'], ['m', 'מש"קית']];
 ST.flt = (function () { try { return JSON.parse(localStorage.getItem('nitur_flt') || '{}') || {}; } catch (e) { return {}; } })();
 function fltSave() { try { localStorage.setItem('nitur_flt', JSON.stringify(ST.flt)); } catch (e) { } }
 function fltKey() {
@@ -19,7 +19,7 @@ function fltObs(F, o) {
   for (var i = 0; i < FDIMS.length; i++) {
     var k = FDIMS[i][0], want = F[k] || [];
     if (!want.length) continue;
-    var v = k === 'm' ? o.m : k === 'mc' ? (o.mc || person(o.m).mc) : o[k];
+    var v = k === 'm' ? o.m : k === 'mc' ? (o.mc || person(o.m).mc) : k === 'tr' ? person(o.m).tr : o[k];
     if (want.indexOf(v) === -1) return false;
   }
   return true;
@@ -76,10 +76,11 @@ function fltValues(k) {
   if (k === 'm') { Object.keys(X.people).forEach(function (n) { s[n] = 1; }); Object.keys(X.byMash).forEach(function (n) { s[n] = 1; }); }
   else {
     D.roster.forEach(function (r) { if (r[k]) s[r[k]] = 1; });
-    X.valid.forEach(function (o) { var v = k === 'mc' ? o.mc : o[k]; if (v) s[v] = 1; });
+    if (k !== 'tr') X.valid.forEach(function (o) { var v = k === 'mc' ? o.mc : o[k]; if (v) s[v] = 1; });
   }
   return heSort(Object.keys(s));
 }
+function hasTrack() { return D.roster.some(function (r) { return r.tr; }); }
 var FLTD = null;   // הבחירה בחלון, לפני "החל"
 ACT.fltOpen = function () {
   var key = fltKey(), F = fltOf(key) || {};
@@ -91,7 +92,7 @@ function fltDraw() {
   var d = FLTD, vals = fltValues(d.dim).filter(function (v) { return !d.q || v.indexOf(d.q) !== -1; });
   var sel = d.sel[d.dim];
   var html = '<div class="db fdlg">' +
-    '<div class="seg fdims" role="group" aria-label="לפי מה מסננים">' + FDIMS.map(function (x) {
+    '<div class="seg fdims" role="group" aria-label="לפי מה מסננים">' + FDIMS.filter(function (x) { return x[0] !== 'tr' || hasTrack(); }).map(function (x) {
       var c = d.sel[x[0]].length;
       return '<button type="button" class="' + (x[0] === d.dim ? 'on' : '') + '" data-act="fltDim" data-k="' + x[0] + '" aria-pressed="' + (x[0] === d.dim) + '">' + esc(x[1]) + (c ? ' (' + c + ')' : '') + '</button>';
     }).join('') + '</div>' +
