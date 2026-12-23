@@ -208,7 +208,57 @@ const PHONE = { viewport: { width: 390, height: 844 }, touch: true };
     }
     errs.push(...s.errors); await s.ctx.close();
   };
-  const res = await Promise.allSettled([wide(), phone(), other(), rough()]);
+  const prevRead = async () => {
+    sec('3.19: התצפית הקודמת, מתוך הטופס');
+    for (const [dev, o] of [['מחשב', { viewport: { width: 1366, height: 640 } }], ['טלפון', PHONE]]) {
+      const T3 = build(), s = await open({ browser, T: T3, S: srv(T3), ...o }), p = s.page, ph = dev === 'טלפון'; await settle(p);
+      const v = await p.evaluate(() => {
+        const m = X.universe.find(n => (X.byMash[n] || []).filter(o => o.dn && o.d <= D.today).length >= 2), l = X.byMash[m].filter(o => o.dn && o.d <= D.today).sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : b.r - a.r);
+        go('form'); formSetMash(m); render(); return { m, r: l[0].r, r2: l[1].r, c: l[0].c, n: l.length, crit: D.cfg.criteria.map(c => c.label) };
+      }); await settle(p); await p.waitForFunction(() => !document.querySelector('#fPrev .skel'));
+      const x = await p.evaluate(r => DETAIL[r], v.r), x2 = await p.evaluate(r => new Promise(ok => { loadDetail(r); const t = setInterval(() => { if (DETAIL[r]) { clearInterval(t); ok(DETAIL[r]); } }, 30); }), v.r2);
+      ok((await p.locator('.lp-b b').allInnerTexts()).join() === v.c.map(c => typeof c === 'number' ? c : c === '-' ? 'לא נצפה' : '—').join(), dev + ': בסיכום הציון של כל קריטריון');
+      const sum = await txt(p, '.sheet.follow'); ok(sum.includes(x.improve.trim()) && sum.includes(x.keep.trim()), dev + ': בסיכום נקודות לשיפור ולשימור');
+
+      await p.evaluate(() => { FORM.f.klass = "ז'7"; formTouch(); $('#fKeep').value = 'טקסט באמצע'; FORM.f.keep = 'טקסט באמצע'; window.__F = FORM; });
+      await p.click('.lp-open'); await settle(p);
+      const body = () => p.locator('#rdB').innerText();
+      ok((await body()).includes(x.improve.trim()), dev + ': החלונית נפתחה עם המשוב המילולי');
+      let b = await body(); ok(v.crit.every(c => b.includes(c)) && x.details.filter(d => d && d !== '-').every(d => b.includes(d.trim())), dev + ': בחלונית כל הקריטריונים והפירוט שלהם');
+      ok(await p.evaluate(() => ST.view === 'form' && FORM === window.__F && !_dlg && $('#fKeep').value === 'טקסט באמצע'), dev + ': נשארים בטופס, ומה שהוזן במקום');
+      ok(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), dev + ': בלי גלישה לצד');
+      ok(await p.evaluate(() => { const r = $('#rd').getBoundingClientRect(); return innerWidth < 960 ? r.top > 200 && r.bottom <= innerHeight + 1 : [...document.querySelectorAll('.fgrid>*')].every(e => { const q = e.getBoundingClientRect(); return q.left >= r.right - 1 || q.right <= r.left + 1; }); }), dev + ': החלונית לא מכסה את הטופס');
+
+      await p.evaluate(() => { $('#rdB').scrollTop = 120; });
+      if (!ph) {
+        await p.click('.rub[data-rub="1"] .rv4');
+        await p.fill('#fImp', 'כתיבה כשהחלונית פתוחה');
+        ok(await p.evaluate(() => FORM.f.scores[1] === 4 && FORM.f.improve === 'כתיבה כשהחלונית פתוחה' && !!RD), 'ממלאים ציון וטקסט כשהחלונית פתוחה');
+        await p.evaluate(() => render()); await settle(p);
+        ok(await p.evaluate(() => !!$('#rd') && Math.abs($('#rdB').scrollTop - 120) < 2), 'ציור מחדש של הטופס לא סוגר את החלונית ולא מזיז אותה');
+      }
+      await p.click(`#rdL [data-r="${v.r2}"]`); await settle(p); b = await body();
+      ok(x2.improve ? b.includes(x2.improve.trim()) : true, dev + ': עוברים לתצפית מוקדמת יותר'); ok(await p.locator('#rdL button').count() === Math.min(8, v.n), dev + ': כל התצפיות הקודמות לבחירה');
+      await p.evaluate(r => { delete DETAIL[r]; DETAIL[r] = { err: 'אין חיבור', details: [] }; rdFill(); }, v.r2);
+      await p.click('[data-act="rdRetry"]'); await p.waitForFunction(r => DETAIL[r] && !DETAIL[r].err, v.r2); await settle(p);
+      ok(!(await body()).includes('אין חיבור'), dev + ': טעינה שנכשלה: "נסה שוב" מביא את התצפית');
+      if (ph) {
+        await p.evaluate(() => $('#fKlass').focus()); await p.waitForTimeout(60);
+        ok(!(await p.locator('#rd').count()), 'טלפון: כשמתחילים לכתוב החלונית מפנה מקום');
+      } else { await p.keyboard.press('Escape'); ok(!(await p.locator('#rd').count()) && await p.evaluate(() => ST.view === 'form' && !document.body.classList.contains('rd-on')), 'Escape סוגר את החלונית, והטופס נשאר'); }
+      await p.evaluate(() => $('#st5').scrollIntoView()); await p.click('.sb-prev'); await settle(p);
+      ok(await p.locator('#rd').count() === 1 && await p.getAttribute('.sb-prev', 'aria-expanded') === 'true', dev + ': נפתחת גם מהסרגל, מכל מקום בטופס');
+      await p.click('.rd-x'); await p.evaluate(() => $('.lp-c').scrollIntoView({ block: 'center' })); await p.click('.lp-b >> nth=4'); await settle(p);
+      ok(await p.evaluate(() => { const a = $('[data-rdc="4"]').getBoundingClientRect(), c = $('#rdB').getBoundingClientRect(); return a.top >= c.top - 1 && a.top < c.bottom - 30; }), dev + ': לחיצה על ציון פותחת את הקריטריון שלו');
+      const oth = await p.evaluate(m => X.universe.find(n => n !== m && X.ms[n].total), v.m);
+      await p.evaluate(n => { formSetMash(n); render(); }, oth); await settle(p);
+      ok(!(await p.locator('#rd').count()), dev + ': מש"קית אחרת — החלונית נסגרת');
+      await p.click('.lp-open'); await p.evaluate(() => { FORM.saved = true; go('home', {}, { force: true }); }); await settle(p);
+      ok(!(await p.locator('#rd').count()) && await p.evaluate(() => !document.body.classList.contains('rd-on')), dev + ': יציאה מהטופס סוגרת את החלונית');
+      errs.push(...s.errors); await s.ctx.close();
+    }
+  };
+  const res = await Promise.allSettled([wide(), phone(), other(), rough(), prevRead()]);
   res.forEach(r => { if (r.status === 'rejected') ok(false, 'CRASHED: ' + r.reason.stack.split('\n').slice(0, 6).join('\n')); });
   await browser.close();
   ok(!errs.length, 'אין שגיאות JavaScript: ' + errs.slice(0, 3).join(' || '));

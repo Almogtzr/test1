@@ -325,13 +325,24 @@ function loadDetail(r) {
     delete DETAIL['_' + r];
     DETAIL[r] = full.x;
     if ((ST.view === 'obs' || ST.view === 'talk') && String(ST.p.r) === String(r)) render();
-    else if (ST.view === 'form' && FORM && String(FORM.prevR) === String(r)) prevUpd();
+    else if (ST.view === 'form' && FORM) prevUpd(r);
   }).catch(function (e) {
     delete DETAIL['_' + r];
     DETAIL[r] = { err: cleanErr(e), details: [] };
     if (ST.view === 'obs' && String(ST.p.r) === String(r)) render();
-    else if (ST.view === 'form' && FORM && String(FORM.prevR) === String(r)) prevUpd();
+    else if (ST.view === 'form' && FORM) prevUpd(r);
   });
+}
+/* הטקסטים של תצפית, לקריאה: בדף התצפית ובחלונית "התצפית הקודמת" שבטופס */
+function obsParts(o, x) {
+  return [['נקודות לשימור', x.keep], ['נקודות לשיפור', x.improve], ['יעדים שסוכמו עם המש"קית', x.goals], ['התייחסות אישית', x.personal], ['הערות על המתגברת' + (o.bo && (x.boosts || []).length ? ' (' + o.bo + ')' : ''), x.boostNote]]
+    .concat((x.boosts || []).filter(function (b) { return b.note; }).map(function (b) { return ['הערות על ' + b.n, b.note]; }))
+    .filter(function (p) { return p[1] && p[1] !== '-'; });
+}
+function quotesRead(x) {
+  return x && (x.quotes || []).length ? '<div class="txt-b"><h3>ציטוטים מהשיעור</h3><ul class="quotes">' + x.quotes.map(function (q) {
+    return '<li' + (q.s ? ' class="share"' : '') + '>„' + esc(q.t) + '“' + (q.s ? ' <span class="chip green">להפצה</span>' : '') + '</li>';
+  }).join('') + '</ul></div>' : '';
 }
 VIEWS.obs = function () {
   var o = X.byRow[ST.p.r], cfg = D.cfg;
@@ -376,20 +387,14 @@ VIEWS.obs = function () {
   if (!x) texts += skel('text');
   else if (x.err) texts += '<div class="empty">' + esc(x.err) + '</div>';
   else {
-    var parts = [['נקודות לשימור', x.keep], ['נקודות לשיפור', x.improve], ['יעדים שסוכמו עם המש"קית', x.goals], ['התייחסות אישית', x.personal], ['הערות על המתגברת' + (o.bo && (x.boosts || []).length ? ' (' + o.bo + ')' : ''), x.boostNote]]
-      .concat((x.boosts || []).filter(function (b) { return b.note; }).map(function (b) { return ['הערות על ' + b.n, b.note]; }))
-      .filter(function (p) { return p[1] && p[1] !== '-'; });
+    var parts = obsParts(o, x);
     texts += parts.length ? parts.map(function (p) {
         var star = p[0] === 'נקודות לשימור' && D.user.canWrite ? '<button type="button" class="btn ghost sm no-print" data-act="bestNew" data-r="' + o.r + '">' + ic('plus') + 'הוסף לשיטות המוצלחות</button>' : '';
         return '<div class="txt-b"><h3 class="lbl-row">' + esc(p[0]) + star + '</h3><div class="txt">' + esc(p[1]) + '</div></div>';
       }).join('')
       : '<div class="muted">לא נכתב משוב מילולי.</div>';
   }
-  if (x && (x.quotes || []).length) {
-    texts += '<div class="txt-b"><h3>ציטוטים מהשיעור</h3><ul class="quotes">' + x.quotes.map(function (q) {
-      return '<li' + (q.s ? ' class="share"' : '') + '>„' + esc(q.t) + '“' + (q.s ? ' <span class="chip green">להפצה</span>' : '') + '</li>';
-    }).join('') + '</ul></div>';
-  }
+  texts += quotesRead(x);
   texts += '</div></div>';
 
   var follow = '';

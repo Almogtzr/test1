@@ -40,6 +40,7 @@ async function check(p, where) {
     for (const t of ['users', 'reports', 'lists', 'usage', 'sys']) { await nav('adm', { adm: t }); await p.waitForTimeout(300); await check(p, dev + ': ניהול/' + t); }
     await nav('form'); await check(p, dev + ': טופס');
     await p.evaluate(() => { [1, 2, 3, 4, 5, 3].forEach((v, i) => { FORM.f.scores[i] = v; }); FORM.f.boost = Object.keys(X.people)[0]; FORM.f.boosts = [{ n: Object.keys(X.people)[1], f: 'טוב', note: '' }]; FORM.f.quotes = [{ t: 'ציטוט', s: true }]; render(); }); await settle(p); await check(p, dev + ': טופס עם ציונים, מתגברות וציטוטים');
+    await p.evaluate(() => { const m = Object.keys(X.byMash).find(n => X.byMash[n].filter(o => o.dn && o.d <= D.today).length > 1); FORM.f.mashakit = m; render(); ACT.rdOpen({ dataset: {} }); }); await settle(p); await p.waitForTimeout(250); await check(p, dev + ': התצפית הקודמת לצד הטופס'); await p.evaluate(() => ACT.rdClose());
     await p.evaluate(() => ACT.fPreview()); await settle(p); await check(p, dev + ': תצוגה מקדימה'); await p.evaluate(() => closeDlg(null));
     await p.evaluate(() => ACT.bankOpen()); await settle(p); await check(p, dev + ': בנק המלצות');
     await p.evaluate(() => closeDlg(null));
@@ -70,6 +71,7 @@ async function check(p, where) {
     for (const t of ['alerts', 'quality']) { await nav('care', { care: t }); await p.waitForTimeout(150); await check(p, dev + ' כהה: טיפול/' + t); }
     await nav('adm', { adm: 'sys' }); await p.waitForTimeout(300); await check(p, dev + ' כהה: ניהול/sys');
     await nav('form'); await check(p, dev + ' כהה: טופס');
+    await p.evaluate(() => { const m = Object.keys(X.byMash).find(n => X.byMash[n].filter(o => o.dn && o.d <= D.today).length > 1); FORM.f.mashakit = m; render(); ACT.rdOpen({ dataset: {} }); }); await settle(p); await p.waitForTimeout(250); await check(p, dev + ' כהה: התצפית הקודמת לצד הטופס'); await p.evaluate(() => ACT.rdClose());
     await p.evaluate(() => { FORM.f.klass = 'ז1'; draftWrite(); FORM.saved = true; go('home'); }); await settle(p); await check(p, dev + ' כהה: בית עם "תצפית באמצע"');
     await p.evaluate(() => { lsDel(DRAFT_KEY); go('form'); }); await settle(p);
     await p.evaluate(() => { FORM.dirty = false; ACT.theme(); });

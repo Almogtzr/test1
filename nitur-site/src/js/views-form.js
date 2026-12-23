@@ -352,6 +352,7 @@ VIEWS.form = function () {
   h += '<div class="savebar" role="region" aria-label="שמירה והגשה"><div class="gauge" id="fGauge" aria-hidden="true">' + gaugeSvg() + '</div><div class="s"><div id="fScore">' + scoreBar() + '</div><div class="miss-line" id="fMissing" aria-live="polite"></div>' +
     '<div class="auto-st" id="fAuto" role="status" aria-live="polite">' + autoLine() + '</div></div>' +
     '<div class="cbs" id="fBars" role="group" aria-label="הציון בכל קריטריון">' + critBars() + '</div>' +
+    (FORM.prevR ? '<button type="button" class="btn sb-prev" data-act="rdToggle" data-r="' + FORM.prevR + '" aria-expanded="false">' + ic('book') + '<span>התצפית הקודמת</span></button>' : '') +
     '<button type="button" class="btn sb-pv" data-act="fPreview">' + ic('eye') + 'תצוגה מקדימה</button><div class="sb-btns"><button type="button" class="btn" data-act="fCancel"' + dis + '>ביטול</button>' +
     (FORM.wasDone
       ? '<button type="button" class="btn pri" data-act="fSave" data-fin="1"' + dis + '>שמור שינויים</button>'
@@ -628,15 +629,14 @@ function formSend(finish, force) {
 /* ---------- מעקב מהתצפית הקודמת ----------
    כשבוחרים מש"קית, מוצגות הנקודות לשיפור והיעדים מהתצפית האחרונה שהסתיימה
    עליה, עם שאלה אם ניכר שיפור. כך תצפיות בודדות הופכות לתהליך ליווי. */
-function prevObs(f) {
-  if (!f || !f.mashakit) return null;
+function prevList(f) {
+  if (!f || !f.mashakit) return [];
   var upTo = f.date || D.today;
-  var list = X.valid.filter(function (o) {
+  return X.valid.filter(function (o) {
     return o.m === f.mashakit && o.dn && o.d && o.r !== FORM.row && o.d <= upTo;
-  });
-  list.sort(function (a, b) { return a.d < b.d ? 1 : (a.d > b.d ? -1 : b.r - a.r); });
-  return list[0] || null;
+  }).sort(function (a, b) { return a.d < b.d ? 1 : (a.d > b.d ? -1 : b.r - a.r); });
 }
+function prevObs(f) { return prevList(f)[0] || null; }
 function prevScore(i) {
   var p = FORM && prevObs(FORM.f);
   return p && typeof p.c[i] === 'number' ? p.c[i] : null;
@@ -646,40 +646,138 @@ function prevHtml(x, focus) {
   if (!x) h += skel('para', 'טוען את המשוב מהתצפית הקודמת…');
   else if (x.err) h += '<div class="muted">' + esc(x.err) + '</div>';
   else {
-    var imp = x.improve && x.improve !== '-' ? x.improve : '', goals = x.goals || '';
+    var has = function (t) { return t && t !== '-' ? t : ''; }, imp = has(x.improve), keep = has(x.keep), goals = x.goals || '';
     var lines = function (t) { return String(t).split(/\n+/).map(function (l) { return l.replace(/^[\s•\-–*·\d.)]+/, '').trim(); }).filter(function (l) { return l; }); };
     if (goals) h += '<div class="fc-goals"><h3>היעדים שסוכמו איתה</h3><ul>' + lines(goals).map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul></div>';
     if (focus.length) h += '<div class="fc-crit"><h3>קריטריונים במעקב</h3><div class="fc-chips">' + focus.map(function (c) {
       return '<button type="button" class="fc-chip" data-act="fJumpCrit" data-i="' + c.i + '">' + esc(D.cfg.criteria[c.i].label) + ' <span>' + esc(c.why) + '</span></button>';
     }).join('') + '</div><p class="sub">מסומנים 🎯 גם בשלב הציונים.</p></div>';
-    if (imp) h += '<details class="fc-imp"' + (goals ? '' : ' open') + '><summary>נקודות לשיפור מהתצפית הקודמת</summary><div class="txt">' + esc(imp) + '</div></details>';
-    if (!imp && !goals && !focus.length) h += '<div class="muted">בתצפית הקודמת לא נכתבו נקודות לשיפור או יעדים.</div>';
+    if (imp || keep) h += '<div class="lp-t">' +
+      (imp ? '<div class="lp-i"><h3>נקודות לשיפור</h3><div class="txt">' + esc(imp) + '</div></div>' : '') +
+      (keep ? '<div class="lp-k"><h3>נקודות לשימור</h3><div class="txt">' + esc(keep) + '</div></div>' : '') + '</div>';
+    if (!imp && !keep && !goals && !focus.length) h += '<div class="muted">בתצפית הקודמת לא נכתב משוב מילולי.</div>';
   }
   return h;
 }
-/* המשוב הקודם הגיע מהשרת: מעדכנים רק את החלק שלו. ציור של כל הטופס היה זורק את הסמן באמצע הקלדה */
-function prevUpd() {
+/* תצפית קודמת הגיעה מהשרת: מעדכנים רק את החלק שלה. ציור של כל הטופס היה זורק את הסמן באמצע הקלדה */
+function prevUpd(r) {
   var el = document.getElementById('fPrev');
-  if (el && FORM) el.innerHTML = prevHtml(DETAIL[FORM.prevR], focusCrit(FORM.f.mashakit));
+  if (el && FORM && String(FORM.prevR) === String(r)) el.innerHTML = prevHtml(DETAIL[r], focusCrit(FORM.f.mashakit));
+  if (RD && String(RD.r) === String(r)) rdFill();
+}
+/* הציון בכל קריטריון בתצפית הקודמת. לחיצה פותחת את מה שנכתב עליו */
+function prevCrits(p) {
+  var pp = prevOf(p);
+  return '<div class="lp-c" role="group" aria-label="הציון בכל קריטריון בתצפית הקודמת">' + D.cfg.criteria.map(function (c, i) {
+    var v = p.c[i], num = typeof v === 'number', w = pp && typeof pp.c[i] === 'number' ? pp.c[i] : null, up = num && w !== null ? v - w : 0;
+    return '<button type="button" class="lp-b' + (num ? ' sv' + v : '') + '" data-act="rdOpen" data-r="' + p.r + '" data-i="' + i + '"><span>' + esc(c.label) + '</span><b class="num">' + (num ? v : v === '-' ? 'לא נצפה' : '—') + '</b>' +
+      (up ? '<small>' + (up > 0 ? 'עלה' : 'ירד') + ' מ-' + w + '</small>' : '') + '</button>';
+  }).join('') + '</div>';
 }
 function followPanel(f) {
-  var p = prevObs(f);
-  if (!p) { FORM.focus = []; return ''; }
-  var x = DETAIL[p.r];
-  if (!x) { FORM.prevR = p.r; loadDetail(p.r); }
+  var L = prevList(f), p = L[0];
+  if (!p) { FORM.focus = []; FORM.prevR = null; return ''; }
+  var x = DETAIL[p.r], pp = prevOf(p);
+  FORM.prevR = p.r;
+  if (!x) loadDetail(p.r);
   var focus = focusCrit(f.mashakit);
   FORM.focus = focus.map(function (x) { return x.i; });
+  var d = pp && pp.s !== null && p.s !== null ? r1(p.s - pp.s) : null;
+  var meta = [[p.sc, p.ra].filter(Boolean).join(', '), [p.sh, p.k && 'כיתה ' + p.k].filter(Boolean).join(', '), p.le, p.ob && 'צפה: ' + p.ob].filter(Boolean);
   var h = '<div class="sheet follow focus"><div class="hd"><h2>🎯 מה לבדוק היום</h2>' +
-    '<span class="note">לפי התצפית הקודמת: ' + fmtD(p.d) + ' · ' + esc(ago(p.d)) + (p.ob ? ' · ' + esc(p.ob) : '') + '</span><span class="sp"></span>' +
-    scHtml(p.s, { miss: p.sm }) + '</div><div class="bd"><div id="fPrev">' + prevHtml(x, focus) + '</div>';
+    '<span class="note">לפי התצפית הקודמת: ' + fmtD(p.d) + ' · ' + esc(ago(p.d)) + '</span><span class="sp"></span>' +
+    scHtml(p.s, { miss: p.sm }) + '</div><div class="bd">' +
+    '<div class="lp-m"><p>' + meta.map(esc).join(' · ') + (d === null ? '' : '<br>' + (d ? dltHtml(d) + ' מהתצפית שלפניה (' + f1(pp.s) + ')' : 'אותו ציון כמו בתצפית שלפניה')) + (p.fo ? '<br>בתצפית ההיא נכתב: ' + esc(p.fo) : '') + '</p>' +
+    '<button type="button" class="btn lp-open" data-act="rdOpen" data-r="' + p.r + '">' + ic('book') + 'קרא את התצפית הקודמת</button></div>' +
+    prevCrits(p) + '<div id="fPrev">' + prevHtml(x, focus) + '</div>';
   h += '<div class="fld" style="margin-top:12px"><span class="lb">בסוף השיעור: האם ניכר שיפור בנקודות האלה?</span><div class="seg" role="group">' +
     D.cfg.follow.map(function (v) { return '<button type="button" class="' + (f.follow === v ? 'on' : '') + '" data-act="fSeg" data-k="follow" data-val="' + esc(v) + '" aria-pressed="' + (f.follow === v) + '">' + esc(v) + '</button>'; }).join('') +
     '</div></div>' +
     '<div class="fld"><label for="fFollowNote">במה ראית שיפור, ומה עדיין דורש עבודה? <span class="opt">רשות</span></label>' +
-    '<textarea id="fFollowNote" class="in" data-f="followNote">' + esc(f.followNote) + '</textarea></div>' +
-    '<button type="button" class="btn ghost sm" data-act="go" data-v="obs" data-r="' + p.r + '">לתצפית הקודמת המלאה</button>';
+    '<textarea id="fFollowNote" class="in" data-f="followNote">' + esc(f.followNote) + '</textarea></div>';
   return h + '</div></div>';
 }
+
+
+/* ---------- חלונית "התצפית הקודמת" ----------
+   נפתחת לצד הטופס (בטלפון: מלמטה), בלי לצאת ממנו: קוראים וממלאים יחד.
+   יושבת מחוץ ל-#main, ולכן ציור מחדש של הטופס לא סוגר אותה ולא מזיז את הגלילה בה. */
+var RD = null;
+function rdNarrow() { return window.innerWidth < 960; }
+/* הטופס נעשה צר או רחב: מה שהיה מול העיניים נשאר במקום */
+function rdLayout(on) {
+  var a = null, at = 0;
+  if (!rdNarrow()) $$('#main .rub, #main .fld, #main .lp-c').some(function (e) { var t = e.getBoundingClientRect().top; if (t > 60) { a = e; at = t; return true; } return false; });
+  document.body.classList.toggle('rd-on', on);
+  if (a) window.scrollBy(0, a.getBoundingClientRect().top - at);
+}
+function rdHtml(o) {
+  var x = DETAIL[o.r], pv = prevOf(o);
+  var h = '<p class="rd-m">' + [[o.sc, o.ra].filter(Boolean).join(', '), [o.sh, o.k && 'כיתה ' + o.k].filter(Boolean).join(', '), o.le, o.ob && 'צפה: ' + o.ob].filter(Boolean).map(esc).join(' · ') + '</p>';
+  var texts = '';
+  if (!x) texts = skel('text', 'טוען את התצפית…');
+  else if (x.err) texts = '<div class="empty">' + esc(x.err) + '<br><button type="button" class="btn sm" data-act="rdRetry">' + ic('refresh') + 'נסה שוב</button></div>';
+  else {
+    var parts = obsParts(o, x);
+    texts = (parts.length ? parts.map(function (p) { return '<div class="txt-b"><h3>' + esc(p[0]) + '</h3><div class="txt">' + esc(p[1]) + '</div></div>'; }).join('') : '<div class="muted">לא נכתב משוב מילולי.</div>') + quotesRead(x);
+    if (o.fo || x.followNote) texts += '<div class="txt-b"><h3>מעקב מהתצפית שלפניה</h3><div class="txt">' + esc([o.fo, x.followNote].filter(Boolean).join('\n')) + '</div></div>';
+  }
+  h += '<h3 class="rd-h">ציון בכל קריטריון</h3>' + (pv ? '<p class="sub">הקו בפס: הציון בתצפית שלפניה</p>' : '');
+  D.cfg.criteria.forEach(function (c, i) { h += '<div data-rdc="' + i + '">' + critRow(o, c, i, x && x.details ? x.details[i] : '', pv) + '</div>'; });
+  return h + '<h3 class="rd-h">משוב מילולי</h3>' + texts;
+}
+function rdFill() {
+  var el = $('#rdB'), o = RD && X.byRow[RD.r]; if (!el || !o) return;
+  var keep = el.dataset.r === String(RD.r) ? el.scrollTop : 0;
+  el.dataset.r = RD.r;
+  $('#rdS').innerHTML = scHtml(o.s, { miss: o.sm });
+  $('#rdL').innerHTML = RD.l.length < 2 ? '<span class="rd-d">' + fmtD(o.d) + ', ' + esc(ago(o.d)) + '</span>' : RD.l.map(function (y) {
+    var on = y.r === o.r;
+    return '<button type="button" class="' + (on ? 'on' : '') + '" data-act="rdPick" data-r="' + y.r + '" aria-pressed="' + on + '">' + fmtD(y.d) + (y.s === null ? '' : ' <b>' + f1(y.s) + '</b>') + '</button>';
+  }).join('');
+  el.innerHTML = rdHtml(o);
+  el.scrollTop = keep;
+  if (RD.i !== null) {
+    var row = $('[data-rdc="' + RD.i + '"]', el);
+    if (row) { el.scrollTop += row.getBoundingClientRect().top - el.getBoundingClientRect().top - 8; row.classList.add('rd-at'); }
+    if (DETAIL[o.r]) RD.i = null;
+  }
+  if (!DETAIL[o.r]) loadDetail(o.r);
+}
+ACT.rdOpen = function (el) {
+  if (!FORM) return;
+  var l = prevList(FORM.f), r = +el.dataset.r || (l[0] && l[0].r); if (!r) return;
+  var was = RD;
+  RD = { r: r, l: l.slice(0, 8), m: FORM.f.mashakit, i: el.dataset.i === undefined ? null : +el.dataset.i };
+  if (!was) {
+    var d = document.createElement('aside');
+    d.id = 'rd'; d.className = 'rd no-print'; d.setAttribute('aria-label', 'התצפית הקודמת, לקריאה');
+    d.innerHTML = '<div class="rd-hd"><h2 id="rdT" tabindex="-1">תצפיות קודמות</h2><span id="rdS"></span><button type="button" class="rd-x" data-act="rdClose" aria-label="סגור את התצפית הקודמת">' + ic('x') + '</button></div>' +
+      '<div class="rd-l" id="rdL" role="group" aria-label="בחירת תצפית"></div><div class="rd-b" id="rdB" tabindex="0" role="region" aria-label="תוכן התצפית הקודמת"></div>';
+    document.body.appendChild(d);
+    rdLayout(true);
+  }
+  $('#rdT').textContent = FORM.f.mashakit;
+  rdFill(); rdBtns();
+  $('#rdT').focus({ preventScroll: true });
+};
+ACT.rdPick = function (el) { if (RD) { RD.r = +el.dataset.r; RD.i = null; rdFill(); var b = $('#rdL .on'); if (b) b.focus({ preventScroll: true }); } };
+ACT.rdRetry = function () { if (RD) { delete DETAIL[RD.r]; rdFill(); if (FORM && FORM.prevR === RD.r) prevUpd(RD.r); } };
+ACT.rdClose = function () {
+  var d = $('#rd'), inside = d && d.contains(document.activeElement); RD = null;
+  if (d) { d.parentNode.removeChild(d); rdLayout(false); }
+  rdBtns();
+  var b = inside && $$('.sb-prev,.lp-open').filter(function (x) { return x.offsetParent; }).pop(); if (b) b.focus({ preventScroll: true });
+};
+ACT.rdToggle = function (el) { if (RD) ACT.rdClose(); else ACT.rdOpen(el); };
+function rdBtns() { $$('.sb-prev').forEach(function (b) { b.setAttribute('aria-expanded', !!RD); }); }
+/* אחרי כל ציור: החלונית נסגרת כשיצאו מהטופס או כשנבחרה מש"קית אחרת */
+function rdSync() { if (RD && (ST.view !== 'form' || !FORM || FORM.f.mashakit !== RD.m)) ACT.rdClose(); else rdBtns(); }
+document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && RD && !_dlg) { ev.preventDefault(); ACT.rdClose(); } }, true);
+/* בטלפון המקלדת והחלונית לא נכנסות יחד: כשמתחילים לכתוב היא נסגרת, והכפתור שלה נשאר למטה */
+document.addEventListener('focusin', function (ev) {
+  if (RD && rdNarrow() && ev.target.closest && ev.target.closest('#main') && /^(TEXTAREA|INPUT|SELECT)$/.test(ev.target.tagName)) ACT.rdClose();
+});
 
 
 /* ---------- מחוון: מה אומר כל ציון ----------
