@@ -88,7 +88,7 @@ const PHONE = { viewport: { width: 390, height: 844 }, touch: true };
     sec('דוחות (33, 34, 35, 37)');
     await goTo('home'); await p.click('.rail [data-nav="rep"]'); await settle(p);
     const L = await p.evaluate(() => repList());
-    ok(await p.locator('.hub-c').count() === L.length && L.length === 14, 'דף הפתיחה: כרטיס לכל אחד מ-' + L.length + ' הדוחות');
+    ok(await p.locator('.hub-c').count() === L.length && L.length === 15, 'דף הפתיחה: כרטיס לכל אחד מ-' + L.length + ' הדוחות');
     for (const t of L) {
       const card = (await txt(p, `.hub-c[data-t="${t}"] .hub-s`)).trim();
       await p.click(`.hub-c[data-t="${t}"]`); await settle(p); if (t === 'best') await p.waitForTimeout(150);
@@ -96,6 +96,26 @@ const PHONE = { viewport: { width: 390, height: 844 }, touch: true };
       ok(say.length > 12 && !bad && (say === card || t === 'cmp' || t === 'best'), 'משפט מסקנה בדוח ' + t + ': ' + say);
       await p.click('.back[data-t="hub"]'); await settle(p);
     }
+    sec('3.20: במי לצפות');
+    await p.click('.hub-c[data-t="who"]'); await settle(p);
+    const w = await p.evaluate(() => { const W = whoNext(), L = W.list; return {
+      n: L.length, sum: Object.values(W.by).reduce((a, b) => a + b.length, 0), uniq: new Set(L.concat(W.rest).map(r => r.n)).size === L.length + W.rest.length,
+      never: X.universe.filter(n => !X.ms[n].total).every(n => L.some(r => r.n === n && r.k === 'never')),
+      low: X.universe.filter(n => { const s = X.ms[n]; return s.lastScore !== null && s.lastScore < D.cfg.low; }).every(n => L.concat(W.rest).some(r => r.n === n && r.k === 'low')),
+      rest: L.every(r => !r.st.total || r.st.age > 14) && W.rest.every(r => r.st.age <= 14), sorted: L.every((r, i) => !i || L[i - 1].pts >= r.pts), why: L.every(r => r.why.length), k: Object.keys(W.by).filter(k => W.by[k].length), f: L[0].n }; });
+    ok(w.n > 0 && w.sum === w.n && w.uniq, 'כל מש"קית מופיעה פעם אחת, תחת סיבה עיקרית אחת (' + w.n + ')');
+    ok(w.never && w.low, 'כל מי שטרם נצפתה וכל מי שהציון האחרון שלה נמוך נמצאות בדוח'); ok(w.rest, 'מי שנצפתה ב-14 הימים האחרונים לא מומלצת עכשיו'); ok(w.sorted && w.why, 'הסדר לפי המשקל, ולכל אחת יש סיבה');
+    ok((await txt(p, '.who-c')).includes(w.f), 'הראשונה ברשימה היא הכרטיס הראשון');
+    for (const k of w.k) { await p.click(`[data-act="whoK"][data-val="${k}"]`); await settle(p); const m = +(await txt(p, `[data-act="whoK"][data-val="${k}"]`)).match(/\((\d+)\)/)[1]; ok(await p.evaluate(() => TBLS.find(t => t.id === 'who' || t.cols.some(c => c.k === 'why')).data.length) === m, 'סינון לפי סיבה ' + k + ': ' + m); }
+    await p.click('[data-act="whoK"][data-val="all"]'); await settle(p);
+    if (await p.locator('[data-act="whoRa"]').count()) {
+      const r0 = p.locator('[data-act="whoRa"]').first(), ra = await r0.getAttribute('data-key'), c = +(await r0.locator('b').innerText()); await r0.click(); await settle(p);
+      ok(await p.locator('#main table.t tbody tr').count() === c && (await txt(p, '.fbar')).includes(ra), 'לחיצה על רשות מסננת אליה: ' + c); await p.click('[data-act="fltClear"]'); await settle(p);
+    }
+    const ne = await p.evaluate(() => X.universe.find(n => !X.ms[n].total)); await p.evaluate(n => { ST.flt['rep:who'] = { m: [n] }; render(); }, ne); await settle(p);
+    ok(!ne || (await txt(p, '.who-c')).includes(ne), 'סינון למש"קית בלי אף תצפית עדיין מציג את ההמלצה'); await p.evaluate(() => { delete ST.flt['rep:who']; fltSave(); render(); }); await settle(p);
+    await p.click('.who-c'); await settle(p); ok(await p.evaluate(n => ST.view === 'card' && ST.p.n === n, w.f), 'לחיצה על המלצה פותחת את הכרטיס שלה');
+    await goTo('rep', {}, 'hub');
     const nat = await p.evaluate(() => repSay('nat')); ok(nat.includes(String(await p.evaluate(() => f1(X.nat.avg)))), 'המספר במשפט הוא הממוצע של הדוח');
     await p.click('.hub-c[data-t="nat"]'); await settle(p);
     const bars = await p.locator('#main .hit[data-x^="sc:"]').count(); let sum = 0;

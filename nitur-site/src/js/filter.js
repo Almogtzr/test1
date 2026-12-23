@@ -17,7 +17,7 @@ function fltKey() {
 function fltDims() {
   return FDIMS.filter(function (d) {
     if (d[0] === 'tr') return hasTrack();
-    if (d[0] === 'sh') return ['list', 'mash', 'rep'].indexOf(ST.view) !== -1;
+    if (d[0] === 'sh') return !(ST.view === 'rep' && ST.tab.rep === 'who') && ['list', 'mash', 'rep'].indexOf(ST.view) !== -1;
     return true;
   });
 }

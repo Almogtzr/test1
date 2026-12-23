@@ -1291,3 +1291,20 @@ button.cd:hover{outline:2px solid var(--g-cyan-ink);outline-offset:1px}
 @media(max-height:480px) and (max-width:959px){.rd{height:86vh;height:86dvh}}
 @media(max-width:350px){.savebar .sb-prev{padding-inline:8px;font-size:13px}.savebar .gauge{display:none}}
 @media(prefers-reduced-motion:no-preference){.rd{animation:rdin .18s ease-out}@keyframes rdin{from{opacity:0;transform:translateY(16px)}}}
+
+/* ---------- 3.20: במי לצפות ---------- */
+.who-g{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));margin-bottom:18px}
+@media(min-width:1100px){.who-g{grid-template-columns:repeat(3,1fr)}}
+.who-c{display:flex;gap:12px;align-items:flex-start;text-align:start;padding:16px;border:1px solid var(--rule);border-radius:14px;background:var(--sheet);color:var(--ink);box-shadow:var(--shadow)}
+.who-c:hover{border-color:var(--blue)}
+.who-n{flex:0 0 34px;height:34px;line-height:34px;text-align:center;border-radius:50%;background:var(--g-cyan-wash);color:var(--g-cyan-ink);font-weight:700;font-size:16px}
+.who-t{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:5px}
+.who-t b{font-size:17px;line-height:1.3}
+.who-m{font-size:13px;color:var(--ink-2)}
+.who-w{display:flex;flex-direction:column;gap:3px;font-size:14px;line-height:1.45;margin-top:2px}
+.who-r{display:flex;flex-wrap:wrap;gap:8px}
+.who-s{overflow-x:auto}.who-s .seg{flex-wrap:nowrap}.who-s .seg button{white-space:nowrap}
+@media(max-width:700px){.who-s .seg{flex:none}}
+.who-h{margin:4px 2px 0;font-size:14px;color:var(--ink-2)}
+.who-h summary{cursor:pointer;font-weight:600;min-height:32px}
+.who-h p{max-width:75ch;line-height:1.6;margin:4px 0 0}

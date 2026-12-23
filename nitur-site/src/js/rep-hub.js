@@ -4,7 +4,7 @@
    ========================================================================== */
 /* t: [שם, אייקון, קבוצה] */
 var REPS = {
-  nat: ['תמונת מצב', 'chart', 'g'], month: ['חודש אחר חודש', 'up', 'g'], cmp: ['השוואת תקופות', 'cmp', 'g'],
+  who: ['במי לצפות', 'target', 'g'], nat: ['תמונת מצב', 'chart', 'g'], month: ['חודש אחר חודש', 'up', 'g'], cmp: ['השוואת תקופות', 'cmp', 'g'],
   crit: ['קריטריונים', 'star', 'q'], follow: ['מעקב שיפור', 'target', 'q'], best: ['שיטות מוצלחות', 'bulb', 'q'],
   dim: ['פילוחים', 'list', 'w'], map: ['מפה', 'pin', 'w'], sc: ['בתי ספר', 'home', 'w'], cohort: ['מחזורים', 'refresh', 'w'],
   resp: ['אחריות', 'user', 'p'], obsv: ['מתצפתים', 'eye', 'p'], boost: ['מתגברות', 'people', 'p'], mad: ['מדמ"ח', 'book', 'p']
@@ -37,6 +37,12 @@ function hiLo(rows, min, what) {
 }
 function chg(d, unit) { return d > 0 ? 'עלייה של ' + d + (unit || '') : d < 0 ? 'ירידה של ' + Math.abs(d) + (unit || '') : 'ללא שינוי'; }
 var SAY = {
+  who: function () {
+    var W = whoNext(), t = W.list.slice(0, 3).map(function (r) { return r.n; });
+    if (!X.universe.length) return 'אין מש"קיות שמתאימות לבחירה.';
+    if (!t.length) return 'אין כרגע מש"קית שדורשת תצפית.';
+    return 'כדאי להתחיל עם ' + (t.length < 3 ? t.join(' ו') : t[0] + ', ' + t[1] + ' ו' + t[2]) + '. ' + (W.list.length === 1 ? 'מש"קית אחת ברשימה.' : W.list.length + ' מש"קיות ברשימה' + (W.by.never.length ? ', מתוכן ' + W.by.never.length + ' שטרם נצפו.' : '.'));
+  },
   nat: function () {
     var a = X.nat, m = monthly(X.valid), c = m[m.length - 1];
     if (a.avg === null) return nObs(a.n) + ', ועוד אין ציונים.';
@@ -107,7 +113,7 @@ var SAY = {
   }
 };
 function repSay(t) {
-  if (!X.valid.length && t !== 'best') return 'אין תצפיות שמתאימות לסינון.';
+  if (!X.valid.length && t !== 'best' && t !== 'who') return 'אין תצפיות שמתאימות לסינון.';
   try { return SAY[t]().trim(); } catch (e) { autoReport('משפט מסקנה ' + t + ': ' + e.message, e.stack || ''); return ''; }
 }
 function sayHtml(t) { var s = repSay(t); return s ? '<p class="say">' + esc(s) + '</p>' : ''; }
