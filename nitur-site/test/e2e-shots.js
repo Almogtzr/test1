@@ -1,8 +1,10 @@
-const { open, settle } = require('./e2e-lib.js');
+const { open, settle, build } = require('./e2e-lib.js');
+const T = build();
+T.wb.props.W_TRACK = JSON.stringify({ n: Object.fromEntries(T.roster.slice(0, 30).map(r => [r.name, 1])), p: {} });
 (async () => {
   const which = process.argv[2] || 'desktop';
   const mobile = which === 'mobile';
-  const s = await open({ viewport: mobile ? { width: 390, height: 844 } : { width: 1366, height: 900 }, dpr: mobile ? 2 : 1, touch: mobile });
+  const s = await open({ T, viewport: mobile ? { width: 390, height: 844 } : { width: 1366, height: 900 }, dpr: mobile ? 2 : 1, touch: mobile });
   const p = s.page;
   const shot = async (name, full) => { await settle(p); await p.screenshot({ path: __dirname + `/../shots/${which}-${name}.png`, fullPage: full !== false }); };
   const nav = async v => { await p.evaluate(v => go(v), v); await settle(p); };

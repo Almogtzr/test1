@@ -1,7 +1,12 @@
 /* ==========================================================================
    מסכים: מש"קיות, כרטיס מש"קית
    ========================================================================== */
-function trChip(n) { return person(n).tr === 'מדמ"ח' ? ' <span class="chip plain">מדמ"ח</span>' : ''; }
+/* תג ליד השם: מש"קית מדמ"ח, והאם כבר נצפתה בשיעור מדמ"ח */
+function trChip(n) {
+  if (!isMadTrack(n)) return '';
+  var s = madCover(n).st;
+  return ' <span class="chip ' + (s === 'ok' ? 'green' : s === 'draft' ? 'blue' : 'orange') + '">' + (s === 'ok' ? 'מדמ"ח: נצפתה' : s === 'draft' ? 'מדמ"ח: טיוטה' : 'מדמ"ח: חסרה תצפית') + '</span>';
+}
 function mashNames() {
   return X.universe.length ? X.universe : heSort(Object.keys(X.byMash));
 }
@@ -12,7 +17,8 @@ function mashRows() {
     if (q && norm(st.n + ' ' + p.ra.join(' ') + ' ' + p.mf.join(' ') + ' ' + p.mn.join(' ')).toLowerCase().indexOf(q) === -1) return false;
     if (F.ra && p.ra.indexOf(F.ra) === -1) return false;
     if (F.who && p.mn.indexOf(F.who) === -1 && p.mf.indexOf(F.who) === -1) return false;
-    if (F.st && st.status !== F.st) return false;
+    if (F.st === 'nomd') { if (!madMissing(st.n)) return false; }
+    else if (F.st && st.status !== F.st) return false;
     if (F.tr && p.tr !== F.tr) return false;
     return true;
   });
@@ -26,9 +32,11 @@ VIEWS.mash = function () {
     sel('mashRa', F.ra, 'כל הרשויות', heSort(uniq([].concat.apply([], allP.map(function (p) { return p.ra; }))))) +
     (whoList.length > 1 ? sel('mashWho', F.who, 'כל המנה"דים והמפקדות', whoList) : '') +
     (hasTrack() ? sel('mashTr', F.tr, 'כל המסלולים', ['מדמ"ח', 'גשרים']) : '') +
-    sel('mashSt', F.st, 'כל המצבים', [['never', 'טרם נצפו'], ['risk', 'בסיכון'], ['below', 'מתחת ליעד'], ['ok', 'תקין']]) +
+    sel('mashSt', F.st, 'כל המצבים', [['never', 'טרם נצפו'], ['risk', 'בסיכון'], ['below', 'מתחת ליעד'], ['ok', 'תקין']].concat(hasTrack() ? [['nomd', 'מדמ"ח: לא נצפו בשיעור מדמ"ח']] : [])) +
     ((F.q || F.ra || F.who || F.st || F.tr) ? '<button type="button" class="btn ghost sm" data-act="mashClear">נקה סינון</button>' : '') +
     '<span class="cnt">' + rows.length + (rows.length === names.length ? '' : ' מתוך ' + names.length) + '</span></div>';
+  var shF = (fltOf('mash') || {}).sh || [];
+  if (shF.length) h += '<p class="sub">מוצגות רק תצפיות בשיפט: ' + esc(shF.join(', ')) + '. "טרם נצפתה" פירושו שלא נצפתה בשיפט הזה.</p>';
   if (!names.length) return h + '<div class="sheet"><div class="empty"><b>עוד אין כאן מש"קיות</b>אחרי שתזין תצפית, המש"קית תופיע כאן עם ההיסטוריה שלה.</div></div>';
   if (!rows.length) return h + '<div class="sheet"><div class="empty"><b>אין מש"קיות שמתאימות לסינון</b><button type="button" class="btn" data-act="mashClear">נקה סינון</button></div></div>';
 
@@ -72,7 +80,7 @@ VIEWS.card = function () {
 
   var h = back + '<div class="ph"><div><div class="name">' + esc(name) + '</div><div class="sub" style="margin-top:4px">' +
     esc(p.ra.join(' / ') || 'רשות לא ידועה') + (p.mc ? ' · מחזור ' + esc(p.mc) : '') + '</div></div>' +
-    '<span style="align-self:center">' + statusChip(st) + '</span><span class="sp"></span>' +
+    '<span style="align-self:center">' + statusChip(st) + trChip(name) + '</span><span class="sp"></span>' +
     (D.user.canWrite ? '<button type="button" class="btn pri no-print" data-act="go" data-v="form" data-n="' + esc(name) + '">' + ic('plus') + 'תצפית חדשה עליה</button>' : '') + '</div>';
 
   if (p.unknown) h += '<div class="callout warn"><div class="x"><b>אינה מופיעה בקובץ השיוך</b><br>השם הזה קיים בתצפיות אבל לא בטבלת המש"קיות, ולכן אין לה מפקדת, מנה"ד ומחזור. בדרך כלל זו שגיאת כתיב בשם.</div></div>';

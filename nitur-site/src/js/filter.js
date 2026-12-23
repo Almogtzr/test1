@@ -4,7 +4,7 @@
    איך: לפני שהמסך מצויר, התצפיות והשיוך מסוננים והחישובים (X) נבנים מחדש
    רק עליהם; אחרי הציור הכל חוזר למלא.
    ========================================================================== */
-var FDIMS = [['ra', 'רשות'], ['mn', 'מנה"ד'], ['mf', 'מפקדת'], ['pl', 'פלוגה'], ['mz', 'מחוז'], ['mc', 'מחזור'], ['tr', 'מסלול'], ['m', 'מש"קית']];
+var FDIMS = [['ra', 'רשות'], ['mn', 'מנה"ד'], ['mf', 'מפקדת'], ['pl', 'פלוגה'], ['mz', 'מחוז'], ['mc', 'מחזור'], ['tr', 'מסלול'], ['sh', 'שיפט'], ['m', 'מש"קית']];
 ST.flt = (function () { try { return JSON.parse(localStorage.getItem('nitur_flt') || '{}') || {}; } catch (e) { return {}; } })();
 function fltSave() { try { localStorage.setItem('nitur_flt', JSON.stringify(ST.flt)); } catch (e) { } }
 function fltKey() {
@@ -12,6 +12,14 @@ function fltKey() {
   if (v === 'rep') return ST.tab.rep === 'best' ? '' : 'rep:' + ST.tab.rep;
   if (v === 'care') return ST.tab.care === 'log' ? '' : 'care:' + ST.tab.care;
   return ['home', 'list', 'mash', 'concl'].indexOf(v) !== -1 ? v : '';
+}
+/* שיפט הוא תכונה של תצפית ולא של מש"קית, ולכן רק במסכים שבהם זה חד-משמעי */
+function fltDims() {
+  return FDIMS.filter(function (d) {
+    if (d[0] === 'tr') return hasTrack();
+    if (d[0] === 'sh') return ['list', 'mash', 'rep'].indexOf(ST.view) !== -1;
+    return true;
+  });
 }
 function fltOf(key) { return key && ST.flt[key] ? ST.flt[key] : null; }
 function fltCount(F) { return F ? FDIMS.reduce(function (n, d) { return n + ((F[d[0]] || []).length ? 1 : 0); }, 0) : 0; }
@@ -27,20 +35,22 @@ function fltObs(F, o) {
 function fltRoster(F, r) {
   for (var i = 0; i < FDIMS.length; i++) {
     var k = FDIMS[i][0], want = F[k] || [];
-    if (!want.length) continue;
+    if (!want.length || k === 'sh') continue;
     var v = k === 'm' ? r.n : r[k];
     if (want.indexOf(v) === -1) return false;
   }
   return true;
 }
+var FOBS = null;   // כל התצפיות, גם בזמן שהמסך מסונן (לכיסוי מדמ"ח)
 /* ריצה של פונקציה על הנתונים המסוננים בלבד */
 function withFilter(F, fn) {
   if (!fltCount(F)) return fn();
   var obs = D.obs, roster = D.roster, full = X;
+  var outer = FOBS; FOBS = outer || obs;
   D.obs = obs.filter(function (o) { return fltObs(F, o); });
   D.roster = roster.filter(function (r) { return fltRoster(F, r); });
   try { recompute(); return fn(); }
-  finally { D.obs = obs; D.roster = roster; X = full; }
+  finally { FOBS = outer; D.obs = obs; D.roster = roster; X = full; }
 }
 ['home', 'list', 'mash', 'rep', 'care'].forEach(function (v) {
   var inner = VIEWS[v];
@@ -76,7 +86,7 @@ function fltValues(k) {
   if (k === 'm') { Object.keys(X.people).forEach(function (n) { s[n] = 1; }); Object.keys(X.byMash).forEach(function (n) { s[n] = 1; }); }
   else {
     D.roster.forEach(function (r) { if (r[k]) s[r[k]] = 1; });
-    if (k !== 'tr') X.valid.forEach(function (o) { var v = k === 'mc' ? o.mc : o[k]; if (v) s[v] = 1; });
+    X.valid.forEach(function (o) { var v = k === 'mc' ? o.mc : o[k]; if (v) s[v] = 1; });
   }
   return heSort(Object.keys(s));
 }
@@ -86,13 +96,14 @@ ACT.fltOpen = function () {
   var key = fltKey(), F = fltOf(key) || {};
   FLTD = { key: key, sel: {}, dim: ST.fltDim || 'ra', q: '' };
   FDIMS.forEach(function (d) { FLTD.sel[d[0]] = (F[d[0]] || []).slice(); });
+  if (!fltDims().some(function (d) { return d[0] === FLTD.dim; })) FLTD.dim = 'ra';
   fltDraw();
 };
 function fltDraw() {
   var d = FLTD, vals = fltValues(d.dim).filter(function (v) { return !d.q || v.indexOf(d.q) !== -1; });
   var sel = d.sel[d.dim];
   var html = '<div class="db fdlg">' +
-    '<div class="seg fdims" role="group" aria-label="לפי מה מסננים">' + FDIMS.filter(function (x) { return x[0] !== 'tr' || hasTrack(); }).map(function (x) {
+    '<div class="seg fdims" role="group" aria-label="לפי מה מסננים">' + fltDims().map(function (x) {
       var c = d.sel[x[0]].length;
       return '<button type="button" class="' + (x[0] === d.dim ? 'on' : '') + '" data-act="fltDim" data-k="' + x[0] + '" aria-pressed="' + (x[0] === d.dim) + '">' + esc(x[1]) + (c ? ' (' + c + ')' : '') + '</button>';
     }).join('') + '</div>' +

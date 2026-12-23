@@ -878,7 +878,7 @@ var ST = {
 };
 var ACT = {}, VIEWS = {}, CH = {}, INP = {};
 /* גרסת הממשק — חייבת להיות זהה ל-WEB.VERSION בשרת. BUILD נכתב בזמן הבנייה. */
-var UI_VERSION = '3.12', BUILD = '2026-12-23 (d7ab8b5)';
+var UI_VERSION = '3.13', BUILD = '2026-12-23 (188d650)';
 
 function $(s, el) { return (el || document).querySelector(s); }
 function $$(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }
@@ -1346,6 +1346,25 @@ function agg(list) {
 }
 
 function isMadmach(o) { return (D.cfg.madmach || []).indexOf(o.sh) !== -1; }
+/* כיסוי מדמ"ח: האם מש"קית במסלול מדמ"ח נצפתה בשיעור מדמ"ח, ולא רק בקורס אחר.
+   מחושב תמיד מכל התצפיות, גם כשהמסך מסונן לפי שיפט.
+   ok = יש תצפית שהוגשה, draft = רק טיוטה, other = נצפתה רק בקורסים אחרים, never = לא נצפתה */
+function madCover(name) {
+  if (!X.madBy) {
+    X.madBy = {};
+    (FOBS || D.obs).forEach(function (o) {
+      if (!o.m || !o.d) return;
+      var c = X.madBy[o.m] || (X.madBy[o.m] = { st: 'other', n: 0, sh: {}, last: '' });
+      var k = o.sh || 'בלי שיפט'; c.sh[k] = (c.sh[k] || 0) + 1;
+      if (o.d > c.last) c.last = o.d;
+      if (isMadmach(o)) { c.n++; if (o.dn) c.st = 'ok'; else if (c.st !== 'ok') c.st = 'draft'; }
+    });
+  }
+  return X.madBy[name] || { st: 'never', n: 0, sh: {}, last: '' };
+}
+function isMadTrack(name) { return person(name).tr === 'מדמ"ח'; }
+function madMissing(name) { var s = madCover(name).st; return isMadTrack(name) && (s === 'other' || s === 'never'); }
+var MADST = { ok: ['green', 'נצפתה במדמ"ח'], draft: ['blue', 'טיוטה במדמ"ח'], other: ['orange', 'נצפתה רק בקורס אחר'], never: ['yellow', 'טרם נצפתה'] };
 function isMine(o) { return (o.by && o.by === D.user.email) || same(o.ob, D.user.name); }
 
 /* ---------- מש"קית אחת ---------- */
@@ -3422,7 +3441,12 @@ ACT.qStar = function (el) {
 /* ==========================================================================
    מסכים: מש"קיות, כרטיס מש"קית
    ========================================================================== */
-function trChip(n) { return person(n).tr === 'מדמ"ח' ? ' <span class="chip plain">מדמ"ח</span>' : ''; }
+/* תג ליד השם: מש"קית מדמ"ח, והאם כבר נצפתה בשיעור מדמ"ח */
+function trChip(n) {
+  if (!isMadTrack(n)) return '';
+  var s = madCover(n).st;
+  return ' <span class="chip ' + (s === 'ok' ? 'green' : s === 'draft' ? 'blue' : 'orange') + '">' + (s === 'ok' ? 'מדמ"ח: נצפתה' : s === 'draft' ? 'מדמ"ח: טיוטה' : 'מדמ"ח: חסרה תצפית') + '</span>';
+}
 function mashNames() {
   return X.universe.length ? X.universe : heSort(Object.keys(X.byMash));
 }
@@ -3433,7 +3457,8 @@ function mashRows() {
     if (q && norm(st.n + ' ' + p.ra.join(' ') + ' ' + p.mf.join(' ') + ' ' + p.mn.join(' ')).toLowerCase().indexOf(q) === -1) return false;
     if (F.ra && p.ra.indexOf(F.ra) === -1) return false;
     if (F.who && p.mn.indexOf(F.who) === -1 && p.mf.indexOf(F.who) === -1) return false;
-    if (F.st && st.status !== F.st) return false;
+    if (F.st === 'nomd') { if (!madMissing(st.n)) return false; }
+    else if (F.st && st.status !== F.st) return false;
     if (F.tr && p.tr !== F.tr) return false;
     return true;
   });
@@ -3447,9 +3472,11 @@ VIEWS.mash = function () {
     sel('mashRa', F.ra, 'כל הרשויות', heSort(uniq([].concat.apply([], allP.map(function (p) { return p.ra; }))))) +
     (whoList.length > 1 ? sel('mashWho', F.who, 'כל המנה"דים והמפקדות', whoList) : '') +
     (hasTrack() ? sel('mashTr', F.tr, 'כל המסלולים', ['מדמ"ח', 'גשרים']) : '') +
-    sel('mashSt', F.st, 'כל המצבים', [['never', 'טרם נצפו'], ['risk', 'בסיכון'], ['below', 'מתחת ליעד'], ['ok', 'תקין']]) +
+    sel('mashSt', F.st, 'כל המצבים', [['never', 'טרם נצפו'], ['risk', 'בסיכון'], ['below', 'מתחת ליעד'], ['ok', 'תקין']].concat(hasTrack() ? [['nomd', 'מדמ"ח: לא נצפו בשיעור מדמ"ח']] : [])) +
     ((F.q || F.ra || F.who || F.st || F.tr) ? '<button type="button" class="btn ghost sm" data-act="mashClear">נקה סינון</button>' : '') +
     '<span class="cnt">' + rows.length + (rows.length === names.length ? '' : ' מתוך ' + names.length) + '</span></div>';
+  var shF = (fltOf('mash') || {}).sh || [];
+  if (shF.length) h += '<p class="sub">מוצגות רק תצפיות בשיפט: ' + esc(shF.join(', ')) + '. "טרם נצפתה" פירושו שלא נצפתה בשיפט הזה.</p>';
   if (!names.length) return h + '<div class="sheet"><div class="empty"><b>עוד אין כאן מש"קיות</b>אחרי שתזין תצפית, המש"קית תופיע כאן עם ההיסטוריה שלה.</div></div>';
   if (!rows.length) return h + '<div class="sheet"><div class="empty"><b>אין מש"קיות שמתאימות לסינון</b><button type="button" class="btn" data-act="mashClear">נקה סינון</button></div></div>';
 
@@ -3493,7 +3520,7 @@ VIEWS.card = function () {
 
   var h = back + '<div class="ph"><div><div class="name">' + esc(name) + '</div><div class="sub" style="margin-top:4px">' +
     esc(p.ra.join(' / ') || 'רשות לא ידועה') + (p.mc ? ' · מחזור ' + esc(p.mc) : '') + '</div></div>' +
-    '<span style="align-self:center">' + statusChip(st) + '</span><span class="sp"></span>' +
+    '<span style="align-self:center">' + statusChip(st) + trChip(name) + '</span><span class="sp"></span>' +
     (D.user.canWrite ? '<button type="button" class="btn pri no-print" data-act="go" data-v="form" data-n="' + esc(name) + '">' + ic('plus') + 'תצפית חדשה עליה</button>' : '') + '</div>';
 
   if (p.unknown) h += '<div class="callout warn"><div class="x"><b>אינה מופיעה בקובץ השיוך</b><br>השם הזה קיים בתצפיות אבל לא בטבלת המש"קיות, ולכן אין לה מפקדת, מנה"ד ומחזור. בדרך כלל זו שגיאת כתיב בשם.</div></div>';
@@ -3625,7 +3652,7 @@ VIEWS.rep = function () {
   var T = [['nat', 'תמונת מצב'], ['crit', 'קריטריונים'], ['dim', 'פילוחים']];
   if (X.universe.length) T.push(['resp', 'אחריות']);
   T.push(['obsv', 'מתצפתים'], ['month', 'חודש אחר חודש'], ['cmp', 'השוואת תקופות'], ['follow', 'מעקב שיפור'], ['sc', 'בתי ספר'], ['boost', 'מתגברות'], ['cohort', 'מחזורים'], ['map', 'מפה']);
-  if (hasMad) T.push(['mad', 'מדמ"ח']);
+  if (hasMad || mashNames().some(isMadTrack)) T.push(['mad', 'מדמ"ח']);
   T.push(['best', 'שיטות מוצלחות']);
   if (!T.some(function (t) { return t[0] === ST.tab.rep; })) ST.tab.rep = 'nat';
   var h = ph('דוחות', D.user.seesAll ? '' : 'הדוחות מחושבים מהתצפיות שבתחום ההרשאה שלך.',
@@ -3786,8 +3813,43 @@ REP.month = function () {
     '<p class="sub">"% כיסוי" הוא חלקן של המש"קיות שנצפו באותו חודש מתוך כלל המש"קיות. הכול מחושב מתאריכי התצפיות, ולכן תיקון של תאריך ישן מתקן גם את העבר.</p>';
 };
 
+/* מי מהמש"קיות במסלול מדמ"ח נצפתה בשיעור מדמ"ח, ומי עוד לא */
+function madCoverHtml() {
+  var all = mashNames().filter(isMadTrack);
+  if (!all.length) return '';
+  var by = { ok: [], draft: [], other: [], never: [] };
+  all.forEach(function (n) { by[madCover(n).st].push(n); });
+  var cur = ST.madT || 'miss', miss = by.other.concat(by.never);
+  var names = cur === 'miss' ? miss : cur === 'all' ? all : cur === 'ok' ? by.ok.concat(by.draft) : by[cur];
+  var cell = function (k, v, f) { return '<div class="cell"><div class="k">' + k + '</div><div class="v">' + v + '<small> מתוך ' + all.length + '</small></div><div class="f">' + f + '</div></div>'; };
+  var shs = function (n) { var s = madCover(n).sh; return Object.keys(s).map(function (k) { return k + ' (' + s[k] + ')'; }).join(', '); };
+  var h = '<h2 class="sec-t">כיסוי: מש"קיות במסלול מדמ"ח</h2><div class="ledger" style="--n:3">' +
+    cell('נצפו בשיעור מדמ"ח', by.ok.length + by.draft.length, by.draft.length ? 'מתוכן ' + by.draft.length + ' בטיוטה שעוד לא הוגשה' : '&nbsp;') +
+    cell('נצפו רק בקורסים אחרים', by.other.length, 'חסרה תצפית במדמ"ח') +
+    cell('לא נצפו בכלל', by.never.length, 'חסרה תצפית במדמ"ח') + '</div>';
+  h += '<div class="bar no-print">' + seg('madT', cur, [['miss', 'חסרה תצפית (' + miss.length + ')'], ['other', 'רק קורסים אחרים (' + by.other.length + ')'], ['never', 'לא נצפו (' + by.never.length + ')'], ['ok', 'נצפו (' + (by.ok.length + by.draft.length) + ')'], ['all', 'הכל (' + all.length + ')']]) + '</div>';
+  if (!names.length) return h + '<div class="sheet"><div class="empty"><b>אין כאן מש"קיות</b></div></div>';
+  h += '<div class="sheet">' + (isWide() ? table('madCov', [
+    { k: 'n', t: 'מש"קית', f: function (r) { return '<b>' + esc(r.n) + '</b>'; } },
+    { k: 'ra', t: 'רשות' }, { k: 'mf', t: 'מפקדת' }, { k: 'mn', t: 'מנה"ד' },
+    { k: 'st', t: 'מצב', f: function (r) { var m = MADST[r.st]; return '<span class="chip ' + m[0] + '">' + esc(m[1]) + '</span>'; }, v: function (r) { return { never: 0, other: 1, draft: 2, ok: 3 }[r.st]; } },
+    { k: 'sh', t: 'נצפתה עד היום ב' },
+    { k: 'last', t: 'נצפתה לאחרונה', f: function (r) { return r.last ? '<span class="num">' + fmtD(r.last) + '</span>' : '<span class="muted">—</span>'; } }
+  ], names.map(function (n) {
+    var p = person(n), c = madCover(n);
+    return { n: n, ra: p.ra.join(' / ') || '—', mf: p.mf.join(' / ') || '—', mn: p.mn.join(' / ') || '—', st: c.st, sh: shs(n) || '—', last: c.last };
+  }), { sort: { k: 'ra', d: 'a' }, row: function (r) { return 'data-act="go" data-v="card" data-n="' + esc(r.n) + '" tabindex="0"'; } })
+    : '<div class="list">' + names.map(function (n) {
+      var p = person(n), m = MADST[madCover(n).st];
+      return '<button type="button" class="li" data-act="go" data-v="card" data-n="' + esc(n) + '"><span class="t">' + esc(n) + '</span><span class="m"><span>' + esc(p.ra.join(' / ') || '—') + '</span><span class="chip ' + m[0] + '">' + esc(m[1]) + '</span><span>' + esc(shs(n)) + '</span></span></button>';
+    }).join('') + '</div>') + '</div>';
+  return h + '<h2 class="sec-t">התצפיות בשיעורי מדמ"ח</h2>';
+}
+ACT.madT = function (el) { ST.madT = el.dataset.val; render(); };
+
 REP.mad = function () {
-  var cfg = D.cfg, list = X.valid.filter(isMadmach), a = agg(list), nat = X.nat, h = '';
+  var cfg = D.cfg, list = X.valid.filter(isMadmach), a = agg(list), nat = X.nat, h = madCoverHtml();
+  if (!list.length) return h + '<div class="sheet"><div class="empty"><b>אין תצפיות בשיעורי מדמ"ח</b></div></div>';
   var cells = [];
   cells.push('<div class="cell"><div class="k">תצפיות מדמ"ח</div><div class="v">' + a.n + '</div><div class="f">' + (nat.n ? Math.round(a.n / nat.n * 100) + '% מכלל התצפיות' : '') + '</div></div>');
   cells.push('<div class="cell"><div class="k">מש"קיות שנצפו</div><div class="v">' + a.mash + '</div><div class="f">&nbsp;</div></div>');
@@ -4978,7 +5040,7 @@ ACT.repNote = function (el) {
    איך: לפני שהמסך מצויר, התצפיות והשיוך מסוננים והחישובים (X) נבנים מחדש
    רק עליהם; אחרי הציור הכל חוזר למלא.
    ========================================================================== */
-var FDIMS = [['ra', 'רשות'], ['mn', 'מנה"ד'], ['mf', 'מפקדת'], ['pl', 'פלוגה'], ['mz', 'מחוז'], ['mc', 'מחזור'], ['tr', 'מסלול'], ['m', 'מש"קית']];
+var FDIMS = [['ra', 'רשות'], ['mn', 'מנה"ד'], ['mf', 'מפקדת'], ['pl', 'פלוגה'], ['mz', 'מחוז'], ['mc', 'מחזור'], ['tr', 'מסלול'], ['sh', 'שיפט'], ['m', 'מש"קית']];
 ST.flt = (function () { try { return JSON.parse(localStorage.getItem('nitur_flt') || '{}') || {}; } catch (e) { return {}; } })();
 function fltSave() { try { localStorage.setItem('nitur_flt', JSON.stringify(ST.flt)); } catch (e) { } }
 function fltKey() {
@@ -4986,6 +5048,14 @@ function fltKey() {
   if (v === 'rep') return ST.tab.rep === 'best' ? '' : 'rep:' + ST.tab.rep;
   if (v === 'care') return ST.tab.care === 'log' ? '' : 'care:' + ST.tab.care;
   return ['home', 'list', 'mash', 'concl'].indexOf(v) !== -1 ? v : '';
+}
+/* שיפט הוא תכונה של תצפית ולא של מש"קית, ולכן רק במסכים שבהם זה חד-משמעי */
+function fltDims() {
+  return FDIMS.filter(function (d) {
+    if (d[0] === 'tr') return hasTrack();
+    if (d[0] === 'sh') return ['list', 'mash', 'rep'].indexOf(ST.view) !== -1;
+    return true;
+  });
 }
 function fltOf(key) { return key && ST.flt[key] ? ST.flt[key] : null; }
 function fltCount(F) { return F ? FDIMS.reduce(function (n, d) { return n + ((F[d[0]] || []).length ? 1 : 0); }, 0) : 0; }
@@ -5001,20 +5071,22 @@ function fltObs(F, o) {
 function fltRoster(F, r) {
   for (var i = 0; i < FDIMS.length; i++) {
     var k = FDIMS[i][0], want = F[k] || [];
-    if (!want.length) continue;
+    if (!want.length || k === 'sh') continue;
     var v = k === 'm' ? r.n : r[k];
     if (want.indexOf(v) === -1) return false;
   }
   return true;
 }
+var FOBS = null;   // כל התצפיות, גם בזמן שהמסך מסונן (לכיסוי מדמ"ח)
 /* ריצה של פונקציה על הנתונים המסוננים בלבד */
 function withFilter(F, fn) {
   if (!fltCount(F)) return fn();
   var obs = D.obs, roster = D.roster, full = X;
+  var outer = FOBS; FOBS = outer || obs;
   D.obs = obs.filter(function (o) { return fltObs(F, o); });
   D.roster = roster.filter(function (r) { return fltRoster(F, r); });
   try { recompute(); return fn(); }
-  finally { D.obs = obs; D.roster = roster; X = full; }
+  finally { FOBS = outer; D.obs = obs; D.roster = roster; X = full; }
 }
 ['home', 'list', 'mash', 'rep', 'care'].forEach(function (v) {
   var inner = VIEWS[v];
@@ -5050,7 +5122,7 @@ function fltValues(k) {
   if (k === 'm') { Object.keys(X.people).forEach(function (n) { s[n] = 1; }); Object.keys(X.byMash).forEach(function (n) { s[n] = 1; }); }
   else {
     D.roster.forEach(function (r) { if (r[k]) s[r[k]] = 1; });
-    if (k !== 'tr') X.valid.forEach(function (o) { var v = k === 'mc' ? o.mc : o[k]; if (v) s[v] = 1; });
+    X.valid.forEach(function (o) { var v = k === 'mc' ? o.mc : o[k]; if (v) s[v] = 1; });
   }
   return heSort(Object.keys(s));
 }
@@ -5060,13 +5132,14 @@ ACT.fltOpen = function () {
   var key = fltKey(), F = fltOf(key) || {};
   FLTD = { key: key, sel: {}, dim: ST.fltDim || 'ra', q: '' };
   FDIMS.forEach(function (d) { FLTD.sel[d[0]] = (F[d[0]] || []).slice(); });
+  if (!fltDims().some(function (d) { return d[0] === FLTD.dim; })) FLTD.dim = 'ra';
   fltDraw();
 };
 function fltDraw() {
   var d = FLTD, vals = fltValues(d.dim).filter(function (v) { return !d.q || v.indexOf(d.q) !== -1; });
   var sel = d.sel[d.dim];
   var html = '<div class="db fdlg">' +
-    '<div class="seg fdims" role="group" aria-label="לפי מה מסננים">' + FDIMS.filter(function (x) { return x[0] !== 'tr' || hasTrack(); }).map(function (x) {
+    '<div class="seg fdims" role="group" aria-label="לפי מה מסננים">' + fltDims().map(function (x) {
       var c = d.sel[x[0]].length;
       return '<button type="button" class="' + (x[0] === d.dim ? 'on' : '') + '" data-act="fltDim" data-k="' + x[0] + '" aria-pressed="' + (x[0] === d.dim) + '">' + esc(x[1]) + (c ? ' (' + c + ')' : '') + '</button>';
     }).join('') + '</div>' +

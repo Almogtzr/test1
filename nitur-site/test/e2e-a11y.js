@@ -20,7 +20,8 @@ async function check(p, where) {
 }
 
 (async () => {
-  const T = build(); const S = new Server(T.wb, [OUT + 'gas/SheetCode.gs', OUT + 'gas/WebApp.gs']);
+  const T = build(); T.wb.props.W_TRACK = JSON.stringify({ n: Object.fromEntries(T.roster.slice(0, 30).map(r => [r.name, 1])), p: {} });
+  const S = new Server(T.wb, [OUT + 'gas/SheetCode.gs', OUT + 'gas/WebApp.gs']);
   for (const [dev, vp] of [['מחשב', { width: 1366, height: 900 }], ['נייד', { width: 390, height: 844 }]]) {
     const s = await open({ T, S, viewport: vp, touch: vp.width < 500 }); const p = s.page;
     const nav = async (v, extra) => { await p.evaluate(([v, e]) => { if (e) Object.assign(ST.tab, e); if (window.FORM) { FORM.dirty = false; FORM.saved = true; } go(v); }, [v, extra || null]); await settle(p); };

@@ -51,6 +51,25 @@ function agg(list) {
 }
 
 function isMadmach(o) { return (D.cfg.madmach || []).indexOf(o.sh) !== -1; }
+/* כיסוי מדמ"ח: האם מש"קית במסלול מדמ"ח נצפתה בשיעור מדמ"ח, ולא רק בקורס אחר.
+   מחושב תמיד מכל התצפיות, גם כשהמסך מסונן לפי שיפט.
+   ok = יש תצפית שהוגשה, draft = רק טיוטה, other = נצפתה רק בקורסים אחרים, never = לא נצפתה */
+function madCover(name) {
+  if (!X.madBy) {
+    X.madBy = {};
+    (FOBS || D.obs).forEach(function (o) {
+      if (!o.m || !o.d) return;
+      var c = X.madBy[o.m] || (X.madBy[o.m] = { st: 'other', n: 0, sh: {}, last: '' });
+      var k = o.sh || 'בלי שיפט'; c.sh[k] = (c.sh[k] || 0) + 1;
+      if (o.d > c.last) c.last = o.d;
+      if (isMadmach(o)) { c.n++; if (o.dn) c.st = 'ok'; else if (c.st !== 'ok') c.st = 'draft'; }
+    });
+  }
+  return X.madBy[name] || { st: 'never', n: 0, sh: {}, last: '' };
+}
+function isMadTrack(name) { return person(name).tr === 'מדמ"ח'; }
+function madMissing(name) { var s = madCover(name).st; return isMadTrack(name) && (s === 'other' || s === 'never'); }
+var MADST = { ok: ['green', 'נצפתה במדמ"ח'], draft: ['blue', 'טיוטה במדמ"ח'], other: ['orange', 'נצפתה רק בקורס אחר'], never: ['yellow', 'טרם נצפתה'] };
 function isMine(o) { return (o.by && o.by === D.user.email) || same(o.ob, D.user.name); }
 
 /* ---------- מש"קית אחת ---------- */

@@ -36,7 +36,7 @@ async function rateAll(p, vals) {
 (async () => {
   const browser = await chromium.launch();
   const T = build();
-  T.wb.props.W_TRACK = JSON.stringify({ n: Object.fromEntries(T.roster.slice(0, 6).map(r => [r.name, 1])), p: {} });
+  T.wb.props.W_TRACK = JSON.stringify({ n: Object.fromEntries(T.roster.slice(0, 30).map(r => [r.name, 1])), p: {} });
   T.wb.props.W_OPEN = '0'; // ההרשאות לפי תפקיד נבדקות במצב סגור; המצב הפתוח נבדק בסוף
   const S = new Server(T.wb, [OUT + 'gas/SheetCode.gs', OUT + 'gas/WebApp.gs']);
   const main = T.wb.getSheetByName('ניטור תצפיות');
@@ -256,6 +256,35 @@ async function rateAll(p, vals) {
   ok(await p.evaluate(() => { ST.mash.st = ''; return mashRows().length === X.universe.filter(n => person(n).tr === 'מדמ"ח').length && mashRows().length > 0; }), 'מסלול מדמ"ח בלבד: כל המדמ"חיות');
   ok(await p.evaluate(() => fltValues('tr').sort().join(',') === ['גשרים', 'מדמ"ח'].sort().join(',')), 'מסלול גם בסינון הכללי');
   ok(await p.evaluate(() => withFilter({ tr: ['מדמ"ח'] }, function () { return X.valid.length > 0 && X.valid.every(o => person(o.m).tr === 'מדמ"ח'); })), 'סינון כללי לפי מסלול מסנן גם את התצפיות');
+  // כיסוי מדמ"ח: נצפתה בשיעור מדמ"ח, ולא רק בקורס אחר
+  await p.evaluate(() => ACT.mashClear()); await settle(p);
+  await p.selectOption('[data-ch="mashSt"]', 'nomd'); await settle(p);
+  const cov = await p.evaluate(() => {
+    const md = X.universe.filter(n => person(n).tr === 'מדמ"ח'), has = n => D.obs.some(o => o.m === n && o.d && /מדמח/.test(o.sh));
+    return { rows: mashRows().map(s => s.n).sort().join(), want: md.filter(n => !has(n)).sort().join(), md: md.length,
+      other: md.filter(n => !has(n) && D.obs.some(o => o.m === n && o.d)).length, never: md.filter(n => !D.obs.some(o => o.m === n && o.d)).length, ok: md.filter(has).length };
+  });
+  ok(cov.rows === cov.want && cov.other > 0 && cov.ok > 0, 'מש"קיות: "לא נצפו בשיעור מדמ"ח" כולל גם מי שנצפתה רק בקורס אחר (' + JSON.stringify([cov.md, cov.ok, cov.other, cov.never]) + ')');
+  await p.evaluate(() => { ACT.mashClear(); ST.tab.rep = 'mad'; go('rep'); }); await settle(p);
+  const led = (await txt(p, '#main .ledger')).replace(/\s+/g, ' ');
+  ok(led.indexOf(cov.ok + ' מתוך ' + cov.md) !== -1 && led.indexOf(cov.other + ' מתוך ' + cov.md) !== -1 && led.indexOf(cov.never + ' מתוך ' + cov.md) !== -1, 'דוח מדמ"ח: שלוש קבוצות הכיסוי (' + led + ')');
+  ok(await p.evaluate(() => document.querySelectorAll('[data-act="go"][data-v="card"]').length) === cov.other + cov.never, 'ברירת המחדל: כל מי שחסרה לה תצפית במדמ"ח');
+  await p.click('[data-act="madT"][data-val="other"]'); await settle(p);
+  ok(await p.evaluate(() => document.querySelectorAll('[data-act="go"][data-v="card"]').length) === cov.other, 'רק מי שנצפו בקורסים אחרים');
+  await p.evaluate(() => { ST.madT = ''; ST.tab.rep = 'nat'; });
+  // סינון לפי שיפט
+  await p.click('.rail [data-nav="mash"]'); await settle(p);
+  await p.click('[data-act="fltOpen"]'); await p.click('.fdims [data-k="sh"]'); await settle(p);
+  await p.click('.fopt[data-v="Shift2Ai"]'); await p.click('[data-act="fltApply"]'); await settle(p);
+  ok(await p.evaluate(() => { const n = D.obs.filter(o => o.sh === 'Shift2Ai' && o.d && X.inUni[o.m]).length; return withFilter(fltOf('mash'), () => mashRows().reduce((a, s) => a + s.total, 0)) === n && n > 0; }), 'סינון שיפט במש"קיות: נספרות רק התצפיות בשיפט');
+  ok((await txt(p, '.bar .cnt')).trim() === String(await p.evaluate(() => X.universe.length)) && /לא נצפתה בשיפט הזה/.test(await txt(p, '#main')), 'סינון שיפט לא מעלים מש"קיות, ומוסבר מה המשמעות');
+  ok(await p.evaluate(() => withFilter(fltOf('mash'), () => mashRows().filter(s => madMissing(s.n)).length)) === cov.other + cov.never, 'כיסוי מדמ"ח לא משתנה כשמסננים שיפט אחר');
+  await p.click('[data-act="fltClear"]'); await settle(p);
+  await p.evaluate(() => go('home')); await settle(p);
+  await p.click('[data-act="fltOpen"]');
+  ok(!(await p.$('.fdims [data-k="sh"]')) && !!(await p.$('.fdims [data-k="ra"].on')), 'במסך הבית אין סינון שיפט');
+  await p.click('.dlg .df [data-act="dlgClose"]');
+  await p.click('.rail [data-nav="mash"]'); await settle(p);
   await p.evaluate(() => { ST.mash.st = 'never'; ST.mash.tr = ''; render(); }); await settle(p);
   await p.click('table.t tbody tr >> nth=0'); await settle(p);
   ok(/עוד לא נצפתה/.test(await txt(p, '#main')) && await p.isVisible('[data-v="form"][data-n]'), 'כרטיס למש"קית בלי תצפיות, עם קיצור להזנה');
