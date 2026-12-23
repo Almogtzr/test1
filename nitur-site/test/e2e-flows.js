@@ -1297,7 +1297,7 @@ async function rateAll(p, vals) {
           const mr = m.getBoundingClientRect();
           const L = mr.left + parseFloat(cs.paddingLeft), R = mr.right - parseFloat(cs.paddingRight);
           let l = 1e9, r = 0;
-          $$('#main .sheet, #main .ledger, #main .tw, #main .callout, #main .savebar').forEach(e => { const b = e.getBoundingClientRect(); if (b.width) { l = Math.min(l, b.left); r = Math.max(r, b.right); } });
+          $$('#main .sheet, #main .hub-g, #main .ledger,#main .tw, #main .callout, #main .savebar').forEach(e => { const b = e.getBoundingClientRect(); if (b.width) { l = Math.min(l, b.left); r = Math.max(r, b.right); } });
           const ch = $$('#main .chart[data-cf]').some(e => { const s = e.querySelector('svg'), vb = s.viewBox.baseVal; return Math.abs(s.getBoundingClientRect().width / vb.width - 1) > .06; });
           return { over: document.documentElement.scrollWidth - innerWidth, gap: Math.max(l - L, R - r), out: innerWidth - rw - mr.width, ch };
         });
@@ -1320,7 +1320,7 @@ async function rateAll(p, vals) {
       await p.focus('#pzT'); await p.keyboard.press('Control+V'); await p.focus('#pzH'); await p.keyboard.press('Control+V');
       return p.evaluate(() => { const r = { t: $('#pzT').value, rows: $$('#pzH tbody tr').length, head: $$('#pzH th').map(e => e.textContent.trim()), first: $$('#pzH tbody tr:first-child td').map(e => e.textContent.trim()) }; $('#pz').remove(); return r; });
     };
-    const copy = async () => { await p.click('#main .fbar [data-act="copyTbl"]'); await p.waitForTimeout(80); return paste(); };
+    const copy = async () => { await p.click('#main .fbar [data-act="copyTbl"]:visible, #thumb [data-act="copyTbl"]:visible'); await p.waitForTimeout(80); return paste(); };
     await goTo('home');
     ok(await p.evaluate(() => { const a = $('.hero h1').getBoundingClientRect(), b = $('.hero').getBoundingClientRect(); return Math.abs((a.left + a.right) - (b.left + b.right)) < 6 && !!$('.hero .hero-art'); }), 'הכותרת הראשית ממורכזת, על רקע הגשר');
     ok(await p.locator('.fbar [data-act="copyTbl"]').count() === 0, 'במסך הבית אין טבלה, ולכן אין כפתור העתקה');

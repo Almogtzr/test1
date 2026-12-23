@@ -16,7 +16,7 @@ var ST = {
 };
 var ACT = {}, VIEWS = {}, CH = {}, INP = {};
 /* גרסת הממשק — חייבת להיות זהה ל-WEB.VERSION בשרת. BUILD נכתב בזמן הבנייה. */
-var UI_VERSION = '3.16', BUILD = '%%BUILD%%';
+var UI_VERSION = '3.17', BUILD = '%%BUILD%%';
 
 function $(s, el) { return (el || document).querySelector(s); }
 function $$(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }
@@ -365,7 +365,7 @@ document.addEventListener('click', function (ev) {
 document.addEventListener('keydown', function (ev) {
   if (ev.key !== 'Enter' && ev.key !== ' ') return;
   var el = ev.target;
-  if (el.matches && el.matches('th[data-act],tr[data-act],svg [data-act],.stack [data-act]')) { ev.preventDefault(); el.click(); }
+  if (el.matches && el.matches('th[data-act],tr[data-act],svg [data-act],.stack [data-act]')) { ev.preventDefault(); if (el.click) el.click(); else el.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
 });
 document.addEventListener('change', function (ev) {
   var el = ev.target;

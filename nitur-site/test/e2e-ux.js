@@ -106,7 +106,7 @@ const PHONE = { viewport: { width: 390, height: 844 }, touch: true };
     ok(sum === await p.evaluate(() => X.valid.filter(o => o.s !== null).length), 'סכום כל העמודות = כל התצפיות עם ציון');
     const ra = await p.evaluate(() => { const r = X.valid[0].ra; ST.flt['rep:nat'] = { ra: [r] }; render(); return r; }); await settle(p);
     await p.locator('#main .hit[data-x^="mon:"]').last().click(); await settle(p);
-    ok(await p.evaluate(r => ST.view === 'list' && X.valid.length > 0 && listRows().every(o => o.ra === r), ra), 'הסינון של הדוח עובר לרשימה');
+    ok(await p.evaluate(r => ST.view === 'list' && (l => l.length > 0 && l.every(o => o.ra === r))(withFilter(fltOf('list'), listRows)), ra), 'הסינון של הדוח עובר לרשימה');
     await p.evaluate(() => { ST.flt = {}; fltSave(); ST.list.x = null; });
     await goTo('rep', {}, 'crit'); const seg = p.locator('.stack [data-x^="cr:"]').first(), sl = await seg.getAttribute('aria-label'); await seg.click(); await settle(p);
     ok(ok_num(sl.split(':').pop(), await p.evaluate(() => listRows().length)), 'צבע בהתפלגות פותח את התצפיות: ' + sl);

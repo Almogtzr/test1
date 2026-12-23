@@ -1195,7 +1195,7 @@ button.cd:hover{outline:2px solid var(--g-cyan-ink);outline-offset:1px}
 .say{font-family:var(--serif);font-weight:500;font-size:20px;line-height:1.4;margin:2px 2px 16px;max-width:85ch;text-wrap:pretty}
 @media(min-width:960px){.say{font-size:24px}}
 .img-b{align-self:center;padding:4px 7px}.img-b svg{width:19px;height:19px}
-.hd:has(.img-b) .note{flex:1 1 0;min-width:0}
+.hd:has(.img-b) .note{flex:1 1 0;min-width:0}.hd:has(.img-b):has(.note) .sp{display:none}
 .ch-img{display:block;width:100%;height:auto;margin-top:10px;border:1px solid var(--rule);border-radius:8px}
 .chart .hit[data-act]{cursor:pointer}.chart .hit[data-act]:hover{fill:var(--g-cyan);fill-opacity:.1}.chart .hit[data-act]:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
 .stack [data-act]{cursor:pointer}.stack [data-act]:hover{filter:brightness(.94)}
@@ -1254,7 +1254,7 @@ var ST = {
 };
 var ACT = {}, VIEWS = {}, CH = {}, INP = {};
 /* גרסת הממשק — חייבת להיות זהה ל-WEB.VERSION בשרת. BUILD נכתב בזמן הבנייה. */
-var UI_VERSION = '3.16', BUILD = '2026-12-23 (afbde47)';
+var UI_VERSION = '3.17', BUILD = '2026-12-23 (620275d)';
 
 function $(s, el) { return (el || document).querySelector(s); }
 function $$(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }
@@ -1603,7 +1603,7 @@ document.addEventListener('click', function (ev) {
 document.addEventListener('keydown', function (ev) {
   if (ev.key !== 'Enter' && ev.key !== ' ') return;
   var el = ev.target;
-  if (el.matches && el.matches('th[data-act],tr[data-act],svg [data-act],.stack [data-act]')) { ev.preventDefault(); el.click(); }
+  if (el.matches && el.matches('th[data-act],tr[data-act],svg [data-act],.stack [data-act]')) { ev.preventDefault(); if (el.click) el.click(); else el.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
 });
 document.addEventListener('change', function (ev) {
   var el = ev.target;
@@ -2213,7 +2213,7 @@ function lineSvg(pts, o) {
   var n = pts.length, iw = (W - L - R), ih = (H - T - B);
   var X_ = function (i) { return L + (n === 1 ? iw / 2 : iw * i / (n - 1)); };
   var Y_ = function (v) { return T + ih - (v - lo) / (hi - lo) * ih; };
-  var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="direction:ltr" role="img" aria-label="' + esc(o.label || 'תרשים') + '">';
+  var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="direction:ltr" role="' + (pts.some(function (p) { return p.go; }) ? 'group' : 'img') + '" aria-label="' + esc(o.label || 'תרשים') + '">';
   niceTicks(lo, hi, 4).forEach(function (t) {
     s += '<line class="grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y_(t) + '" y2="' + Y_(t) + '"/>' +
       '<text x="' + (L - 6) + '" y="' + (Y_(t) + 4) + '" text-anchor="end">' + t + '</text>';
@@ -2261,7 +2261,7 @@ function colSvg(pts, o) {
   if (hi < max) hi = max;
   var n = pts.length, iw = W - L - R, ih = H - T - B, slot = iw / n, bw = Math.max(2, Math.min(W > 560 ? 38 : 26, slot * .62));
   var Y_ = function (v) { return T + ih - v / hi * ih; };
-  var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="direction:ltr" role="img" aria-label="' + esc(o.label || 'תרשים') + '">';
+  var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="direction:ltr" role="' + (pts.some(function (p) { return p.go; }) ? 'group' : 'img') + '" aria-label="' + esc(o.label || 'תרשים') + '">';
   ticks.forEach(function (t) {
     s += '<line class="' + (t === 0 ? 'axis' : 'grid') + '" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y_(t) + '" y2="' + Y_(t) + '"/>' +
       '<text x="' + (L - 6) + '" y="' + (Y_(t) + 4) + '" text-anchor="end">' + t + '</text>';

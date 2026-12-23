@@ -49,7 +49,7 @@ function lineSvg(pts, o) {
   var n = pts.length, iw = (W - L - R), ih = (H - T - B);
   var X_ = function (i) { return L + (n === 1 ? iw / 2 : iw * i / (n - 1)); };
   var Y_ = function (v) { return T + ih - (v - lo) / (hi - lo) * ih; };
-  var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="direction:ltr" role="img" aria-label="' + esc(o.label || 'תרשים') + '">';
+  var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="direction:ltr" role="' + (pts.some(function (p) { return p.go; }) ? 'group' : 'img') + '" aria-label="' + esc(o.label || 'תרשים') + '">';
   niceTicks(lo, hi, 4).forEach(function (t) {
     s += '<line class="grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y_(t) + '" y2="' + Y_(t) + '"/>' +
       '<text x="' + (L - 6) + '" y="' + (Y_(t) + 4) + '" text-anchor="end">' + t + '</text>';
@@ -97,7 +97,7 @@ function colSvg(pts, o) {
   if (hi < max) hi = max;
   var n = pts.length, iw = W - L - R, ih = H - T - B, slot = iw / n, bw = Math.max(2, Math.min(W > 560 ? 38 : 26, slot * .62));
   var Y_ = function (v) { return T + ih - v / hi * ih; };
-  var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="direction:ltr" role="img" aria-label="' + esc(o.label || 'תרשים') + '">';
+  var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="direction:ltr" role="' + (pts.some(function (p) { return p.go; }) ? 'group' : 'img') + '" aria-label="' + esc(o.label || 'תרשים') + '">';
   ticks.forEach(function (t) {
     s += '<line class="' + (t === 0 ? 'axis' : 'grid') + '" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y_(t) + '" y2="' + Y_(t) + '"/>' +
       '<text x="' + (L - 6) + '" y="' + (Y_(t) + 4) + '" text-anchor="end">' + t + '</text>';

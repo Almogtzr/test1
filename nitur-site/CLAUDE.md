@@ -190,7 +190,7 @@
 npm install
 npx playwright install chromium   # פעם אחת
 npm run build          # src -> dist/WebAppUI.html
-npm test               # build + בדיקות שרת (345) + פריסה (6) + עומס (20 משתמשים) + קצה-לקצה בדפדפן (412) + דמו (18) + נגישות (109)
+npm test               # build + בדיקות שרת (345) + פריסה (6) + עומס (20 משתמשים) + קצה-לקצה בדפדפן (413) + חוויית שימוש (80) + דמו (18) + נגישות (127)
 npm run shots          # צילומי מסך של כל המסכים, במחשב ובנייד, לתיקייה shots/
 npm run demo           # דמו עצמאי: demo/nitur-demo.html, נפתח בלחיצה כפולה, נתונים מדומים, החלפת משתמש
 ```
