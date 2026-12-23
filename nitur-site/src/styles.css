@@ -1207,3 +1207,32 @@ button.cd:hover{outline:2px solid var(--g-cyan-ink);outline-offset:1px}
   .sum{border:0;box-shadow:none;padding:0;max-width:none}.sum section{padding-top:9px;break-inside:avoid}.sum-2{grid-template-columns:1fr 1fr}.sum header{padding-bottom:10px}
   .sum-t{font-size:12px}.sum-c{padding:3px 0;font-size:12.5px}.sum .chart svg{max-height:190px}.sum-o{font-size:11.5px}.sum-o th,.sum-o td{padding:3px 6px 3px 0}
 }
+
+/* ---------- 3.18: תיקונים מסבב הניסיון ---------- */
+/* כרטיס לא נמתח מעבר למסך בגלל טבלה או סרגל שבתוכו */
+.cols>*,.pair>*{min-width:0}
+.stack i{font-size:12px}
+.tabbar button{font-size:12px}
+.tabbar .dot{font-size:11px}
+.tabs .n{font-size:12px}
+.wk i{font-size:11.5px}
+/* מגע: שדה קטן מ-16px גורם לאייפון להגדיל את כל הדף, וכפתור נמוך קשה ללחיצה */
+@media(pointer:coarse){
+  .in,select.in,textarea.in,.bar .in,input[type=search],input[type=text],input[type=email],input[type=date]{font-size:16px}
+  .back{padding:9px 0;margin-block:-9px 1px}
+  .lnk{padding:9px 6px;margin:-9px -6px}
+  .rb-t{padding:9px 0}
+  .lst-i button{width:36px;height:36px}
+  .ohero .name,button.name{min-height:36px}
+}
+@media(max-width:600px){.map-cols .hd,.pair .hd{flex-wrap:wrap}}
+@media(max-width:400px){.thumb{gap:6px;padding-inline:8px}.thumb button{font-size:13px;gap:5px;padding-inline:4px}}
+@media(max-width:350px){.rub{padding-inline:8px}.rate{gap:3px}.rate button.na{flex-basis:46px;padding:0 1px}.rate button{min-width:32px}.thumb button svg{display:none}}
+/* טלפון לרוחב: בלי זה, הסרגלים הקבועים תופסים שלושה רבעים מהגובה */
+@media(max-height:480px) and (max-width:959px){
+  .topbar,.stepper{position:static}
+  .savebar{padding:5px 10px}
+  .savebar .gauge,.savebar .auto-st{display:none}
+  .savebar .s span{display:none}
+  .thumb{padding-block:4px}.thumb button{min-height:38px}
+}

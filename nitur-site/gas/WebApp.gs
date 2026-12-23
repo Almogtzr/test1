@@ -76,7 +76,7 @@
 const WEB = {
   // חייב להיות זהה ל-UI_VERSION ב-src/js/core.js. האתר מזהיר כשהם שונים
   // (למשל כשהודבק רק אחד משני הקבצים).
-  VERSION: '3.17',
+  VERSION: '3.18',
   TITLE: 'ניטור תצפיות',
 
   // אתר פתוח: כל מי שנכנס (גם בלי חשבון מזוהה) מקבל את OPEN_ROLE —
@@ -1430,12 +1430,15 @@ function wDetail_(r, C, o) {
  * "גרסה" של שורה: תקציר של כל התאים שאינם נוסחה. אם מישהו אחר שמר
  * שינוי בשורה מאז שהטופס נפתח, הגרסה משתנה והשמירה נעצרת.
  */
-function wRowVer_(sh, C, row, r) {
+function wRowVer_(sh, C, row, r, full) {
   const fx = sh.getRange(row, 1, 1, C.width).getFormulas()[0];
-  const s = JSON.stringify(r.map(function (v, i) {
+  const a = r.map(function (v, i) {
     if (fx[i]) return '';
     return (v instanceof Date) ? v.getTime() : v;
-  }));
+  });
+  // תאים ריקים בסוף לא נספרים: כשנוספת לגיליון עמודה, התצפית עצמה לא השתנתה
+  if (!full) while (a.length && a[a.length - 1] === '') a.pop();
+  const s = JSON.stringify(a);
   let h = 5381;
   for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
   return (h >>> 0).toString(36) + '.' + s.length.toString(36);
@@ -1599,7 +1602,9 @@ function apiSave(p) {
       if (!old) throw new Error('התצפית לא נמצאה. ייתכן שנמחקה.');
       wCheckFp_(old, p.fp);
       if (!wCanEdit_(u, old)) throw new Error('אין לך הרשאה לערוך את התצפית הזו.');
-      if (p.v && wRowVer_(sh, C, row, before) !== String(p.v)) {
+      // full: טפסים שנפתחו לפני גרסה 3.18
+      if (p.v && wRowVer_(sh, C, row, before) !== String(p.v) &&
+          wRowVer_(sh, C, row, before, true) !== String(p.v)) {
         throw new Error('מישהו אחר שמר שינויים בתצפית הזו בזמן שערכת אותה. ' +
                         'כדי לא לדרוס אותם, השמירה נעצרה. מה שמילאת נשאר בטופס — ' +
                         'העתק את השינויים שלך, רענן את האתר ונסה שוב.');

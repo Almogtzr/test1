@@ -76,8 +76,8 @@ async function rateAll(p, vals) {
     const q = p;
     await q.addInitScript(() => { if (sessionStorage.getItem('slow')) window.__LAG = 4000; });
     await q.evaluate(() => sessionStorage.setItem('slow', '1'));
-    await q.reload();
-    await q.waitForFunction(() => !document.getElementById('app').hidden, null, { timeout: 2500 });
+    await q.reload({ waitUntil: 'commit' });   // בלי לחכות לגופנים מהרשת: הם עלולים להתעכב מעבר ל-4 השניות של השרת
+    await q.waitForFunction(() => { const a = document.getElementById('app'); return window.D && a && !a.hidden; }, null, { timeout: 3500 });
     ok(await q.evaluate(() => D.fromSnap === true && document.body.classList.contains('stale')), 'בפתיחה חוזרת האתר מוצג מיד מהביקור הקודם, ומסומן שמתעדכן');
     await q.waitForFunction(() => !document.body.classList.contains('stale'), null, { timeout: 15000 });
     ok(await q.evaluate(() => !D.fromSnap && D.user.isAdmin), 'אחרי שהשרת ענה — הנתונים העדכניים');
@@ -118,7 +118,7 @@ async function rateAll(p, vals) {
   ok(await p.locator('.form .in.err').count() === 0, 'סימוני החוסר נעלמו אחרי מילוי');
   await p.click('[data-act="fSave"][data-fin="1"]'); await settle(p);
   ok(await p.evaluate(() => ST.view) === 'obs', 'אחרי שמירה עוברים לתצפית');
-  ok(/נשמרה/.test(await toastText(p)), 'הודעת הצלחה');
+  ok(/התצפית הוגשה/.test(await toastText(p)), 'הודעת הצלחה');
   const newRow = await p.evaluate(() => Number(ST.p.r));
   ok(newRow === T.lastData + 1, 'נכתב לשורה הבאה בגיליון: ' + newRow);
   const rowVals = main.getRange(newRow, 1, 1, 100).getValues()[0];

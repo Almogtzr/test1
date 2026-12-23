@@ -37,7 +37,7 @@ REP.nat = function () {
   var cfg = D.cfg, nat = X.nat, mon = monthly(X.valid), h = '';
   var cells = [];
   cells.push('<div class="cell"><div class="k">תצפיות</div><div class="v">' + nat.n + '</div><div class="f">' + esc(X.sem) + ': ' + X.valid.filter(function (o) { return semOf(o.d) === X.sem; }).length + '</div></div>');
-  cells.push('<div class="cell"><div class="k">מש"קיות שנצפו</div><div class="v">' + (X.universe.length ? X.seenUni + '<small> מתוך ' + X.universe.length + '</small>' : nat.mash) + '</div><div class="f">' + (X.universe.length ? 'כיסוי ' + Math.round(X.seenUni / X.universe.length * 100) + '%' : '&nbsp;') + '</div></div>');
+  cells.push('<div class="cell"><div class="k">מש"קיות שנצפו</div><div class="v">' + (X.universe.length ? X.seenUni + '<small> מתוך ' + X.universe.length + '</small>' : nat.mash) + '</div><div class="f">' + (X.universe.length ? 'כיסוי ' + Math.round(X.seenUni / X.universe.length * 100) + '%' + (nat.mash > X.seenUni ? ', ועוד ' + (nat.mash - X.seenUni === 1 ? 'אחת שאינה' : (nat.mash - X.seenUni) + ' שאינן') + ' בשיוך' : '') : '&nbsp;') + '</div></div>');
   cells.push('<div class="cell"><div class="k">ממוצע ציונים</div><div class="v">' + f1(nat.avg) + '</div><div class="f">' + nat.cnt + ' תצפיות עם ציון</div></div>');
   cells.push('<div class="cell"><div class="k">ציונים מתחת ל-' + cfg.low + '</div><div class="v">' + nat.low + '</div><div class="f">' + (nat.cnt ? Math.round(nat.low / nat.cnt * 100) + '% מהתצפיות' : '&nbsp;') + '</div></div>');
   h += '<div class="ledger" style="--n:4">' + cells.join('') + '</div>';

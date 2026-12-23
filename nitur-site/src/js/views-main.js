@@ -104,7 +104,7 @@ VIEWS.home = function () {
   cells.push('<div class="cell"><div class="k">ממוצע ציונים</div><div class="v">' + f1(nat.avg) + '</div><div class="f' + (dlt === null ? '' : (dlt < 0 ? ' bad' : (dlt > 0 ? ' good' : ''))) + '">' +
     (dlt === null ? 'מתוך 100' : (sg(dlt) + ' לעומת החודש הקודם')) + '</div></div>');
   cells.push('<button type="button" class="cell" data-act="listFilter" data-st="low"><div class="k">ציונים מתחת ל-' + cfg.low + '</div><div class="v">' + nat.low + '</div><div class="f">' + (nat.cnt ? Math.round(nat.low / nat.cnt * 100) + '% מהתצפיות' : '&nbsp;') + '</div></button>');
-  cells.push('<button type="button" class="cell" data-act="go" data-v="mash"><div class="k">מש"קיות שנצפו</div><div class="v">' + nat.mash + '</div><div class="f">לרשימת המש"קיות</div></button>');
+  cells.push('<button type="button" class="cell" data-act="go" data-v="mash"><div class="k">מש"קיות שנצפו</div><div class="v">' + (X.universe.length ? X.seenUni : nat.mash) + '</div><div class="f">לרשימת המש"קיות</div></button>');
   var ledger = '<div class="ledger" style="--n:' + cells.length + '">' + cells.join('') + '</div>';
 
   // מגמה: גרף אחד, עם מעבר בין ממוצע לכמות
@@ -324,11 +324,13 @@ function loadDetail(r) {
   call('apiObservation', Number(r), fpOf(o)).then(function (full) {
     delete DETAIL['_' + r];
     DETAIL[r] = full.x;
-    if (((ST.view === 'obs' || ST.view === 'talk') && String(ST.p.r) === String(r)) || (ST.view === 'form' && FORM && String(FORM.prevR) === String(r))) render();
+    if ((ST.view === 'obs' || ST.view === 'talk') && String(ST.p.r) === String(r)) render();
+    else if (ST.view === 'form' && FORM && String(FORM.prevR) === String(r)) prevUpd();
   }).catch(function (e) {
     delete DETAIL['_' + r];
     DETAIL[r] = { err: cleanErr(e), details: [] };
-    if ((ST.view === 'obs' && String(ST.p.r) === String(r)) || (ST.view === 'form' && FORM && String(FORM.prevR) === String(r))) render();
+    if (ST.view === 'obs' && String(ST.p.r) === String(r)) render();
+    else if (ST.view === 'form' && FORM && String(FORM.prevR) === String(r)) prevUpd();
   });
 }
 VIEWS.obs = function () {

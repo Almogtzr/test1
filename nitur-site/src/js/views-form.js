@@ -57,7 +57,7 @@ function formInit() {
       call('apiObservation', o.r, FORM.fp).then(function (full) {
         DETAIL[o.r] = full.x;
         if (FORM && FORM.key === key) { fillTexts(full.x); restore(); FORM.loading = false; if (ST.view === 'form') render(); }
-      }).catch(function (e) { if (FORM && FORM.key === key) { FORM.loading = false; FORM.loadErr = cleanErr(e); if (ST.view === 'form') render(); } });
+      }).catch(function (e) { if (FORM && FORM.key === key) { FORM.loading = false; if (loc && loc.row === o.r && loc.dirty) { FORM.v = loc.v || null; restore(); } else FORM.loadErr = cleanErr(e); if (ST.view === 'form') render(); } });
     }
   } else {
     FORM.isNew = true;
@@ -133,7 +133,7 @@ var _draftT = null, _srvT = null, _leaveP = null;   // _leaveP: שמירה של 
 var SAVE_IDLE = window.__SAVE_IDLE_MS || 3000, SAVE_MAX = window.__SAVE_MAX_MS || 20000;
 function draftWrite(F) {
   F = F || FORM;
-  if (!F || F.saved) return;
+  if (!F || F.saved || F.loading || F.loadErr) return;   // בלי הטקסטים הקיימים אין מה לשמור
   lsSet(DRAFT_KEY, { f: F.f, row: F.row, fp: F.fp, v: F.v, t: Date.now(), dirty: !!F.dirty, done: !!F.wasDone });
   if (F === FORM) hereSave();
 }
@@ -175,7 +175,9 @@ function formLeaveAsk(view, p, o) {
 }
 /* איפה הייתי: אם הדף מתרענן באמצע תצפית, חוזרים ישר אליה ולאותו מקום בדף */
 var HERE_KEY = 'nitur_inform', HERE_HOURS = 12, _hereT = null;
+var _hereLock = 0;   // בזמן סגירת הדף הפריסה עלולה לזוז; המיקום שנשמר ברגע הסגירה הוא הנכון
 function hereSave() {
+  if (Date.now() < _hereLock) return;
   if (ST.view !== 'form' || !FORM || FORM.saved || FORM.gone) return;
   lsSet(HERE_KEY, { r: FORM.row || null, n: (!FORM.row && ST.p.n) || '', y: Math.round(window.scrollY || 0), t: Date.now() });
 }
@@ -207,7 +209,7 @@ function hereGo(t) {
   render();
   try { google.script.history.replace({ v: 'form', p: ST.p }); } catch (e) {}
   var y = t.y || 0;
-  if (y) setTimeout(function () { window.scrollTo(0, y); }, 60);
+  if (y) (function sc(n) { setTimeout(function () { if (FORM && FORM.loading && n) sc(n - 1); else window.scrollTo(0, y); }, 60); })(300);
   toast('חזרת לתצפית — מאותה נקודה');
 }
 function formLeave() {
@@ -225,7 +227,7 @@ function formLeave() {
 window.addEventListener('beforeunload', function (ev) {
   if (ST.view !== 'form' || !formHasWork(FORM)) return;
   if (FORM.dirty) draftWrite();
-  hereSave();
+  hereSave(); _hereLock = Date.now() + 1500;
   ev.preventDefault(); ev.returnValue = '';
   return '';
 });
@@ -265,8 +267,9 @@ VIEWS.form = function () {
       (d.row && !d.dirty ? ' · שמורה ב"הטיוטות שלי"' : ' · שמורה במכשיר הזה') +
       '<div class="row-btns"><button type="button" class="btn sm pri" data-act="draftUse">המשך ממנה</button><button type="button" class="btn sm" data-act="draftDrop">התחל תצפית חדשה</button></div></div></div>';
   }
-  if (FORM.loading) h += '<div class="callout"><div class="x">טוען את המשוב המילולי של התצפית…</div></div>';
-  if (FORM.loadErr) h += '<div class="callout bad"><div class="x"><b>המשוב המילולי לא נטען</b><br>' + esc(FORM.loadErr) + '<br>אם תשמור עכשיו, הטקסטים הקיימים יוחלפו בריקים.</div></div>';
+  // עד שהטקסטים הקיימים מגיעים אין טופס: אחרת שמירה הייתה מחליפה אותם בריקים
+  if (FORM.loading) return h + '<div class="sheet"><div class="bd">' + skel('text', 'טוען את התצפית…') + '</div></div></div>';
+  if (FORM.loadErr) return h + '<div class="sheet"><div class="empty"><b>התצפית לא נטענה</b>' + esc(FORM.loadErr) + '<br>מה שכתוב בה שמור. נסה לטעון שוב.<br><button type="button" class="btn pri" data-act="fReload">' + ic('refresh') + 'טען שוב</button></div></div></div>';
 
   /* 1 — מי נצפתה */
   var res = resolveLocal(f.mashakit, f.rashut);
@@ -530,8 +533,9 @@ ACT.pkObserver = function () {
     .then(function (v) { if (v === null) return; FORM.f.observer = v; delete FORM.miss.observer; formTouch(); render(); });
 };
 
+ACT.fReload = function () { FORM = null; render(); };
 ACT.fSave = function (el) {
-  if (FORM.saving || FORM.loading) return;
+  if (FORM.saving || FORM.loading || FORM.loadErr) return;
   var finish = el.dataset.fin === '1', f = FORM.f, miss = {};
   if (!f.mashakit) miss.mashakit = 1;
   if (!f.date) miss.date = 1;
@@ -608,9 +612,10 @@ function formSend(finish, force) {
     lsDel(DRAFT_KEY);
     FORM.saved = true;
     recompute();
-    ST.done = finish && o.dn && !FORM.wasDone ? o.r : null;
+    var first = !FORM.wasDone;
+    ST.done = finish && o.dn && first ? o.r : null;
     go('obs', { r: o.r });
-    toast(o.dn ? (res.isNew || !payload.row ? 'התצפית נשמרה והסתיימה' : 'השינויים נשמרו') : 'הטיוטה נשמרה');
+    toast(o.dn ? (first ? 'התצפית הוגשה' : 'השינויים נשמרו') : 'הטיוטה נשמרה');
   }).catch(function (e) {
     FORM.saving = false;
     $$('.savebar .btn').forEach(function (b) { b.disabled = false; });
@@ -636,16 +641,8 @@ function prevScore(i) {
   var p = FORM && prevObs(FORM.f);
   return p && typeof p.c[i] === 'number' ? p.c[i] : null;
 }
-function followPanel(f) {
-  var p = prevObs(f);
-  if (!p) { FORM.focus = []; return ''; }
-  var x = DETAIL[p.r];
-  if (!x) { FORM.prevR = p.r; loadDetail(p.r); }
-  var focus = focusCrit(f.mashakit);
-  FORM.focus = focus.map(function (x) { return x.i; });
-  var h = '<div class="sheet follow focus"><div class="hd"><h2>🎯 מה לבדוק היום</h2>' +
-    '<span class="note">לפי התצפית הקודמת: ' + fmtD(p.d) + ' · ' + esc(ago(p.d)) + (p.ob ? ' · ' + esc(p.ob) : '') + '</span><span class="sp"></span>' +
-    scHtml(p.s, { miss: p.sm }) + '</div><div class="bd">';
+function prevHtml(x, focus) {
+  var h = '';
   if (!x) h += skel('para', 'טוען את המשוב מהתצפית הקודמת…');
   else if (x.err) h += '<div class="muted">' + esc(x.err) + '</div>';
   else {
@@ -658,6 +655,23 @@ function followPanel(f) {
     if (imp) h += '<details class="fc-imp"' + (goals ? '' : ' open') + '><summary>נקודות לשיפור מהתצפית הקודמת</summary><div class="txt">' + esc(imp) + '</div></details>';
     if (!imp && !goals && !focus.length) h += '<div class="muted">בתצפית הקודמת לא נכתבו נקודות לשיפור או יעדים.</div>';
   }
+  return h;
+}
+/* המשוב הקודם הגיע מהשרת: מעדכנים רק את החלק שלו. ציור של כל הטופס היה זורק את הסמן באמצע הקלדה */
+function prevUpd() {
+  var el = document.getElementById('fPrev');
+  if (el && FORM) el.innerHTML = prevHtml(DETAIL[FORM.prevR], focusCrit(FORM.f.mashakit));
+}
+function followPanel(f) {
+  var p = prevObs(f);
+  if (!p) { FORM.focus = []; return ''; }
+  var x = DETAIL[p.r];
+  if (!x) { FORM.prevR = p.r; loadDetail(p.r); }
+  var focus = focusCrit(f.mashakit);
+  FORM.focus = focus.map(function (x) { return x.i; });
+  var h = '<div class="sheet follow focus"><div class="hd"><h2>🎯 מה לבדוק היום</h2>' +
+    '<span class="note">לפי התצפית הקודמת: ' + fmtD(p.d) + ' · ' + esc(ago(p.d)) + (p.ob ? ' · ' + esc(p.ob) : '') + '</span><span class="sp"></span>' +
+    scHtml(p.s, { miss: p.sm }) + '</div><div class="bd"><div id="fPrev">' + prevHtml(x, focus) + '</div>';
   h += '<div class="fld" style="margin-top:12px"><span class="lb">בסוף השיעור: האם ניכר שיפור בנקודות האלה?</span><div class="seg" role="group">' +
     D.cfg.follow.map(function (v) { return '<button type="button" class="' + (f.follow === v ? 'on' : '') + '" data-act="fSeg" data-k="follow" data-val="' + esc(v) + '" aria-pressed="' + (f.follow === v) + '">' + esc(v) + '</button>'; }).join('') +
     '</div></div>' +
@@ -869,7 +883,7 @@ function autoStatus() {
 }
 function autoSave(Fx) {
   var F = Fx || FORM;
-  if (!F || !F.dirty || F.saving || F.loading || F.saved || F.autoBusy || !canAutoSave(F)) return null;
+  if (!F || !F.dirty || F.saving || F.loading || F.loadErr || F.saved || F.autoBusy || !canAutoSave(F)) return null;
   if (!Fx && ST.view !== 'form') return null;
   var ver = F.ver;
   F.autoBusy = true;

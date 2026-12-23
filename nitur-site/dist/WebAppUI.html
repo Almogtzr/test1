@@ -1218,6 +1218,35 @@ button.cd:hover{outline:2px solid var(--g-cyan-ink);outline-offset:1px}
   .sum-t{font-size:12px}.sum-c{padding:3px 0;font-size:12.5px}.sum .chart svg{max-height:190px}.sum-o{font-size:11.5px}.sum-o th,.sum-o td{padding:3px 6px 3px 0}
 }
 
+/* ---------- 3.18: תיקונים מסבב הניסיון ---------- */
+/* כרטיס לא נמתח מעבר למסך בגלל טבלה או סרגל שבתוכו */
+.cols>*,.pair>*{min-width:0}
+.stack i{font-size:12px}
+.tabbar button{font-size:12px}
+.tabbar .dot{font-size:11px}
+.tabs .n{font-size:12px}
+.wk i{font-size:11.5px}
+/* מגע: שדה קטן מ-16px גורם לאייפון להגדיל את כל הדף, וכפתור נמוך קשה ללחיצה */
+@media(pointer:coarse){
+  .in,select.in,textarea.in,.bar .in,input[type=search],input[type=text],input[type=email],input[type=date]{font-size:16px}
+  .back{padding:9px 0;margin-block:-9px 1px}
+  .lnk{padding:9px 6px;margin:-9px -6px}
+  .rb-t{padding:9px 0}
+  .lst-i button{width:36px;height:36px}
+  .ohero .name,button.name{min-height:36px}
+}
+@media(max-width:600px){.map-cols .hd,.pair .hd{flex-wrap:wrap}}
+@media(max-width:400px){.thumb{gap:6px;padding-inline:8px}.thumb button{font-size:13px;gap:5px;padding-inline:4px}}
+@media(max-width:350px){.rub{padding-inline:8px}.rate{gap:3px}.rate button.na{flex-basis:46px;padding:0 1px}.rate button{min-width:32px}.thumb button svg{display:none}}
+/* טלפון לרוחב: בלי זה, הסרגלים הקבועים תופסים שלושה רבעים מהגובה */
+@media(max-height:480px) and (max-width:959px){
+  .topbar,.stepper{position:static}
+  .savebar{padding:5px 10px}
+  .savebar .gauge,.savebar .auto-st{display:none}
+  .savebar .s span{display:none}
+  .thumb{padding-block:4px}.thumb button{min-height:38px}
+}
+
 </style>
 </head>
 <body>
@@ -1254,7 +1283,7 @@ var ST = {
 };
 var ACT = {}, VIEWS = {}, CH = {}, INP = {};
 /* גרסת הממשק — חייבת להיות זהה ל-WEB.VERSION בשרת. BUILD נכתב בזמן הבנייה. */
-var UI_VERSION = '3.17', BUILD = '2026-12-23 (620275d)';
+var UI_VERSION = '3.18', BUILD = '2026-12-23 (3915109)';
 
 function $(s, el) { return (el || document).querySelector(s); }
 function $$(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }
@@ -1557,15 +1586,19 @@ function crCell(v) {
 }
 
 /* ---------- ניווט ---------- */
+/* מיקום הגלילה בכל מסך, כדי ש"חזרה" תחזיר לאותו מקום ולא לראש הרשימה */
+var _scr = {};
+function scrKey() { return ST.view + '|' + (ST.p.n || ST.p.r || '') + '|' + (ST.tab[ST.view] || ''); }
 function go(view, p, o) {
   if (_dlg) closeDlg(null);
   // יציאה מתצפית: קודם שואלים (התצפית נשמרת כטיוטה), ורק אז יוצאים
   if (ST.view === 'form' && view !== 'form' && !(o && o.force) && typeof formLeaveAsk === 'function' && formLeaveAsk(view, p, o)) return;
   if (ST.view === 'form' && view !== 'form' && typeof formLeave === 'function') formLeave();
+  _scr[scrKey()] = window.scrollY;
   ST.view = view; ST.p = p || {};
   render();
   enter(o && o.dir);
-  window.scrollTo(0, 0);
+  window.scrollTo(0, (o && (o.back || o.silent) && _scr[scrKey()]) || 0);
   var m = document.getElementById('main');
   if (m && !(o && o.keepFocus)) { try { m.focus({ preventScroll: true }); } catch (e) {} }
   if (!(o && o.silent)) {
@@ -1575,7 +1608,7 @@ function go(view, p, o) {
 ACT.go = function (el) {
   var p = {};
   Object.keys(el.dataset).forEach(function (k) { if (k !== 'act' && k !== 'v') p[k] = el.dataset[k]; });
-  go(el.dataset.v, p);
+  go(el.dataset.v, p, { back: el.classList.contains('back') });
 };
 
 function render() {
@@ -2448,7 +2481,7 @@ VIEWS.home = function () {
   cells.push('<div class="cell"><div class="k">ממוצע ציונים</div><div class="v">' + f1(nat.avg) + '</div><div class="f' + (dlt === null ? '' : (dlt < 0 ? ' bad' : (dlt > 0 ? ' good' : ''))) + '">' +
     (dlt === null ? 'מתוך 100' : (sg(dlt) + ' לעומת החודש הקודם')) + '</div></div>');
   cells.push('<button type="button" class="cell" data-act="listFilter" data-st="low"><div class="k">ציונים מתחת ל-' + cfg.low + '</div><div class="v">' + nat.low + '</div><div class="f">' + (nat.cnt ? Math.round(nat.low / nat.cnt * 100) + '% מהתצפיות' : '&nbsp;') + '</div></button>');
-  cells.push('<button type="button" class="cell" data-act="go" data-v="mash"><div class="k">מש"קיות שנצפו</div><div class="v">' + nat.mash + '</div><div class="f">לרשימת המש"קיות</div></button>');
+  cells.push('<button type="button" class="cell" data-act="go" data-v="mash"><div class="k">מש"קיות שנצפו</div><div class="v">' + (X.universe.length ? X.seenUni : nat.mash) + '</div><div class="f">לרשימת המש"קיות</div></button>');
   var ledger = '<div class="ledger" style="--n:' + cells.length + '">' + cells.join('') + '</div>';
 
   // מגמה: גרף אחד, עם מעבר בין ממוצע לכמות
@@ -2668,11 +2701,13 @@ function loadDetail(r) {
   call('apiObservation', Number(r), fpOf(o)).then(function (full) {
     delete DETAIL['_' + r];
     DETAIL[r] = full.x;
-    if (((ST.view === 'obs' || ST.view === 'talk') && String(ST.p.r) === String(r)) || (ST.view === 'form' && FORM && String(FORM.prevR) === String(r))) render();
+    if ((ST.view === 'obs' || ST.view === 'talk') && String(ST.p.r) === String(r)) render();
+    else if (ST.view === 'form' && FORM && String(FORM.prevR) === String(r)) prevUpd();
   }).catch(function (e) {
     delete DETAIL['_' + r];
     DETAIL[r] = { err: cleanErr(e), details: [] };
-    if ((ST.view === 'obs' && String(ST.p.r) === String(r)) || (ST.view === 'form' && FORM && String(FORM.prevR) === String(r))) render();
+    if (ST.view === 'obs' && String(ST.p.r) === String(r)) render();
+    else if (ST.view === 'form' && FORM && String(FORM.prevR) === String(r)) prevUpd();
   });
 }
 VIEWS.obs = function () {
@@ -3004,7 +3039,7 @@ function formInit() {
       call('apiObservation', o.r, FORM.fp).then(function (full) {
         DETAIL[o.r] = full.x;
         if (FORM && FORM.key === key) { fillTexts(full.x); restore(); FORM.loading = false; if (ST.view === 'form') render(); }
-      }).catch(function (e) { if (FORM && FORM.key === key) { FORM.loading = false; FORM.loadErr = cleanErr(e); if (ST.view === 'form') render(); } });
+      }).catch(function (e) { if (FORM && FORM.key === key) { FORM.loading = false; if (loc && loc.row === o.r && loc.dirty) { FORM.v = loc.v || null; restore(); } else FORM.loadErr = cleanErr(e); if (ST.view === 'form') render(); } });
     }
   } else {
     FORM.isNew = true;
@@ -3080,7 +3115,7 @@ var _draftT = null, _srvT = null, _leaveP = null;   // _leaveP: שמירה של 
 var SAVE_IDLE = window.__SAVE_IDLE_MS || 3000, SAVE_MAX = window.__SAVE_MAX_MS || 20000;
 function draftWrite(F) {
   F = F || FORM;
-  if (!F || F.saved) return;
+  if (!F || F.saved || F.loading || F.loadErr) return;   // בלי הטקסטים הקיימים אין מה לשמור
   lsSet(DRAFT_KEY, { f: F.f, row: F.row, fp: F.fp, v: F.v, t: Date.now(), dirty: !!F.dirty, done: !!F.wasDone });
   if (F === FORM) hereSave();
 }
@@ -3122,7 +3157,9 @@ function formLeaveAsk(view, p, o) {
 }
 /* איפה הייתי: אם הדף מתרענן באמצע תצפית, חוזרים ישר אליה ולאותו מקום בדף */
 var HERE_KEY = 'nitur_inform', HERE_HOURS = 12, _hereT = null;
+var _hereLock = 0;   // בזמן סגירת הדף הפריסה עלולה לזוז; המיקום שנשמר ברגע הסגירה הוא הנכון
 function hereSave() {
+  if (Date.now() < _hereLock) return;
   if (ST.view !== 'form' || !FORM || FORM.saved || FORM.gone) return;
   lsSet(HERE_KEY, { r: FORM.row || null, n: (!FORM.row && ST.p.n) || '', y: Math.round(window.scrollY || 0), t: Date.now() });
 }
@@ -3154,7 +3191,7 @@ function hereGo(t) {
   render();
   try { google.script.history.replace({ v: 'form', p: ST.p }); } catch (e) {}
   var y = t.y || 0;
-  if (y) setTimeout(function () { window.scrollTo(0, y); }, 60);
+  if (y) (function sc(n) { setTimeout(function () { if (FORM && FORM.loading && n) sc(n - 1); else window.scrollTo(0, y); }, 60); })(300);
   toast('חזרת לתצפית — מאותה נקודה');
 }
 function formLeave() {
@@ -3172,7 +3209,7 @@ function formLeave() {
 window.addEventListener('beforeunload', function (ev) {
   if (ST.view !== 'form' || !formHasWork(FORM)) return;
   if (FORM.dirty) draftWrite();
-  hereSave();
+  hereSave(); _hereLock = Date.now() + 1500;
   ev.preventDefault(); ev.returnValue = '';
   return '';
 });
@@ -3212,8 +3249,9 @@ VIEWS.form = function () {
       (d.row && !d.dirty ? ' · שמורה ב"הטיוטות שלי"' : ' · שמורה במכשיר הזה') +
       '<div class="row-btns"><button type="button" class="btn sm pri" data-act="draftUse">המשך ממנה</button><button type="button" class="btn sm" data-act="draftDrop">התחל תצפית חדשה</button></div></div></div>';
   }
-  if (FORM.loading) h += '<div class="callout"><div class="x">טוען את המשוב המילולי של התצפית…</div></div>';
-  if (FORM.loadErr) h += '<div class="callout bad"><div class="x"><b>המשוב המילולי לא נטען</b><br>' + esc(FORM.loadErr) + '<br>אם תשמור עכשיו, הטקסטים הקיימים יוחלפו בריקים.</div></div>';
+  // עד שהטקסטים הקיימים מגיעים אין טופס: אחרת שמירה הייתה מחליפה אותם בריקים
+  if (FORM.loading) return h + '<div class="sheet"><div class="bd">' + skel('text', 'טוען את התצפית…') + '</div></div></div>';
+  if (FORM.loadErr) return h + '<div class="sheet"><div class="empty"><b>התצפית לא נטענה</b>' + esc(FORM.loadErr) + '<br>מה שכתוב בה שמור. נסה לטעון שוב.<br><button type="button" class="btn pri" data-act="fReload">' + ic('refresh') + 'טען שוב</button></div></div></div>';
 
   /* 1 — מי נצפתה */
   var res = resolveLocal(f.mashakit, f.rashut);
@@ -3477,8 +3515,9 @@ ACT.pkObserver = function () {
     .then(function (v) { if (v === null) return; FORM.f.observer = v; delete FORM.miss.observer; formTouch(); render(); });
 };
 
+ACT.fReload = function () { FORM = null; render(); };
 ACT.fSave = function (el) {
-  if (FORM.saving || FORM.loading) return;
+  if (FORM.saving || FORM.loading || FORM.loadErr) return;
   var finish = el.dataset.fin === '1', f = FORM.f, miss = {};
   if (!f.mashakit) miss.mashakit = 1;
   if (!f.date) miss.date = 1;
@@ -3555,9 +3594,10 @@ function formSend(finish, force) {
     lsDel(DRAFT_KEY);
     FORM.saved = true;
     recompute();
-    ST.done = finish && o.dn && !FORM.wasDone ? o.r : null;
+    var first = !FORM.wasDone;
+    ST.done = finish && o.dn && first ? o.r : null;
     go('obs', { r: o.r });
-    toast(o.dn ? (res.isNew || !payload.row ? 'התצפית נשמרה והסתיימה' : 'השינויים נשמרו') : 'הטיוטה נשמרה');
+    toast(o.dn ? (first ? 'התצפית הוגשה' : 'השינויים נשמרו') : 'הטיוטה נשמרה');
   }).catch(function (e) {
     FORM.saving = false;
     $$('.savebar .btn').forEach(function (b) { b.disabled = false; });
@@ -3583,16 +3623,8 @@ function prevScore(i) {
   var p = FORM && prevObs(FORM.f);
   return p && typeof p.c[i] === 'number' ? p.c[i] : null;
 }
-function followPanel(f) {
-  var p = prevObs(f);
-  if (!p) { FORM.focus = []; return ''; }
-  var x = DETAIL[p.r];
-  if (!x) { FORM.prevR = p.r; loadDetail(p.r); }
-  var focus = focusCrit(f.mashakit);
-  FORM.focus = focus.map(function (x) { return x.i; });
-  var h = '<div class="sheet follow focus"><div class="hd"><h2>🎯 מה לבדוק היום</h2>' +
-    '<span class="note">לפי התצפית הקודמת: ' + fmtD(p.d) + ' · ' + esc(ago(p.d)) + (p.ob ? ' · ' + esc(p.ob) : '') + '</span><span class="sp"></span>' +
-    scHtml(p.s, { miss: p.sm }) + '</div><div class="bd">';
+function prevHtml(x, focus) {
+  var h = '';
   if (!x) h += skel('para', 'טוען את המשוב מהתצפית הקודמת…');
   else if (x.err) h += '<div class="muted">' + esc(x.err) + '</div>';
   else {
@@ -3605,6 +3637,23 @@ function followPanel(f) {
     if (imp) h += '<details class="fc-imp"' + (goals ? '' : ' open') + '><summary>נקודות לשיפור מהתצפית הקודמת</summary><div class="txt">' + esc(imp) + '</div></details>';
     if (!imp && !goals && !focus.length) h += '<div class="muted">בתצפית הקודמת לא נכתבו נקודות לשיפור או יעדים.</div>';
   }
+  return h;
+}
+/* המשוב הקודם הגיע מהשרת: מעדכנים רק את החלק שלו. ציור של כל הטופס היה זורק את הסמן באמצע הקלדה */
+function prevUpd() {
+  var el = document.getElementById('fPrev');
+  if (el && FORM) el.innerHTML = prevHtml(DETAIL[FORM.prevR], focusCrit(FORM.f.mashakit));
+}
+function followPanel(f) {
+  var p = prevObs(f);
+  if (!p) { FORM.focus = []; return ''; }
+  var x = DETAIL[p.r];
+  if (!x) { FORM.prevR = p.r; loadDetail(p.r); }
+  var focus = focusCrit(f.mashakit);
+  FORM.focus = focus.map(function (x) { return x.i; });
+  var h = '<div class="sheet follow focus"><div class="hd"><h2>🎯 מה לבדוק היום</h2>' +
+    '<span class="note">לפי התצפית הקודמת: ' + fmtD(p.d) + ' · ' + esc(ago(p.d)) + (p.ob ? ' · ' + esc(p.ob) : '') + '</span><span class="sp"></span>' +
+    scHtml(p.s, { miss: p.sm }) + '</div><div class="bd"><div id="fPrev">' + prevHtml(x, focus) + '</div>';
   h += '<div class="fld" style="margin-top:12px"><span class="lb">בסוף השיעור: האם ניכר שיפור בנקודות האלה?</span><div class="seg" role="group">' +
     D.cfg.follow.map(function (v) { return '<button type="button" class="' + (f.follow === v ? 'on' : '') + '" data-act="fSeg" data-k="follow" data-val="' + esc(v) + '" aria-pressed="' + (f.follow === v) + '">' + esc(v) + '</button>'; }).join('') +
     '</div></div>' +
@@ -3816,7 +3865,7 @@ function autoStatus() {
 }
 function autoSave(Fx) {
   var F = Fx || FORM;
-  if (!F || !F.dirty || F.saving || F.loading || F.saved || F.autoBusy || !canAutoSave(F)) return null;
+  if (!F || !F.dirty || F.saving || F.loading || F.loadErr || F.saved || F.autoBusy || !canAutoSave(F)) return null;
   if (!Fx && ST.view !== 'form') return null;
   var ver = F.ver;
   F.autoBusy = true;
@@ -4155,7 +4204,7 @@ REP.nat = function () {
   var cfg = D.cfg, nat = X.nat, mon = monthly(X.valid), h = '';
   var cells = [];
   cells.push('<div class="cell"><div class="k">תצפיות</div><div class="v">' + nat.n + '</div><div class="f">' + esc(X.sem) + ': ' + X.valid.filter(function (o) { return semOf(o.d) === X.sem; }).length + '</div></div>');
-  cells.push('<div class="cell"><div class="k">מש"קיות שנצפו</div><div class="v">' + (X.universe.length ? X.seenUni + '<small> מתוך ' + X.universe.length + '</small>' : nat.mash) + '</div><div class="f">' + (X.universe.length ? 'כיסוי ' + Math.round(X.seenUni / X.universe.length * 100) + '%' : '&nbsp;') + '</div></div>');
+  cells.push('<div class="cell"><div class="k">מש"קיות שנצפו</div><div class="v">' + (X.universe.length ? X.seenUni + '<small> מתוך ' + X.universe.length + '</small>' : nat.mash) + '</div><div class="f">' + (X.universe.length ? 'כיסוי ' + Math.round(X.seenUni / X.universe.length * 100) + '%' + (nat.mash > X.seenUni ? ', ועוד ' + (nat.mash - X.seenUni === 1 ? 'אחת שאינה' : (nat.mash - X.seenUni) + ' שאינן') + ' בשיוך' : '') : '&nbsp;') + '</div></div>');
   cells.push('<div class="cell"><div class="k">ממוצע ציונים</div><div class="v">' + f1(nat.avg) + '</div><div class="f">' + nat.cnt + ' תצפיות עם ציון</div></div>');
   cells.push('<div class="cell"><div class="k">ציונים מתחת ל-' + cfg.low + '</div><div class="v">' + nat.low + '</div><div class="f">' + (nat.cnt ? Math.round(nat.low / nat.cnt * 100) + '% מהתצפיות' : '&nbsp;') + '</div></div>');
   h += '<div class="ledger" style="--n:4">' + cells.join('') + '</div>';

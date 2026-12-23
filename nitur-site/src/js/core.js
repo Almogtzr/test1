@@ -16,7 +16,7 @@ var ST = {
 };
 var ACT = {}, VIEWS = {}, CH = {}, INP = {};
 /* גרסת הממשק — חייבת להיות זהה ל-WEB.VERSION בשרת. BUILD נכתב בזמן הבנייה. */
-var UI_VERSION = '3.17', BUILD = '%%BUILD%%';
+var UI_VERSION = '3.18', BUILD = '%%BUILD%%';
 
 function $(s, el) { return (el || document).querySelector(s); }
 function $$(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }
@@ -319,15 +319,19 @@ function crCell(v) {
 }
 
 /* ---------- ניווט ---------- */
+/* מיקום הגלילה בכל מסך, כדי ש"חזרה" תחזיר לאותו מקום ולא לראש הרשימה */
+var _scr = {};
+function scrKey() { return ST.view + '|' + (ST.p.n || ST.p.r || '') + '|' + (ST.tab[ST.view] || ''); }
 function go(view, p, o) {
   if (_dlg) closeDlg(null);
   // יציאה מתצפית: קודם שואלים (התצפית נשמרת כטיוטה), ורק אז יוצאים
   if (ST.view === 'form' && view !== 'form' && !(o && o.force) && typeof formLeaveAsk === 'function' && formLeaveAsk(view, p, o)) return;
   if (ST.view === 'form' && view !== 'form' && typeof formLeave === 'function') formLeave();
+  _scr[scrKey()] = window.scrollY;
   ST.view = view; ST.p = p || {};
   render();
   enter(o && o.dir);
-  window.scrollTo(0, 0);
+  window.scrollTo(0, (o && (o.back || o.silent) && _scr[scrKey()]) || 0);
   var m = document.getElementById('main');
   if (m && !(o && o.keepFocus)) { try { m.focus({ preventScroll: true }); } catch (e) {} }
   if (!(o && o.silent)) {
@@ -337,7 +341,7 @@ function go(view, p, o) {
 ACT.go = function (el) {
   var p = {};
   Object.keys(el.dataset).forEach(function (k) { if (k !== 'act' && k !== 'v') p[k] = el.dataset[k]; });
-  go(el.dataset.v, p);
+  go(el.dataset.v, p, { back: el.classList.contains('back') });
 };
 
 function render() {

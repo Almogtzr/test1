@@ -161,7 +161,54 @@ const PHONE = { viewport: { width: 390, height: 844 }, touch: true };
     await q.evaluate(() => { window.__LAG = 1200; const o = X.valid.filter(o => o.dn)[0]; go('obs', { r: o.r }); }); ok(await q.locator('.skel[role="status"]').count() >= 1, 'בזמן טעינה: צורת התוכן'); await q.waitForTimeout(1600); ok(await q.locator('.skel').count() === 0, 'והתוכן מחליף אותה');
     errs.push(...m.errors); await m.ctx.close();
   };
-  const res = await Promise.allSettled([wide(), phone(), other()]);
+  /* 3.18: מה שנמצא בסבב הניסיון */
+  const rough = async () => {
+    const T3 = build(), S3 = srv(T3), real = S3.call.bind(S3), cells = T3.wb.getSheetByName('ניטור תצפיות').cells;
+    let bad = false; S3.call = (e, f, a) => { if (f === 'apiObservation' && bad) throw new Error('תקלה זמנית בקריאה.'); return real(e, f, a); };
+    const init = () => { window.__SAVE_IDLE_MS = 300; window.__SAVE_MAX_MS = 900; };
+    const s = await open({ browser, T: T3, S: S3, ...PHONE, init }), p = s.page; await settle(p);
+    const saved = () => p.waitForFunction(() => ST.view === 'obs', null, { timeout: 8000 });
+    sec('3.18: עריכה ראשונה, טעינה שנכשלה, חזרה לאותו מקום');
+    const r = await p.evaluate(() => X.valid.find(o => o.dn && o.s !== null).r);
+    await p.evaluate(r => go('form', { r }), r); await settle(p); await p.waitForFunction(() => FORM && !FORM.loading);
+    await p.fill('#fPers', 'עריכה ראשונה'); await p.tap('.savebar .pri'); await saved();
+    ok(cells[r - 1].includes('עריכה ראשונה'), 'עריכה ראשונה בגיליון שעמודות האתר עוד לא בו: נשמרת, בלי "מישהו אחר שמר"');
+    ok((await p.innerText('.toasts')).includes('השינויים נשמרו'), 'עריכה: "השינויים נשמרו"');
+
+    const d = cells.findIndex((x, i) => i > 4 && x[2] && x[38] === false) + 1; cells[d - 1][32] = 'טקסט קיים בטיוטה'; bad = true;
+    await p.evaluate(d => { DETAIL = {}; go('form', { r: d }); }, d); await settle(p); await p.waitForFunction(() => FORM && !FORM.loading);
+    ok(await p.locator('[data-act="fReload"]').count() === 1 && await p.locator('.savebar').count() === 0, 'טעינה שנכשלה: כפתור "טען שוב", בלי טופס ריק');
+    await p.evaluate(() => { FORM.f.klass = "ז'9"; formTouch(); }); await p.waitForTimeout(1300);
+    ok(cells[d - 1][32] === 'טקסט קיים בטיוטה', 'הטקסט שבגיליון לא נמחק בשמירה האוטומטית');
+    bad = false; await p.tap('[data-act="fReload"]'); await settle(p); await p.waitForFunction(() => FORM && !FORM.loading);
+    ok(await p.inputValue('#fKeep') === 'טקסט קיים בטיוטה', '"טען שוב" מביא את הטקסט');
+
+    await p.evaluate(() => { FORM.saved = true; ST.list.st = 'low'; go('list', {}, { force: true }); }); await settle(p);
+    await p.evaluate(() => window.scrollTo(0, 900)); await p.waitForTimeout(80); const y = await p.evaluate(() => scrollY);
+    await p.evaluate(() => [...document.querySelectorAll('#main .li')].find(e => e.getBoundingClientRect().top > 150).click()); await settle(p);
+    ok(await p.evaluate(() => scrollY) === 0, 'תצפית נפתחת מלמעלה');
+    await p.tap('.back'); await settle(p);
+    ok(y > 300 && Math.abs(await p.evaluate(() => scrollY) - y) < 50, 'חזרה לרשימה מאותו מקום');
+
+    sec('3.18: הקלדה בזמן שהמשוב הקודם נטען');
+    await p.evaluate(() => { DETAIL = {}; go('form'); }); await settle(p);
+    await p.evaluate(() => { window.__LAG = 900; formSetMash(X.universe.find(n => X.ms[n].total >= 2)); render(); });
+    ok(await p.locator('#fPrev .skel').count() === 1, 'המשוב הקודם עוד נטען');
+    await p.focus('#fKeep'); await p.keyboard.type('פתחה את השיעור בשאלה, והכיתה הקשיבה', { delay: 45 });
+    await p.waitForFunction(() => !document.querySelector('#fPrev .skel'), null, { timeout: 5000 }); await p.keyboard.type(' עד הסוף');
+    ok(await p.evaluate(() => $('#fKeep').value === 'פתחה את השיעור בשאלה, והכיתה הקשיבה עד הסוף' && document.activeElement.id === 'fKeep' && FORM.f.keep === $('#fKeep').value), 'המשוב הקודם הופיע באמצע ההקלדה, והסמן לא זז');
+    await p.evaluate(() => { window.__LAG = 0; FORM.saved = true; });
+
+    sec('3.18: מסכים קטנים');
+    await p.evaluate(() => { go('home', {}, { force: true }); go('form'); }); await settle(p);
+    ok(await p.evaluate(() => [...document.querySelectorAll('#main input:not([type=checkbox]):not([type=radio]),#main select,#main textarea')].every(e => parseFloat(getComputedStyle(e).fontSize) >= 16)), 'כל השדות 16px ומעלה, ולכן אייפון לא מגדיל את הדף');
+    for (const [w, h, t] of [[320, 568, 'mad'], [320, 568, 'map'], [344, 882, 'mad'], [1536, 730, 'boost']]) {
+      await p.setViewportSize({ width: w, height: h }); await p.evaluate(t => { ST.tab.rep = t; go('rep'); }, t); await settle(p); await p.waitForTimeout(200);
+      ok(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'בלי גלישה לצד: ' + t + ' ב-' + w);
+    }
+    errs.push(...s.errors); await s.ctx.close();
+  };
+  const res = await Promise.allSettled([wide(), phone(), other(), rough()]);
   res.forEach(r => { if (r.status === 'rejected') ok(false, 'CRASHED: ' + r.reason.stack.split('\n').slice(0, 6).join('\n')); });
   await browser.close();
   ok(!errs.length, 'אין שגיאות JavaScript: ' + errs.slice(0, 3).join(' || '));
