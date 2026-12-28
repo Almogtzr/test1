@@ -3145,12 +3145,14 @@ function alert_(title, msg) {
  * כפתור הדוגמה. שתי השורות הראשונות שיש בהן נוסחה, עם אישור.
  */
 function pasteLookupValuesSample() {
+  if (!guard_()) return;
   return pasteRun_({ limit: Number(CFG.PASTE_SAMPLE_ROWS || 2), confirm: true });
 }
 
 
 /** הדבקה על כל השורות, מהתפריט. */
 function pasteLookupValues() {
+  if (!guard_()) return;
   return pasteRun_({});
 }
 
@@ -3159,6 +3161,7 @@ function pasteLookupValues() {
  * השלב בתוך ההרצה היומית. עובד פעם בשבוע ויוצא בשאר הימים.
  */
 function pasteLookupValuesWeekly() {
+  if (!guard_()) return;
   const props = PropertiesService.getDocumentProperties();
   const KEY = 'LAST_PASTE_VALUES';
   const last = Number(props.getProperty(KEY) || 0);
@@ -3385,6 +3388,7 @@ function syncSchoolValidation() {
 
 
 function goToNextFreeRow() {
+  if (!hasUi_() && !W_TRUSTED) return;
   clearObsCache_();
   const ss = SpreadsheetApp.getActive();
   const sh = ss.getSheetByName(CFG.SRC);
@@ -4341,8 +4345,8 @@ function buildNationalTrend() {
    (או מעדכנת אותה), כך שנשמרת היסטוריה להשוואה בין חודשים.
    ============================================================================ */
 
-function buildMonthlySnapshot() {
-  if (!guard_()) return;
+function buildMonthlySnapshot(e) {
+  if (!guard_(e)) return;
   const ss = SpreadsheetApp.getActive();
   const o = getObservations_();
   const c = o.c;
@@ -6136,6 +6140,7 @@ function buildRiskSheet() {
    ============================================================================ */
 
 function buildMashakitCard() {
+  if (!guard_()) return;
   const ss = SpreadsheetApp.getActive();
 
   const names = {};
@@ -6406,6 +6411,7 @@ function renderMashakitCard_(name) {
 
 
 function refreshMashakitCard() {
+  if (!hasUi_() && !W_TRUSTED) return;
   const ss = SpreadsheetApp.getActive();
   const sh = ss.getSheetByName(CFG.CARD_SHEET);
   if (!sh) { ss.toast('הכרטיס לא נבנה — הרץ "בנה כרטיס מש"קית"'); return; }
@@ -7515,8 +7521,8 @@ function beautifyAllSheets() {
    פרק 20 — תחזוקה והגנה
    ============================================================================ */
 
-function topUpRowPool() {
-  if (!guard_()) return;
+function topUpRowPool(e) {
+  if (!guard_(e)) return;
   clearObsCache_();
   const MIN_FREE = 300, BATCH = 500;
   const sh = SpreadsheetApp.getActive().getSheetByName(CFG.SRC);
@@ -7907,7 +7913,7 @@ function linkTile_(sh, row, col, span, name, gid, bg) {
    ============================================================================ */
 
 function onEditInstalled(e) {
-  if (!e || !e.range) return;
+  if (!e || !e.range || typeof e.range.getSheet !== 'function') return;
 
   // שינוי רשות מנקה את בית הספר — הוא שייך לרשות הקודמת
   try {
@@ -7939,7 +7945,8 @@ function onEditInstalled(e) {
 }
 
 
-function refreshEverything() {
+function refreshEverything(e) {
+  if (!guard_(e)) return;
   const ss = SpreadsheetApp.getActive();
   const D = CFG.DAILY || {};
   const props = PropertiesService.getDocumentProperties();
@@ -7993,6 +8000,7 @@ function refreshEverything() {
 function onStructureChange(e) {
   if (!e) return;
   if (e.changeType !== 'INSERT_ROW' && e.changeType !== 'REMOVE_ROW') return;
+  if (!guard_(e)) return;
   syncLessonValidation();
   syncObserverValidation();
 }
@@ -8011,7 +8019,7 @@ function onStructureChange(e) {
       עריכה יכול לפתוח את עורך הסקריפטים ולהריץ כל פונקציה
       ישירות. guard_ עוצרת אותו שם.
 
-   טריגרים תמיד עוברים: הם רצים בשם מי שהתקין אותם, כלומר בשמך.
+   טריגר עובר רק אחרי שהמזהה שלו אומת (fromTrigger_).
    ============================================================================ */
 
 function isAdmin_() {
@@ -8037,16 +8045,37 @@ function isAdmin_() {
 }
 
 
-/** האם אנחנו בתוך טריגר (אין ממשק משתמש זמין). */
-function inTriggerContext_() {
-  try { SpreadsheetApp.getUi(); return false; }
-  catch (err) { return true; }
+/** האם יש ממשק של הגיליון (תפריט או חלון). */
+function hasUi_() {
+  try { return !!SpreadsheetApp.getUi(); }
+  catch (err) { return false; }
 }
 
 
-/** שומר הסף של כל פונקציית ניהול. */
-function guard_() {
-  if (inTriggerContext_()) return true;
+/* נדלק רק מתוך הקוד: הרצה אוטומטית שאומתה, או האתר אחרי בדיקת הרשאה.
+   בלי ערך התחלתי, כי גם WebApp מצהיר עליו. */
+var W_TRUSTED;
+
+
+/**
+ * האם ההרצה הגיעה מטריגר של הפרויקט, לפי המזהה שבאירוע.
+ */
+function fromTrigger_(e) {
+  const id = e && e.triggerUid && typeof e.triggerUid !== 'object' ? String(e.triggerUid) : '';
+  if (!id) return false;
+  try {
+    return ScriptApp.getProjectTriggers().some(function (t) {
+      return String(t.getUniqueId()) === id;
+    });
+  } catch (err) { return false; }
+}
+
+
+/** שומר הסף של כל פונקציית ניהול. e — האירוע, בפונקציות שטריגר מפעיל. */
+function guard_(e) {
+  if (W_TRUSTED === true) return true;
+  if (fromTrigger_(e)) { W_TRUSTED = true; return true; }
+  if (!hasUi_()) return false;
   if (isAdmin_()) return true;
   try {
     SpreadsheetApp.getActive().toast(
@@ -8676,6 +8705,7 @@ function progressPut_(obj) {
 
 /** נקרא מתוך חלון ההתקדמות כל שתי שניות. */
 function getRunProgress() {
+  if (!guard_()) return null;
   try {
     const raw = CacheService.getDocumentCache().get(PROG_KEY);
     return raw ? JSON.parse(raw) : null;
@@ -8684,12 +8714,14 @@ function getRunProgress() {
 
 /** מופעל מתוך החלון, מיד אחרי שהוא נטען. */
 function uiStartRun() {
+  if (!guard_()) return false;
   startRun_('full');
   return true;
 }
 
 /** עצירה מתוך החלון, בלי חלונית אישור. */
 function uiStopRun() {
+  if (!guard_()) return false;
   killContinuations_();
   clearState_();
   const p = getRunProgress() || {};
@@ -8981,6 +9013,7 @@ function blackenDropdowns() {
  * שלא נתפס על ידי התיקונים.
  */
 function checkCellColors() {
+  if (!guard_()) return;
   const ss = SpreadsheetApp.getActive();
   const SPOTS = [
     ['מסך בית', 'B11'],
@@ -9490,6 +9523,7 @@ function executeChunk_() {
 
 
 function continueRun_() {
+  W_TRUSTED = true;
   killContinuations_();
   executeChunk_();
 }
@@ -9613,6 +9647,7 @@ function runEverything() {
    וכותבת אך ורק לגיליון "מיפוי" שבקובץ הזה. אין כאן
    שום כתיבה לקובץ "כא גשרים". */
 function syncRosterFromFile(silent) {
+  if (!guard_()) return;
   clearMappingCache_();
   const ss = SpreadsheetApp.getActive();
   const props = PropertiesService.getDocumentProperties();

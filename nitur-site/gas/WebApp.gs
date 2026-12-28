@@ -76,7 +76,7 @@
 const WEB = {
   // חייב להיות זהה ל-UI_VERSION ב-src/js/core.js. האתר מזהיר כשהם שונים
   // (למשל כשהודבק רק אחד משני הקבצים).
-  VERSION: '3.22',
+  VERSION: '3.23',
   TITLE: 'ניטור תצפיות',
 
   // אתר פתוח: כל מי שנכנס (גם בלי חשבון מזוהה) מקבל את OPEN_ROLE —
@@ -97,6 +97,11 @@ const WEB = {
   CODE_TRIES: 5,       // ניסיונות שגויים עד שהקוד נחסם
   CODE_GAP_SEC: 60,    // מרווח מינימלי בין שני קודים לאותה כתובת
   CODE_PER_HOUR: 5,    // קודים לכתובת בשעה
+  CODE_ALL_HOUR: 80,   // קודים בשעה לכל הכתובות החדשות יחד
+  CODE_ALL_DAY: 250,   // וביום
+  MAIL_RESERVE: 30,    // מיילים ביום ששמורים לתזכורות, לסיכומים ולמשתמשים מוכרים
+  FB_HOUR: 10,         // שליחות משוב למש"קיות, לכל משתמש בשעה
+  FB_DAY: 25,          // וביום
   LOGIN_DAYS: 90,      // כמה זמן המכשיר זוכר את המשתמש
 
   DOMAINS: ['cyber.org.il'],
@@ -707,6 +712,75 @@ function wNeedAdmin_() {
    אסימון תקף שהשרת הנפיק — אין זהות.
    ============================================================================ */
 
+/* W_TRUSTED נדלק רק מתוך הקוד: הרצה אוטומטית שאומתה, או פעולה של האתר
+   שההרשאה שלה כבר נבדקה. guard_ בקוד הגיליון נשען עליו. בלי ערך
+   התחלתי, כי גם קוד הגיליון מצהיר עליו. */
+var W_TRUSTED;
+
+function wTrusted_(fn) {
+  const was = W_TRUSTED;
+  W_TRUSTED = true;
+  try { return fn(); } finally { W_TRUSTED = was; }
+}
+
+/* הרצה אוטומטית אמיתית מגיעה עם המזהה של הטריגר. */
+function wNeedTrig_(e, name) {
+  const id = e && typeof e.triggerUid !== 'object' ? wS_(e.triggerUid) : '';
+  const ok = !!id && ScriptApp.getProjectTriggers().some(function (t) {
+    return t.getHandlerFunction() === name && String(t.getUniqueId()) === id;
+  });
+  if (!ok) throw new Error('הפעולה הזו רצה רק באופן אוטומטי.');
+  W_TRUSTED = true;
+}
+
+/* מונה לפעולות ששולחות מיילים. מחזיר false כשעברו את המגבלה לשעה או ליום.
+   נשמר במאפיין ולא במטמון, כי מטמון יכול להתרוקן באמצע היום. */
+function wRate_(key, perHour, perDay) {
+  const lock = LockService.getDocumentLock();
+  if (!lock.tryLock(15000)) throw new Error('המערכת עסוקה כרגע. נסה שוב בעוד רגע.');
+  try {
+    const p = wProps_();
+    const h = Math.floor(Date.now() / 3600000), d = Math.floor(h / 24);
+    let all = {};
+    try { all = JSON.parse(p.getProperty('W_RATE') || '{}') || {}; } catch (err) {}
+    Object.keys(all).forEach(function (k) { if (all[k][2] !== d) delete all[k]; });
+    const x = all[key] || [h, 0, d, 0];
+    if (x[0] !== h) { x[0] = h; x[1] = 0; }
+    if (x[1] >= perHour || x[3] >= perDay) return false;
+    x[1]++; x[3]++;
+    all[key] = x;
+    p.setProperty('W_RATE', JSON.stringify(all));
+    return true;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* מי שכבר נכנס פעם בקוד, רשום בניהול או הזין תצפית. המגבלה הכללית על
+   קודי כניסה לא חלה עליו, כדי שהצפה של כתובות זרות לא תשאיר אותו בחוץ. */
+function wKnownKey_(e) {
+  let n = 5381;
+  for (let i = 0; i < e.length; i++) n = ((n * 33) ^ e.charCodeAt(i)) >>> 0;
+  return n.toString(36);
+}
+
+function wKnownList_() {
+  try { return JSON.parse(wProps_().getProperty('W_KNOWN') || '[]') || []; } catch (err) { return []; }
+}
+
+function wKnownLogin_(e) {
+  if (wUsersMap_()[e] || wKnownList_().indexOf(wKnownKey_(e)) !== -1) return true;
+  try { return wObs_().some(function (o) { return wS_(o.by).toLowerCase() === e; }); }
+  catch (err) { return false; }
+}
+
+function wKnownAdd_(e) {
+  const l = wKnownList_(), k = wKnownKey_(e);
+  if (l.indexOf(k) !== -1) return;
+  l.push(k);
+  try { wProps_().setProperty('W_KNOWN', JSON.stringify(l.slice(-800))); } catch (err) {}
+}
+
 /* הזהות שאומתה בקריאה הנוכחית. כל קריאה ל-Apps Script היא הרצה נפרדת,
    ולכן זה מתאפס בכל קריאה. */
 const W_AUTH = { email: '' };
@@ -718,6 +792,7 @@ function wApiMap_() {
     apiSetFeedback: apiSetFeedback, apiDelete: apiDelete, apiDiscard: apiDiscard, apiLog: apiLog, apiUsers: apiUsers,
     apiUserSave: apiUserSave, apiUserDelete: apiUserDelete, apiSyncRoster: apiSyncRoster,
     apiPresentation: apiPresentation, apiSendFeedback: apiSendFeedback,
+    apiMashEmail: apiMashEmail, apiFbPending: apiFbPending, apiFbDecide: apiFbDecide,
     apiAutoStatus: apiAutoStatus, apiAutoSet: apiAutoSet, apiAutoRun: apiAutoRun,
     apiRestore: apiRestore,
     apiUpdateCheck: apiUpdateCheck, apiUpdateApply: apiUpdateApply, apiUpdateRollback: apiUpdateRollback,
@@ -766,8 +841,21 @@ function apiLoginStart(email) {
   if (sent.length >= WEB.CODE_PER_HOUR) {
     throw new Error('נשלחו יותר מדי קודים לכתובת הזו. נסה שוב בעוד שעה.');
   }
-  if (MailApp.getRemainingDailyQuota() < 1) {
+  const known = wKnownLogin_(e);
+  // חלק מהמכסה שמור לתזכורות, לסיכומים ולמי שכבר מוכר
+  if (MailApp.getRemainingDailyQuota() < (known ? 1 : WEB.MAIL_RESERVE)) {
     throw new Error('מכסת המיילים היומית נגמרה. נסה שוב מחר.');
+  }
+  if (!known && !wRate_('login', WEB.CODE_ALL_HOUR, WEB.CODE_ALL_DAY)) {
+    if (wRate_('loginAlert', 1, 1)) {
+      try {
+        MailApp.sendEmail({
+          to: WEB.ADMINS.join(','), name: WEB.TITLE, subject: 'הרבה בקשות כניסה — ' + WEB.TITLE,
+          htmlBody: '<div dir="rtl" style="font-family:Arial,sans-serif;font-size:14px">התקבלו הרבה בקשות לקוד כניסה מכתובות שלא נכנסו בעבר, ולכן קודים לכתובות חדשות נעצרו זמנית. מי שכבר נכנס בעבר לא מושפע. אם זה לא יום של הפצה, ייתכן שמישהו מנסה להציף את האתר.</div>'
+        });
+      } catch (err) {}
+    }
+    throw new Error('יש כרגע הרבה בקשות כניסה. נסה שוב בעוד שעה, או היכנס עם החשבון הארגוני.');
   }
 
   const code = String(parseInt(wRandHex_(8), 16) % 1000000);
@@ -808,6 +896,7 @@ function apiLoginVerify(email, code) {
     throw new Error('הקוד שגוי. נשארו ' + (WEB.CODE_TRIES - st.n) + ' ניסיונות.');
   }
   cache.remove('wotp_' + e);
+  wKnownAdd_(e);
 
   const props = wProps_();
   const now = Date.now();
@@ -1339,7 +1428,7 @@ function apiInit() {
       feedback: WEB.FEEDBACK,
       follow: WEB.FOLLOW,
       editAll: wEditAll_(),
-      mEmails: wMashEmails_(),
+      fbPending: u.isAdmin ? wFbPend_().length : 0,
       boostFn: WEB.BOOST_FN,
       noBoost: WEB.NO_BOOST,
       noBoostFn: WEB.NO_BOOST_FN,
@@ -1599,7 +1688,7 @@ function apiSave(p) {
       row = wLastUsed_(sh, C) + 1;
       if (row < CFG.FIRST_ROW) row = CFG.FIRST_ROW;
       if (row > sh.getMaxRows()) {
-        try { topUpRowPool(); } catch (err) {}
+        try { wTrusted_(topUpRowPool); } catch (err) {}
         if (row > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), 50);
       }
       before = wReadRow_(sh, C, row);
@@ -2003,7 +2092,7 @@ function apiUserDelete(email) {
 function apiSyncRoster() {
   wNeedAdmin_();
   let err = '';
-  try { syncRosterFromFile(true); }
+  try { wTrusted_(function () { syncRosterFromFile(true); }); }
   catch (e) { err = (e && e.message) ? e.message : String(e); }
   wTrackSync_();
   wBump_();
@@ -2025,7 +2114,7 @@ function apiSyncRoster() {
 function apiPresentation() {
   wNeedAdmin_();
   let url = '';
-  try { url = buildMonthlyPresentation() || ''; }
+  try { url = wTrusted_(buildMonthlyPresentation) || ''; }
   catch (e) {
     throw new Error('הפקת המצגת נכשלה: ' + ((e && e.message) ? e.message : e));
   }
@@ -2088,12 +2177,26 @@ function wFeedbackHtml_(o, x, C, tz) {
     '</div>';
 }
 
-function apiSendFeedback(row, fp, to, markPassed) {
-  const u = wNeed_();
-  if (!u.canWrite) throw new Error('אין לך הרשאה לשלוח משוב.');
-  const email = wS_(to).toLowerCase();
-  if (!wEmailOk_(email)) throw new Error('כתובת המייל של המש"קית לא תקינה.');
+/* בקשות שליחה לכתובת שעוד לא אושרה. */
+function wFbPend_() {
+  try { return JSON.parse(wProps_().getProperty('W_FBPEND') || '[]') || []; } catch (err) { return []; }
+}
 
+function wFbPendSet_(fn) {
+  const lock = LockService.getDocumentLock();
+  if (!lock.tryLock(15000)) throw new Error('המערכת עסוקה כרגע. נסה שוב בעוד רגע.');
+  try {
+    const l = fn(wFbPend_());
+    wProps_().setProperty('W_FBPEND', JSON.stringify(l));
+    return l;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** התצפית, אחרי בדיקה שמותר למשתמש לשלוח את המשוב שלה. */
+function wFbObs_(u, row, fp) {
+  if (!u.canWrite) throw new Error('אין לך הרשאה לשלוח משוב.');
   const n = Number(row);
   const sh = wSheet_();
   const C = wCols_(sh);
@@ -2107,8 +2210,81 @@ function apiSendFeedback(row, fp, to, markPassed) {
   if (!wCanSee_(u, o, mine)) throw new Error('אין לך הרשאה לתצפית הזו.');
   // משוב נשלח בשם מי שצפה: רק מי שהזין את התצפית (או מנהל)
   if (!(wCanEdit_(u, o) || (u.canWrite && !u.seesAll))) throw new Error('רק מי שהזין את התצפית יכול לשלוח את המשוב.');
-  if (MailApp.getRemainingDailyQuota() < 1) throw new Error('מכסת המיילים היומית נגמרה. נסה שוב מחר.');
+  return { n: n, C: C, tz: tz, r: r, o: o };
+}
 
+/** המייל השמור של המש"קית. נמסר רק למי שמותר לו לשלוח את המשוב הזה. */
+function apiMashEmail(row, fp) {
+  const u = wNeed_();
+  const q = wFbObs_(u, row, fp);
+  const wait = wFbPend_().filter(function (p) { return p.r === q.n && p.m === q.o.m; })[0];
+  return { to: wS_(wMashEmails_()[q.o.m]), wait: wait ? wait.to : '' };
+}
+
+function apiSendFeedback(row, fp, to, markPassed) {
+  const u = wNeed_();
+  if (!u.canWrite) throw new Error('אין לך הרשאה לשלוח משוב.');
+  const email = wS_(to).toLowerCase();
+  if (!wEmailOk_(email)) throw new Error('כתובת המייל של המש"קית לא תקינה.');
+  const q = wFbObs_(u, row, fp);
+  if (MailApp.getRemainingDailyQuota() < (u.isAdmin ? 1 : WEB.MAIL_RESERVE)) throw new Error('מכסת המיילים היומית נגמרה. נסה שוב מחר.');
+  if (!u.isAdmin && !wRate_('fb_' + u.email, WEB.FB_HOUR, WEB.FB_DAY)) {
+    throw new Error('נשלחו הרבה משובים בזמן קצר. נסה שוב בעוד שעה.');
+  }
+  if (u.isAdmin || wMashEmails_()[q.o.m] === email) return wFbSend_(u, q, fp, email, markPassed, u.email);
+
+  // כתובת שעוד לא אושרה: הבקשה מחכה למנהל, והמשוב יוצא רק אחרי האישור
+  const tz = q.tz;
+  wFbPendSet_(function (l) {
+    l = l.filter(function (p) { return !(p.r === q.n && p.m === q.o.m); });
+    // עד 20 בקשות: זה גם הגודל שנכנס בבטחה במאפיין אחד
+    if (l.length >= 20 || l.filter(function (p) { return p.by === u.email; }).length >= 5) {
+      throw new Error('יש כבר הרבה בקשות שמחכות לאישור. אפשר לנסות שוב אחרי שהמנהל יטפל בהן.');
+    }
+    l.push({ id: wRandHex_(12), r: q.n, fp: q.o.m + '|' + q.o.d, m: q.o.m, d: q.o.d, to: email, by: u.email,
+             mk: markPassed ? 1 : 0, t: Utilities.formatDate(new Date(), tz, 'dd/MM/yyyy HH:mm') });
+    return l;
+  });
+  wLog_(u, q.n, [{ a1: 'שורה ' + q.n, field: 'בקשה לשליחת משוב לכתובת חדשה', oldV: '', newV: email }]);
+  if (wRate_('fbAlert', 1, 6)) {
+    const url = wSiteUrl_();
+    try {
+      MailApp.sendEmail({
+        to: WEB.ADMINS.join(','), name: WEB.TITLE, subject: 'משוב מחכה לאישור שלך — ' + WEB.TITLE,
+        htmlBody: '<div dir="rtl" style="font-family:Arial,sans-serif;font-size:14px;color:#17252F;line-height:1.6">' +
+          'בקשה מ-' + wEsc_(u.email) + ': לשלוח משוב אל <b>' + wEsc_(q.o.m) + '</b>, לכתובת חדשה: <span dir="ltr">' + wEsc_(email) + '</span>.<br>' +
+          'המשוב יישלח רק אחרי שתאשר: ניהול ← פניות.' +
+          (url ? '<br><br><a href="' + wEsc_(url) + '" style="color:#1C5CAB">לאתר ניטור התצפיות</a>' : '') + '</div>'
+      });
+    } catch (err) {}
+  }
+  return { ok: true, pending: true, to: email };
+}
+
+function apiFbPending() {
+  wNeedAdmin_();
+  return wFbPend_();
+}
+
+/** החלטת המנהל: אישור שולח את המשוב ושומר את הכתובת, דחייה רק מסירה את הבקשה. */
+function apiFbDecide(id, yes) {
+  const u = wNeedAdmin_();
+  const p = wFbPend_().filter(function (x) { return x.id === wS_(id); })[0];
+  if (!p) throw new Error('הבקשה כבר טופלה.');
+  let res = null;
+  if (yes) {
+    const q = wFbObs_(u, p.r, p.fp);
+    if (MailApp.getRemainingDailyQuota() < 1) throw new Error('מכסת המיילים היומית נגמרה. נסה שוב מחר.');
+    res = wFbSend_(u, q, p.fp, p.to, !!p.mk, p.by);
+  }
+  const left = wFbPendSet_(function (l) { return l.filter(function (x) { return x.id !== p.id; }); });
+  if (!yes) wLog_(u, p.r, [{ a1: 'שורה ' + p.r, field: 'בקשה לשליחת משוב נדחתה', oldV: p.to, newV: '' }]);
+  return { ok: true, sent: !!res, r: p.r, fb: res ? res.fb : '', fd: res ? res.fd : '', items: left };
+}
+
+/** השליחה עצמה. from = מי ביקש לשלוח: אליו חוזרות התשובות. */
+function wFbSend_(u, q, fp, email, markPassed, from) {
+  const n = q.n, C = q.C, tz = q.tz, r = q.r, o = q.o;
   const x = wDetail_(r, C, o);
   const html = wFeedbackHtml_(o, x, C, tz);
   const fname = 'משוב תצפית - ' + o.m + ' - ' + (o.d || '') + '.pdf';
@@ -2116,10 +2292,10 @@ function apiSendFeedback(row, fp, to, markPassed) {
     .getAs('application/pdf').setName(fname);
   MailApp.sendEmail({
     to: email,
-    replyTo: u.email,
+    replyTo: from,
     name: WEB.TITLE,
     subject: 'משוב תצפית — ' + o.m + (o.d ? ' — ' + Utilities.formatDate(wDate_(o.d, tz), tz, 'dd/MM/yyyy') : ''),
-    htmlBody: html + '<p style="font-family:Arial,sans-serif;font-size:13px;color:#465763" dir="rtl">המשוב מצורף גם כקובץ PDF. נשלח על ידי ' + wEsc_(u.email) + '.</p>',
+    htmlBody: html + '<p style="font-family:Arial,sans-serif;font-size:13px;color:#465763" dir="rtl">המשוב מצורף גם כקובץ PDF. נשלח על ידי ' + wEsc_(from) + '.</p>',
     attachments: [pdf]
   });
 
@@ -2134,8 +2310,11 @@ function apiSendFeedback(row, fp, to, markPassed) {
   let fb = o.fb, fd = o.fd;
   // סימון "הועבר" רק למי שמורשה לערוך את התצפית; המייל עצמו כבר נשלח
   if (markPassed && o.fb !== 'כן' && (wCanEdit_(u, o) || (u.canWrite && !u.seesAll))) {
-    const res = apiSetFeedback(n, fp, 'כן');
-    fb = res.fb; fd = res.fd;
+    // המייל כבר יצא. כישלון בסימון לא מוצג ככישלון בשליחה, כדי שלא ישלחו פעמיים
+    try {
+      const res = apiSetFeedback(n, fp, 'כן');
+      fb = res.fb; fd = res.fd;
+    } catch (err) {}
   }
   return { ok: true, to: email, fb: fb, fd: fd };
 }
@@ -2187,7 +2366,8 @@ function wDays_(fromIso, toIso) {
 }
 
 /* ---- חימום ---- */
-function wJobWarm() {
+function wJobWarm(e) {
+  wNeedTrig_(e, 'wJobWarm');
   wObs_(); wRoster_(); wLists_(); wUsersMap_();
   wJobMark_('wJobWarm', '');
 }
@@ -2233,7 +2413,12 @@ function wRunReminders_() {
   return { sent: sent, items: Object.keys(by).reduce(function (n, k) { return n + by[k].length; }, 0) };
 }
 
-function wJobDaily() {
+function wJobDaily(e) {
+  wNeedTrig_(e, 'wJobDaily');
+  wRunDaily_();
+}
+
+function wRunDaily_() {
   try { wReportsDigest_(); } catch (err) {}
   const r = wRunReminders_();
   wJobMark_('wJobDaily', r.sent + ' תזכורות');
@@ -2272,7 +2457,12 @@ function wBackup_() {
   return { name: name, url: copy.getUrl() };
 }
 
-function wJobWeekly() {
+function wJobWeekly(e) {
+  wNeedTrig_(e, 'wJobWeekly');
+  wRunWeekly_();
+}
+
+function wRunWeekly_() {
   wTrackSync_();
   let bk = null, bkErr = '';
   try { bk = wBackup_(); } catch (err) { bkErr = (err && err.message) || String(err); }
@@ -2343,8 +2533,8 @@ function apiAutoSet(on) {
 
 function apiAutoRun(name) {
   wNeedAdmin_();
-  if (name === 'wJobDaily') return { ok: true, result: wJobDaily() };
-  if (name === 'wJobWeekly') return { ok: true, result: wJobWeekly() };
+  if (name === 'wJobDaily') return { ok: true, result: wRunDaily_() };
+  if (name === 'wJobWeekly') return { ok: true, result: wRunWeekly_() };
   throw new Error('הרצה לא מוכרת.');
 }
 

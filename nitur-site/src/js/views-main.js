@@ -433,16 +433,22 @@ ACT.delObs = function (el) {
 /* ---------- שליחת המשוב למש"קית במייל (עם PDF) ---------- */
 ACT.sendFb = function (el) {
   var o = X.byRow[el.dataset.r]; if (!o) return;
-  var known = (D.cfg.mEmails || {})[o.m] || '';
+  el.disabled = true;
+  call('apiMashEmail', o.r, fpOf(o)).then(function (k) { el.disabled = false; sendFbDlg(o, k); })
+    .catch(function (e) { el.disabled = false; fail(e); });
+};
+function sendFbDlg(o, k) {
+  var known = k.wait || k.to || '';
   openDlg({
     title: 'שליחת המשוב למש"קית',
     html: '<div class="db"><p class="sub" style="margin-bottom:12px">המשוב יישלח במייל אל ' + esc(o.m) + ', עם קובץ PDF מצורף. תשובות למייל יגיעו אליך.</p>' +
-      '<div class="fld"><label for="sfTo">המייל של ' + esc(o.m) + '</label><input id="sfTo" class="in" type="email" dir="ltr" value="' + esc(known) + '" placeholder="name@example.com"></div>' +
+      '<div class="fld"><label for="sfTo">המייל של ' + esc(o.m) + '</label><input id="sfTo" class="in" type="email" dir="ltr" value="' + esc(known) + '" placeholder="name@example.com" aria-describedby="sfHint">' +
+      '<div class="sub" id="sfHint" style="margin-top:6px">' + (k.wait ? 'כבר ביקשת לשלוח לכתובת הזו, והבקשה מחכה לאישור המנהל.' : D.user.isAdmin ? 'הכתובת נשמרת לפעם הבאה.' : 'בפעם הראשונה המנהל מאשר את הכתובת, ואז המשוב נשלח לבד.') + '</div></div>' +
       (o.fb !== 'כן' ? '<label class="chk"><input type="checkbox" id="sfMark" checked> לסמן שהמשוב הועבר</label>' : '') +
       '</div><div class="df"><button type="button" class="btn pri" data-act="sendFbGo" data-r="' + o.r + '">' + ic('send') + 'שלח</button><button type="button" class="btn" data-act="dlgClose">ביטול</button></div>'
   });
   setTimeout(function () { var i = $('#sfTo'); if (i) i.focus(); }, 0);
-};
+}
 ACT.sendFbGo = function (el) {
   var o = X.byRow[el.dataset.r]; if (!o) return;
   var to = (($('#sfTo') || {}).value || '').trim().toLowerCase();
@@ -450,7 +456,11 @@ ACT.sendFbGo = function (el) {
   var mark = !!($('#sfMark') && $('#sfMark').checked);
   el.disabled = true;
   call('apiSendFeedback', o.r, fpOf(o), to, mark).then(function (res) {
-    D.cfg.mEmails = D.cfg.mEmails || {}; D.cfg.mEmails[o.m] = res.to;
+    if (res.pending) {
+      closeDlg(null);
+      toast('הכתובת חדשה, ולכן הבקשה עברה לאישור המנהל. המשוב יישלח אחרי האישור.');
+      return;
+    }
     if (res.fb) o.fb = res.fb; if (res.fd) o.fd = res.fd;
     closeDlg(null); delete DETAIL[o.r]; recompute(); render();
     toast('המשוב נשלח אל ' + res.to);

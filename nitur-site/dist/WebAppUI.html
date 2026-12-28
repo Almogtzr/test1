@@ -1372,7 +1372,7 @@ var ST = {
 };
 var ACT = {}, VIEWS = {}, CH = {}, INP = {};
 /* גרסת הממשק — חייבת להיות זהה ל-WEB.VERSION בשרת. BUILD נכתב בזמן הבנייה. */
-var UI_VERSION = '3.22', BUILD = '2026-12-28 (3924c87)';
+var UI_VERSION = '3.23', BUILD = '2026-12-28 (35e0fa4)';
 
 function $(s, el) { return (el || document).querySelector(s); }
 function $$(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }
@@ -2906,16 +2906,22 @@ ACT.delObs = function (el) {
 /* ---------- שליחת המשוב למש"קית במייל (עם PDF) ---------- */
 ACT.sendFb = function (el) {
   var o = X.byRow[el.dataset.r]; if (!o) return;
-  var known = (D.cfg.mEmails || {})[o.m] || '';
+  el.disabled = true;
+  call('apiMashEmail', o.r, fpOf(o)).then(function (k) { el.disabled = false; sendFbDlg(o, k); })
+    .catch(function (e) { el.disabled = false; fail(e); });
+};
+function sendFbDlg(o, k) {
+  var known = k.wait || k.to || '';
   openDlg({
     title: 'שליחת המשוב למש"קית',
     html: '<div class="db"><p class="sub" style="margin-bottom:12px">המשוב יישלח במייל אל ' + esc(o.m) + ', עם קובץ PDF מצורף. תשובות למייל יגיעו אליך.</p>' +
-      '<div class="fld"><label for="sfTo">המייל של ' + esc(o.m) + '</label><input id="sfTo" class="in" type="email" dir="ltr" value="' + esc(known) + '" placeholder="name@example.com"></div>' +
+      '<div class="fld"><label for="sfTo">המייל של ' + esc(o.m) + '</label><input id="sfTo" class="in" type="email" dir="ltr" value="' + esc(known) + '" placeholder="name@example.com" aria-describedby="sfHint">' +
+      '<div class="sub" id="sfHint" style="margin-top:6px">' + (k.wait ? 'כבר ביקשת לשלוח לכתובת הזו, והבקשה מחכה לאישור המנהל.' : D.user.isAdmin ? 'הכתובת נשמרת לפעם הבאה.' : 'בפעם הראשונה המנהל מאשר את הכתובת, ואז המשוב נשלח לבד.') + '</div></div>' +
       (o.fb !== 'כן' ? '<label class="chk"><input type="checkbox" id="sfMark" checked> לסמן שהמשוב הועבר</label>' : '') +
       '</div><div class="df"><button type="button" class="btn pri" data-act="sendFbGo" data-r="' + o.r + '">' + ic('send') + 'שלח</button><button type="button" class="btn" data-act="dlgClose">ביטול</button></div>'
   });
   setTimeout(function () { var i = $('#sfTo'); if (i) i.focus(); }, 0);
-};
+}
 ACT.sendFbGo = function (el) {
   var o = X.byRow[el.dataset.r]; if (!o) return;
   var to = (($('#sfTo') || {}).value || '').trim().toLowerCase();
@@ -2923,7 +2929,11 @@ ACT.sendFbGo = function (el) {
   var mark = !!($('#sfMark') && $('#sfMark').checked);
   el.disabled = true;
   call('apiSendFeedback', o.r, fpOf(o), to, mark).then(function (res) {
-    D.cfg.mEmails = D.cfg.mEmails || {}; D.cfg.mEmails[o.m] = res.to;
+    if (res.pending) {
+      closeDlg(null);
+      toast('הכתובת חדשה, ולכן הבקשה עברה לאישור המנהל. המשוב יישלח אחרי האישור.');
+      return;
+    }
     if (res.fb) o.fb = res.fb; if (res.fd) o.fd = res.fd;
     closeDlg(null); delete DETAIL[o.r]; recompute(); render();
     toast('המשוב נשלח אל ' + res.to);
@@ -5456,7 +5466,8 @@ VIEWS.adm = function () {
   if (!ADM[ST.tab.adm]) ST.tab.adm = 'users';
   var nNew = ST.reports && ST.reports.items ? ST.reports.items.filter(function (x) { return x.st === 'חדש'; }).length : 0;
   if (!ST.reports) loadReports();
-  return ph('ניהול', '') + tabs('adm', [['users', 'משתמשים והרשאות'], ['reports', 'פניות', nNew || ''], ['lists', 'רשימות'], ['usage', 'שימוש באתר'], ['sys', 'מערכת']]) + ADM[ST.tab.adm]();
+  if (!ST.fbp) loadFbp();
+  return ph('ניהול', '') + tabs('adm', [['users', 'משתמשים והרשאות'], ['reports', 'פניות', (nNew + (D.cfg.fbPending || 0)) || ''], ['lists', 'רשימות'], ['usage', 'שימוש באתר'], ['sys', 'מערכת']]) + ADM[ST.tab.adm]();
 };
 var ADM = {};
 var ROLE_HELP = {
@@ -5864,6 +5875,34 @@ ACT.editAllSet = function (el) {
 
 
 /* ---------- פניות: תקלות, הצעות ושגיאות אוטומטיות ---------- */
+/* משובים שמחכים לאישור הכתובת */
+function loadFbp() {
+  ST.fbp = 'loading';
+  call('apiFbPending').then(function (l) { fbpSet(l); if (ST.view === 'adm') render(); })
+    .catch(function () { ST.fbp = []; });
+}
+function fbpSet(l) { ST.fbp = l; D.cfg.fbPending = l.length; }
+function fbpHtml() {
+  if (!Array.isArray(ST.fbp) || !ST.fbp.length) return '';
+  return '<div class="sheet"><div class="hd"><h2>משובים שמחכים לאישור שלך</h2></div><div class="bd"><p class="sub">אלה כתובות שעוד לא אושרו. באישור המשוב נשלח, והכתובת נשמרת למש"קית לפעם הבאה.</p></div><div class="list rep-list">' +
+    ST.fbp.map(function (p) {
+      return '<div class="li rep-i"><div class="rep-h"><b>' + esc(p.m) + '</b><span class="muted">תצפית מ-' + fmtD(p.d) + '</span></div>' +
+        '<div class="rep-t">לכתובת: <bdi dir="ltr">' + esc(p.to) + '</bdi><br>ביקש: <bdi dir="ltr">' + esc(p.by) + '</bdi>, ' + esc(p.t) + '</div>' +
+        '<div class="rep-n"><button type="button" class="btn sm pri" data-act="fbpDo" data-id="' + esc(p.id) + '" data-yes="1">' + ic('send') + 'אשר ושלח</button>' +
+        '<button type="button" class="btn sm" data-act="fbpDo" data-id="' + esc(p.id) + '">דחה</button></div></div>';
+    }).join('') + '</div></div>';
+}
+ACT.fbpOpen = function () { ST.tab.adm = 'reports'; ST.fbp = null; go('adm'); };
+ACT.fbpDo = function (el) {
+  var yes = el.dataset.yes === '1', box = el.closest('.rep-n');
+  $$('button', box).forEach(function (b) { b.disabled = true; });
+  call('apiFbDecide', el.dataset.id, yes).then(function (res) {
+    fbpSet(res.items);
+    var o = X.byRow[res.r];
+    if (res.sent && o) { if (res.fb) o.fb = res.fb; if (res.fd) o.fd = res.fd; delete DETAIL[o.r]; recompute(); }
+    render(); toast(yes ? 'המשוב נשלח, והכתובת נשמרה' : 'הבקשה נדחתה, והמשוב לא נשלח');
+  }).catch(function (e) { $$('button', box).forEach(function (b) { b.disabled = false; }); fail(e); });
+};
 function loadReports() {
   ST.reports = 'loading';
   call('apiReports').then(function (r) { ST.reports = r; if (ST.view === 'adm') render(); })
@@ -5881,7 +5920,7 @@ ADM.reports = function () {
     return !F.k || x.kind === F.k;
   });
   var cnt = function (k) { return R.items.filter(function (x) { return x.kind === k && x.st !== 'טופל' && x.st !== 'לא יטופל'; }).length; };
-  var h = '<div class="ledger" style="--n:3">' + ['תקלה', 'הצעה לשיפור', 'שגיאה אוטומטית'].map(function (k) {
+  var h = fbpHtml() + '<div class="ledger" style="--n:3">' + ['תקלה', 'הצעה לשיפור', 'שגיאה אוטומטית'].map(function (k) {
     return '<div class="cell"><div class="k">' + k + ' — פתוחות</div><div class="v">' + cnt(k) + '</div><div class="f">&nbsp;</div></div>';
   }).join('') + '</div>';
   h += '<div class="bar">' + seg('repSt', F.st, [['open', 'פתוחות'], ['all', 'הכל']]) +
@@ -6183,6 +6222,8 @@ function greetHtml() {
   var dr = X.drafts, parts = [];
   if (fb) parts.push([fb === 1 ? 'משוב אחד לסמן' : fb + ' משובים לסמן', 'data-act="listFilter" data-st="mynofb"', fb > 1]);
   if (dr.length) parts.push([dr.length === 1 ? 'טיוטה אחת לסיים' : dr.length + ' טיוטות לסיים', dr.length === 1 ? 'data-act="editObs" data-r="' + dr[0].r + '"' : 'data-act="listFilter" data-st="draft"', dr.length > 1]);
+  var pn = D.user.isAdmin ? D.cfg.fbPending || 0 : 0;
+  if (pn) parts.push([pn === 1 ? 'משוב אחד לאישור' : pn + ' משובים לאישור', 'data-act="fbpOpen"', pn > 1]);
   if (parts.length) {
     return 'יש לך ' + parts.map(function (p, i) { return (i ? ' ו' + (p[2] ? '-' : '') : '') + '<button type="button" class="linkish" ' + p[1] + '>' + p[0] + '</button>'; }).join('') + '.';
   }

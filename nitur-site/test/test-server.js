@@ -193,7 +193,7 @@ section('תקלות והצעות');
   for (let i = 0; i < 8; i++) S.call(OBS, 'apiReport', ['הצעה לשיפור', 'הצעה מספר ' + i, '', '', '']);
   throws(() => S.call(OBS, 'apiReport', ['הצעה לשיפור', 'עוד הצעה אחת', '', '', '']), /הרבה פניות/, 'הגבלה: עד 10 פניות בשעה');
   const m0 = T.wb.mail.length;
-  S.call(ADMIN, 'wJobDaily');
+  S.call(ADMIN, 'wRunDaily_');
   const dig = T.wb.mail.slice(m0).filter(m => /פניות חדשות/.test(m.subject))[0];
   ok(dig && dig.to === ADMIN && /הכפתור שמור/.test(dig.htmlBody), 'מייל יומי למנהל עם הפניות החדשות');
 }
@@ -607,13 +607,37 @@ section('מחוון, ושליחת משוב למש"קית');
   ok(T8.wb.mail.length === m8, 'ולא נשלח מייל');
   T8.wb.props.W_EDIT_ALL = '1';
   const r8 = S8.call(OBS, 'apiSendFeedback', [d8.r, fp8, ' Mash.One@Gmail.com ', false]);
-  delete T8.wb.props.W_EDIT_ALL;
+  const al8 = T8.wb.mail.slice(m8);
+  ok(r8.pending && al8.length === 1 && al8[0].to === ADMIN && !al8.some(m => /mash\.one/.test(m.to)), 'כתובת חדשה: המשוב לא נשלח, והמנהל מקבל הודעה');
+  S8.call(OBS, 'apiSendFeedback', [d8.r, fp8, 'mash.one@gmail.com', false]);
+  const pd8 = S8.call(ADMIN, 'apiFbPending');
+  ok(pd8.length === 1 && pd8[0].by === OBS && T8.wb.mail.length === m8 + 1, 'בקשה חוזרת מחליפה את הקודמת, בלי מייל נוסף למנהל');
+  ok(S8.call(OBS, 'apiMashEmail', [d8.r, fp8]).wait === 'mash.one@gmail.com', 'מי שביקש רואה שהבקשה מחכה');
+  throws(() => S8.call(OBS, 'apiFbPending'), /מנהלי המערכת/, 'רק מנהל רואה את הבקשות');
+  throws(() => S8.call(OBS, 'apiFbDecide', [pd8[0].id, true]), /מנהלי המערכת/, 'רק מנהל מאשר');
+  ok(S8.call(ADMIN, 'apiInit').cfg.fbPending === 1 && S8.call(OBS, 'apiInit').cfg.fbPending === 0, 'רק המנהל רואה כמה מחכות');
+  const dec8 = S8.call(ADMIN, 'apiFbDecide', [pd8[0].id, true]);
+  ok(dec8.sent && !dec8.items.length, 'אישור שולח ומסיר מהרשימה');
+  throws(() => S8.call(ADMIN, 'apiFbDecide', [pd8[0].id, true]), /כבר טופלה/, 'אי אפשר לאשר פעמיים');
   const mail = T8.wb.mail[T8.wb.mail.length - 1];
-  ok(r8.ok && r8.to === 'mash.one@gmail.com' && mail.to === 'mash.one@gmail.com' && mail.replyTo === OBS, 'המשוב נשלח למש"קית, ותשובה חוזרת למי ששלח');
+  const n8 = T8.wb.mail.length;
+  ok(S8.call(OBS, 'apiSendFeedback', [d8.r, fp8, 'mash.one@gmail.com', false]).pending === undefined && T8.wb.mail.length === n8 + 1, 'לכתובת שאושרה שולחים ישר');
+  S8.call(OBS, 'apiSendFeedback', [d8.r, fp8, 'other@gmail.com', false]);
+  const n9 = T8.wb.mail.length;
+  S8.call(ADMIN, 'apiFbDecide', [S8.call(ADMIN, 'apiFbPending')[0].id, false]);
+  ok(T8.wb.mail.length === n9 && S8.call(OBS, 'apiMashEmail', [d8.r, fp8]).to === 'mash.one@gmail.com' && !S8.call(ADMIN, 'apiFbPending').length, 'דחייה: לא נשלח כלום, והכתובת השמורה לא משתנה');
+  T8.wb.mailQuota = 20;
+  throws(() => S8.call(OBS, 'apiSendFeedback', [d8.r, fp8, 'mash.one@gmail.com', false]), /מכסת/, 'חלק מהמכסה שמור לתזכורות');
+  T8.wb.mailQuota = 100;
+  let sent8 = 0; try { for (let i = 0; i < 30; i++) { S8.call(OBS, 'apiSendFeedback', [d8.r, fp8, 'mash.one@gmail.com', false]); sent8++; } } catch (e) { ok(/הרבה משובים/.test(e.message) && sent8 < 10, 'עד 10 שליחות בשעה למשתמש'); }
+  delete T8.wb.props.W_EDIT_ALL;
+  throws(() => S8.call(OBS, 'apiMashEmail', [d8.r, fp8]), /רק מי שהזין/, 'מי שלא יכול לשלוח לא מקבל את הכתובת');
+  ok(JSON.stringify([S8.call(OBS, 'apiInit'), S8.call(ADMIN, 'apiRefresh')]).indexOf('mash.one') === -1, 'הכתובות של המש"קיות לא נשלחות בפתיחת האתר');
+  ok(r8.to === 'mash.one@gmail.com' && mail.to === 'mash.one@gmail.com' && mail.replyTo === OBS, 'המשוב נשלח למש"קית, ותשובה חוזרת למי ששלח');
   ok(mail.htmlBody.indexOf(d8.m) !== -1 && mail.attachments.length === 1 && /\.pdf$/.test(mail.attachments[0].name) && mail.attachments[0].type === 'application/pdf', 'גוף המייל עם המשוב, וקובץ PDF מצורף');
   const r8b = S8.call(ADMIN, 'apiSendFeedback', [d8.r, fp8, 'mash.one@gmail.com', true]);
   ok(r8b.fb === 'כן' && S8.call(ADMIN, 'apiObservation', [d8.r, fp8]).fb === 'כן', 'לפי בקשה — המשוב מסומן כהועבר');
-  ok(S8.call(ADMIN, 'apiInit').cfg.mEmails[d8.m] === 'mash.one@gmail.com', 'המייל של המש"קית נשמר לפעם הבאה');
+  ok(S8.call(ADMIN, 'apiMashEmail', [d8.r, fp8]).to === 'mash.one@gmail.com','המייל של המש"קית נשמר לפעם הבאה');
   const log8 = T8.wb.getSheetByName('יומן שינויים');
   ok(JSON.stringify(log8.cells).indexOf('משוב נשלח במייל') !== -1, 'השליחה נרשמה ביומן');
   throws(() => S8.call(ADMIN, 'apiSendFeedback', [d8.r, fp8, 'not-email', false]), /לא תקינה/, 'מייל לא תקין נדחה');
@@ -882,6 +906,60 @@ section('3.22: מי שירדה מקובץ השיוך, ושמות לפי תפקי
   ok(r22.lists.extra['משהד'].includes('ליאור גאון') && !r22.lists.observers['משהד'], 'שמות של משהד נלקחים מעמודת "ממשבות מהצבא", בנפרד מהרשימה שעורכים');
   const mn = S22.call(ADMIN, 'apiManhadEmails').find(x => x.name === row[8]);
   ok(mn.n === r22.roster.filter(r => r.mn === row[8] && !r.g && !r.sus).length, 'לא נספרת אצל המנה"ד');
+}
+
+section('3.23: הרשאות להרצות');
+{
+  const T24 = build({ obs: 20, edge: false }), wb = T24.wb, S24 = new Server(wb, [MAIN, WEBGS]);
+  S24.call(ADMIN, 'apiInit'); S24.call(ADMIN, 'apiAutoSet', [true]);
+  const src = [MAIN, WEBGS].map(f => require('fs').readFileSync(f, 'utf8')).join('\n');
+  const names = (src.match(/^function \w+(?=\()/gm) || []).map(x => x.slice(9)).filter(n => !/_$/.test(n) && !/^(api|doGet$)/.test(n));
+  const snap = () => JSON.stringify([wb.getSheets().map(s => [s.getName(), s.cells]), wb.mail.length, wb.triggers.map(t => t.id), wb.drive, wb.decks,
+    Object.keys(wb.props).filter(k => !/STAMP|^WEB_/.test(k)).map(k => [k, wb.props[k]])]);
+  const s0 = snap(), changed = [];
+  // כל הפונקציות הציבוריות, בלי זהות ועם אירוע מזויף: שום דבר לא משתנה
+  for (const n of names) for (const a of [[], [{ triggerUid: 'FAKE', changeType: 'INSERT_ROW', range: { a: 1 } }], [true]]) {
+    try { S24.call('', n, a); } catch (e) {}
+    if (snap() !== s0) { changed.push(n); break; }
+  }
+  ok(names.length > 60 && !changed.length, names.length + ' פונקציות ציבוריות: קריאה מהדפדפן לא משנה כלום ' + changed.join(','));
+  // כל פונקציה ציבורית בקוד הגיליון פותחת בבדיקה, גם אם הסימולציה לא מכירה את כל מה שהיא עושה
+  const main = require('fs').readFileSync(MAIN, 'utf8');
+  const open24 = (main.match(/^function \w+\([^)]*\) \{\n(?:  .*\n){0,4}/gm) || []).filter(b => !/^function \w+_\(/.test(b))
+    .filter(b => !/guard_\(|hasUi_\(|typeof e\.range\.getSheet|const ui = SpreadsheetApp\.getUi\(\);/.test(b)).map(b => /function (\w+)/.exec(b)[1]);
+  ok(!open24.length, 'אין בקוד הגיליון פונקציה ציבורית בלי בדיקת הרשאה ' + open24.join(','));
+  for (const j of ['wJobWarm','wJobDaily', 'wJobWeekly']) throws(() => S24.call('', j, [{ triggerUid: {} }]), /באופן אוטומטי/, j + ' לא רצה מהדפדפן');
+  throws(() => S24.call(ADMIN, 'wJobWeekly', [{ triggerUid: wb.triggers.filter(t => t.fn === 'wJobDaily')[0].id }]), /באופן אוטומטי/, 'מזהה של טריגר אחר לא מספיק');
+  const m24 = wb.mail.length;
+  S24.trigger('wJobWeekly');
+  ok(wb.mail.length > m24 && wb.drive.copies.length === 1, 'טריגר אמיתי: הסיכום והגיבוי רצים');
+
+  // קוד הגיליון: טריגר ותפריט ממשיכים לעבוד
+  const sh = wb.getSheetByName('ניטור תצפיות');
+  const probe = (email, args, ui) => { S24.scripts.push(new (require('vm').Script)('function probe__(e) { return guard_(e); }')); try { return S24.call(email, 'probe__', args, ui); } finally { S24.scripts.pop(); } };
+  ok(probe('', []) === false && probe(ADMIN, []) === false && probe('', [{ triggerUid: 'FAKE' }]) === false, 'guard_: בלי ממשק ובלי מזהה אמיתי — חסום, גם כשהמנהל מחובר');
+  ok(probe('', [{ triggerUid: 'OWN1' }]) === true, 'guard_: טריגר אמיתי עובר');
+  ok(probe(ADMIN, [], true) === true && probe(OBS, [], true) === false, 'guard_: מהתפריט בגיליון, מנהל עובר ואחר לא');
+  ok(S24.call(ADMIN, 'apiSyncRoster').ok, 'סנכרון השיוך מהאתר עדיין עובד');
+}
+
+section('3.23: הצפה של קודי כניסה');
+{
+  const T25 = build({ obs: 20, edge: false }), wb = T25.wb, S25 = new Server(wb, [MAIN, WEBGS]);
+  const old = 'veteran@gmail.com';
+  S25.call('', 'apiLoginStart', [old]);
+  S25.call('', 'apiLoginVerify', [old, /(\d{6})$/.exec(wb.mail[wb.mail.length - 1].subject)[1]]);
+  let n = 0, msg = '';
+  wb.mailQuota = 1000;
+  for (let i = 0; i < 200 && !msg; i++) { try { S25.call('', 'apiLoginStart', ['a' + i + '@gmail.com']); n++; } catch (e) { msg = e.message; } }
+  ok(n === 79 && /הרבה בקשות/.test(msg), 'עד 80 קודים בשעה לכתובות חדשות');
+  ok(wb.mail.filter(m => /הרבה בקשות כניסה/.test(m.subject)).length === 1, 'המנהל מקבל הודעה אחת');
+  delete wb.cache['wotp_' + old];
+  ok(S25.call('', 'apiLoginStart', [old]).ok, 'מי שכבר נכנס בעבר ממשיך להיכנס');
+  wb.mailQuota = 29;
+  throws(() => S25.call('', 'apiLoginStart', ['z@gmail.com']), /מכסת/, 'כתובת חדשה לא אוכלת את המכסה ששמורה לתזכורות');
+  delete wb.cache['wotp_' + old];
+  ok(S25.call('', 'apiLoginStart', [old]).ok, 'מוכר נכנס גם אז');
 }
 
 section('ספריית שיטות מוצלחות');

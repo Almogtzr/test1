@@ -328,7 +328,36 @@ const PHONE = { viewport: { width: 390, height: 844 }, touch: true };
       await p.evaluate(() => { FORM.saved = true; }); errs.push(...s.errors); await s.ctx.close();
     }
   };
-  const res = await Promise.allSettled([wide(), phone(), other(), rough(), prevRead(), who322()]);
+  const fb323 = async () => {
+    sec('3.23: משוב לכתובת חדשה עובר דרך המנהל');
+    const T5 = build(), S5 = srv(T5), who = 'tester@cyber.org.il';
+    T5.wb.props.W_EDIT_ALL = '1';
+    const a = await open({ browser, T: T5, S: S5, email: who, ...PHONE }), p = a.page; await settle(p);
+    ok(await p.evaluate(() => !D.user.isAdmin && !D.cfg.mEmails), 'הדפדפן לא מקבל את הכתובות של המש"קיות');
+    const r = await p.evaluate(() => X.valid.filter(o => o.dn && o.fb !== 'כן')[0].r);
+    await p.evaluate(r => go('obs', { r: r }), r); await settle(p);
+    const mails = () => T5.wb.mail.filter(m => m.to === 'new.mash@gmail.com').length;
+    await p.locator('#thumb [data-act="obsMore"]').click(); await p.locator('.dlg [data-act="sendFb"]').click(); await p.waitForSelector('#sfTo'); await settle(p);
+    ok(/המנהל מאשר/.test(await txt(p, '#sfHint')), 'החלון מסביר שהכתובת תעבור אישור');
+    await p.screenshot({ path: OUT + '/shots/ux-sendfb.png' });
+    await p.fill('#sfTo', 'new.mash@gmail.com'); await p.click('[data-act="sendFbGo"]'); await p.waitForSelector('.dlg', { state: 'detached' });
+    ok(mails() === 0 && /לאישור המנהל/.test(await p.evaluate(() => $$('.toasts').map(t => t.textContent).join())), 'נאמר לשולח שזה מחכה לאישור, ולא נשלח כלום');
+    errs.push(...a.errors); await a.ctx.close();
+    for (const [dev, o] of [['מחשב', { viewport: { width: 1366, height: 800 } }], ['טלפון', PHONE]]) {
+      if (dev === 'טלפון') S5.call(who, 'apiSendFeedback', [r, null, 'second@gmail.com', false]);
+      const s = await open({ browser, T: T5, S: S5, ...o }), q = s.page; await settle(q);
+      await q.locator('[data-act="fbpOpen"]').first().click(); await q.waitForSelector('[data-act="fbpDo"]'); await settle(q);
+      ok(/מחכים לאישור/.test(await txt(q, '#main')), dev + ': מהבית מגיעים ישר לבקשות');
+      ok(await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth), dev + ': בלי גלילה לצד');
+      await q.screenshot({ path: OUT + '/shots/ux-fbp-' + (dev === 'מחשב' ? 'desk' : 'phone') + '.png' });
+      await q.click(dev === 'מחשב' ? '[data-act="fbpDo"][data-yes]' : '[data-act="fbpDo"]:not([data-yes])');
+      await q.waitForSelector('[data-act="fbpDo"]', { state: 'detached' }); await settle(q);
+      if (dev === 'מחשב') ok(mails() === 1 && await q.evaluate(r => X.byRow[r].fb === 'כן', r), 'אישור שולח את המשוב ומסמן שהועבר');
+      else ok(!T5.wb.mail.some(m => m.to === 'second@gmail.com'), 'דחייה לא שולחת');
+      errs.push(...s.errors); await s.ctx.close();
+    }
+  };
+  const res = await Promise.allSettled([fb323(),wide(), phone(), other(), rough(), prevRead(), who322()]);
   res.forEach(r => { if (r.status === 'rejected') ok(false, 'CRASHED: ' + r.reason.stack.split('\n').slice(0, 6).join('\n')); });
   await browser.close();
   ok(!errs.length, 'אין שגיאות JavaScript: ' + errs.slice(0, 3).join(' || '));

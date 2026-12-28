@@ -6,7 +6,8 @@ VIEWS.adm = function () {
   if (!ADM[ST.tab.adm]) ST.tab.adm = 'users';
   var nNew = ST.reports && ST.reports.items ? ST.reports.items.filter(function (x) { return x.st === 'חדש'; }).length : 0;
   if (!ST.reports) loadReports();
-  return ph('ניהול', '') + tabs('adm', [['users', 'משתמשים והרשאות'], ['reports', 'פניות', nNew || ''], ['lists', 'רשימות'], ['usage', 'שימוש באתר'], ['sys', 'מערכת']]) + ADM[ST.tab.adm]();
+  if (!ST.fbp) loadFbp();
+  return ph('ניהול', '') + tabs('adm', [['users', 'משתמשים והרשאות'], ['reports', 'פניות', (nNew + (D.cfg.fbPending || 0)) || ''], ['lists', 'רשימות'], ['usage', 'שימוש באתר'], ['sys', 'מערכת']]) + ADM[ST.tab.adm]();
 };
 var ADM = {};
 var ROLE_HELP = {
@@ -414,6 +415,34 @@ ACT.editAllSet = function (el) {
 
 
 /* ---------- פניות: תקלות, הצעות ושגיאות אוטומטיות ---------- */
+/* משובים שמחכים לאישור הכתובת */
+function loadFbp() {
+  ST.fbp = 'loading';
+  call('apiFbPending').then(function (l) { fbpSet(l); if (ST.view === 'adm') render(); })
+    .catch(function () { ST.fbp = []; });
+}
+function fbpSet(l) { ST.fbp = l; D.cfg.fbPending = l.length; }
+function fbpHtml() {
+  if (!Array.isArray(ST.fbp) || !ST.fbp.length) return '';
+  return '<div class="sheet"><div class="hd"><h2>משובים שמחכים לאישור שלך</h2></div><div class="bd"><p class="sub">אלה כתובות שעוד לא אושרו. באישור המשוב נשלח, והכתובת נשמרת למש"קית לפעם הבאה.</p></div><div class="list rep-list">' +
+    ST.fbp.map(function (p) {
+      return '<div class="li rep-i"><div class="rep-h"><b>' + esc(p.m) + '</b><span class="muted">תצפית מ-' + fmtD(p.d) + '</span></div>' +
+        '<div class="rep-t">לכתובת: <bdi dir="ltr">' + esc(p.to) + '</bdi><br>ביקש: <bdi dir="ltr">' + esc(p.by) + '</bdi>, ' + esc(p.t) + '</div>' +
+        '<div class="rep-n"><button type="button" class="btn sm pri" data-act="fbpDo" data-id="' + esc(p.id) + '" data-yes="1">' + ic('send') + 'אשר ושלח</button>' +
+        '<button type="button" class="btn sm" data-act="fbpDo" data-id="' + esc(p.id) + '">דחה</button></div></div>';
+    }).join('') + '</div></div>';
+}
+ACT.fbpOpen = function () { ST.tab.adm = 'reports'; ST.fbp = null; go('adm'); };
+ACT.fbpDo = function (el) {
+  var yes = el.dataset.yes === '1', box = el.closest('.rep-n');
+  $$('button', box).forEach(function (b) { b.disabled = true; });
+  call('apiFbDecide', el.dataset.id, yes).then(function (res) {
+    fbpSet(res.items);
+    var o = X.byRow[res.r];
+    if (res.sent && o) { if (res.fb) o.fb = res.fb; if (res.fd) o.fd = res.fd; delete DETAIL[o.r]; recompute(); }
+    render(); toast(yes ? 'המשוב נשלח, והכתובת נשמרה' : 'הבקשה נדחתה, והמשוב לא נשלח');
+  }).catch(function (e) { $$('button', box).forEach(function (b) { b.disabled = false; }); fail(e); });
+};
 function loadReports() {
   ST.reports = 'loading';
   call('apiReports').then(function (r) { ST.reports = r; if (ST.view === 'adm') render(); })
@@ -431,7 +460,7 @@ ADM.reports = function () {
     return !F.k || x.kind === F.k;
   });
   var cnt = function (k) { return R.items.filter(function (x) { return x.kind === k && x.st !== 'טופל' && x.st !== 'לא יטופל'; }).length; };
-  var h = '<div class="ledger" style="--n:3">' + ['תקלה', 'הצעה לשיפור', 'שגיאה אוטומטית'].map(function (k) {
+  var h = fbpHtml() + '<div class="ledger" style="--n:3">' + ['תקלה', 'הצעה לשיפור', 'שגיאה אוטומטית'].map(function (k) {
     return '<div class="cell"><div class="k">' + k + ' — פתוחות</div><div class="v">' + cnt(k) + '</div><div class="f">&nbsp;</div></div>';
   }).join('') + '</div>';
   h += '<div class="bar">' + seg('repSt', F.st, [['open', 'פתוחות'], ['all', 'הכל']]) +

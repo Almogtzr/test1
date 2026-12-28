@@ -165,7 +165,8 @@ function makeEnv(wb, state) {
     SpreadsheetApp: chain({
       getActive: () => wb, getActiveSpreadsheet: () => wb,
       flush: () => { wb.getSheets().forEach(s => { if (s.onFlush) s.onFlush(s); }); },
-      getUi: () => { throw new Error('Cannot call SpreadsheetApp.getUi() from this context.'); },
+      // ui: true = הרצה מתוך הגיליון (תפריט). בטריגר ובאתר אין ממשק
+      getUi: () => { if (!state.ui) throw new Error('Cannot call SpreadsheetApp.getUi() from this context.'); return { ButtonSet: {}, Button: {}, alert: () => {} }; },
       openById: id => { if (wb.books && wb.books[id]) return wb.books[id]; throw new Error('sim: openById לא נתמך'); },
       ProtectionType: {}, BorderStyle: {}, CopyPasteType: {}, InterpolationType: {}
     }),
@@ -236,8 +237,8 @@ class Server {
     this.calls = [];
   }
   /* כל קריאה רצה בהקשר חדש, כמו הרצה נפרדת ב-Apps Script */
-  call(email, fn, args) {
-    const state = { email: email };
+  call(email, fn, args, ui) {
+    const state = { email: email, ui: !!ui };
     const ctx = vm.createContext(makeEnv(this.wb, state));
     this.scripts.forEach(s => s.runInContext(ctx));
     const f = vm.runInContext('typeof ' + fn + ' === "function" ? ' + fn + ' : null', ctx);
@@ -249,6 +250,12 @@ class Server {
     const json = out === undefined ? undefined : JSON.parse(JSON.stringify(out));
     this.calls.push({ fn, ms: Date.now() - t0, bytes: out === undefined ? 0 : JSON.stringify(out).length });
     return json;
+  }
+  /* הרצה כמו שגוגל מריץ טריגר: בלי ממשק, עם אירוע שיש בו המזהה של הטריגר */
+  trigger(fn) {
+    const t = this.wb.triggers.filter(x => x.fn === fn)[0];
+    if (!t) throw new Error('sim: אין טריגר ' + fn);
+    return this.call('', fn, [{ triggerUid: t.id }]);
   }
 }
 
