@@ -419,6 +419,7 @@ td .cr{display:inline-block;min-width:34px;padding:1px 5px;border-radius:3px;tex
 .dlg .opt b{font-weight:600;display:block}
 .dlg .opt span{font-size:12.5px;color:var(--ink-2)}
 .dlg .opt.add b{color:var(--blue)}
+.dlg .opt.add svg{width:18px;height:18px;vertical-align:-4px;margin-inline-end:6px}
 .dlg .grp{padding:6px 16px;font-size:12px;font-weight:600;color:var(--ink-3);background:var(--wash);border-top:1px solid var(--rule-2)}
 .toasts{position:fixed;bottom:76px;inset-inline:0;z-index:99;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;padding:0 16px}
 @media(min-width:960px){.toasts{bottom:24px}}
@@ -1371,7 +1372,7 @@ var ST = {
 };
 var ACT = {}, VIEWS = {}, CH = {}, INP = {};
 /* גרסת הממשק — חייבת להיות זהה ל-WEB.VERSION בשרת. BUILD נכתב בזמן הבנייה. */
-var UI_VERSION = '3.21', BUILD = '2026-12-23 (8abc006)';
+var UI_VERSION = '3.22', BUILD = '2026-12-28 (3924c87)';
 
 function $(s, el) { return (el || document).querySelector(s); }
 function $$(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }
@@ -1556,7 +1557,7 @@ function pick(o) {
       html: '<div class="search"><input class="in" type="search" data-focus placeholder="' + esc(o.ph || 'חיפוש') + '" autocomplete="off"></div><div class="opts"></div>',
       done: res
     });
-    var input = $('input', ov), box = $('.opts', ov);
+    var input = $('input', ov), box = $('.opts', ov), adding = false;
     function draw() {
       var q = norm(input.value).toLowerCase();
       var h = '', n = 0, grp = null, exact = false;
@@ -1574,18 +1575,21 @@ function pick(o) {
         h += '<button type="button" class="opt add" data-custom="1"><b>' + esc(o.customLabel || 'השתמש ב') + ' "' + esc(input.value.trim()) + '"</b>' +
           '<span>לא ברשימה</span></button>';
       }
+      // addNew: כפתור גלוי להוספת ערך חדש, בלי לנחש שאפשר פשוט להקליד
+      if (o.addNew && !q) h = '<button type="button" class="opt add" data-new="1"><b>' + ic('plus') + esc(o.addNew) + '</b>' + (adding ? '<span>כתוב למעלה ולחץ על השורה שתופיע</span>' : '') + '</button>' + h;
       if (!h) h = '<div class="empty">לא נמצא דבר' + (o.custom ? '' : '. נסה חיפוש אחר') + '</div>';
       if (o.clear && !q) h = '<button type="button" class="opt" data-clear="1"><span>' + esc(o.clear) + '</span></button>' + h;
       box.innerHTML = h;
     }
     input.addEventListener('input', draw);
     input.addEventListener('keydown', function (ev) {
-      if (ev.key === 'Enter') { var first = $('.opt', box); if (first) first.click(); ev.preventDefault(); }
+      if (ev.key === 'Enter') { var first = $('.opt:not([data-new])', box); if (first) first.click(); ev.preventDefault(); }
     });
     box.addEventListener('click', function (ev) {
       var b = ev.target.closest('.opt');
       if (!b) return;
-      if (b.dataset.clear) closeDlg('');
+      if (b.dataset.new) { adding = true; input.placeholder = o.newPh || 'כתוב כאן'; draw(); input.focus(); }
+      else if (b.dataset.clear) closeDlg('');
       else if (b.dataset.custom) closeDlg(input.value.trim());
       else closeDlg(o.items[+b.dataset.i].v);
     });
@@ -1985,12 +1989,16 @@ function recompute() {
     if (r.pid) p.pid = r.pid;
     if (r.tr) p.tr = r.tr;
     if (r.x) p.x = r.x;
+    if (!r.g) p.on = 1;
   });
+  // gone: ירדה מקובץ השיוך. לא נספרת כפעילה ולא מומלצת; התצפיות עליה נשארות בדוחות
+  Object.keys(X.people).forEach(function (n) { X.people[n].gone = !X.people[n].on; });
 
   var names;
   if (D.user.seesAll) names = Object.keys(X.people);
   else if (D.mine && D.mine.length) names = D.mine.filter(function (n) { return X.people[n]; });
   else names = [];
+  names = names.filter(function (n) { return !X.people[n].gone; });
   X.scoped = !D.user.seesAll;
   X.universe = heSort(names);
   X.inUni = {}; X.universe.forEach(function (n) { X.inUni[n] = 1; });
@@ -2002,7 +2010,7 @@ function recompute() {
   X.alerts = buildAlerts();
   X.reco = buildReco();
   X.risk = Object.keys(X.byMash).map(function (n) { return X.ms[n]; })
-    .filter(function (s) { return s.risk; })
+    .filter(function (s) { return s.risk && !person(s.n).gone; })
     .sort(function (a, b) { return (b.risk.level - a.risk.level) || ((a.lastScore === null ? 999 : a.lastScore) - (b.lastScore === null ? 999 : b.lastScore)); });
   // רק טיוטות מהחודש האחרון; תצפיות ישנות שלא סומנו אינן "טיוטה שמחכה"
   X.drafts = D.obs.filter(function (o) { return !o.dn && o.e && isMine(o) && (!o.d || daysAgo(o.d) <= 30); });
@@ -2014,7 +2022,7 @@ function buildAlerts() {
   var cfg = D.cfg, out = [];
   Object.keys(X.byMash).forEach(function (n) {
     var st = X.ms[n];
-    if (st.lowTwice) {
+    if (st.lowTwice && !person(n).gone) {
       out.push({ sev: 1, kind: 'low2', title: 'ציון נמוך פעמיים ברצף', m: n, o: st.last,
         info: f1(st.lowTwice[0]) + ' ואז ' + f1(st.lowTwice[1]), todo: 'לתאם שיחת משוב ותצפית מלווה' });
     }
@@ -2027,7 +2035,7 @@ function buildAlerts() {
   // תצפית קליטה: מש"קית חדשה בקובץ השיוך שעוד לא נצפתה
   var NEW = D.newMash || {};
   Object.keys(NEW).forEach(function (n) {
-    if ((X.byMash[n] || []).length) return;
+    if ((X.byMash[n] || []).length || person(n).gone) return;
     var days = daysAgo(NEW[n]);
     if (days === null || days < cfg.onboardWarn) return;
     var p = person(n);
@@ -2078,7 +2086,7 @@ function pivot(list, keyFn) {
 function responsibility(field) {
   var own = {};
   D.roster.forEach(function (r) {
-    if (r.sus) return;
+    if (r.sus || r.g) return;
     var who = r[field];
     if (!who || /^\d{5,}$/.test(who)) return;
     if (!X.scoped || X.inUni[r.n]) {
@@ -3015,7 +3023,7 @@ function insights() {
   var lastBy = {};
   v.forEach(function (o) { if (!lastBy[o.m] || o.d > lastBy[o.m].d) lastBy[o.m] = o; });
   var lowNoFu = Object.keys(lastBy).map(function (m) { return lastBy[m]; })
-    .filter(function (o) { return o.s !== null && o.s < low && age(o) >= 14 && age(o) <= 75; });
+    .filter(function (o) { return !person(o.m).gone && o.s !== null && o.s < low && age(o) >= 14 && age(o) <= 75; });
   if (lowNoFu.length) out.push({ kind: 'act', w: 3 + lowNoFu.length, icon: 'care',
     t: lowNoFu.length === 1 ? lowNoFu[0].m + ' קיבלה ציון נמוך (' + f1(lowNoFu[0].s) + ') לפני ' + age(lowNoFu[0]) + ' ימים, ועדיין לא נצפתה שוב.'
       : lowNoFu.length + ' מש"קיות קיבלו ציון נמוך לפני יותר משבועיים, ועדיין לא נצפו שוב.',
@@ -3086,8 +3094,29 @@ function formBlank() {
     role: '', observer: '', date: D.today, scores: sc, details: de, keep: '', improve: '', personal: '', feedback: '',
     follow: '', followNote: '', goals: '', fbDate: '', boosts: [], quotes: [] };
 }
+/* ---------- תפקידים ושמות ----------
+   הרשימות נבנות ממה שהמערכת יודעת: העמודות בגיליון "נתונים", קובץ השיוך (מנה"דים
+   ומפקדות), ומי שכבר צפו באותו תפקיד. לכן תפקיד או שם חדש מופיע לכולם אחרי שנשמר בתצפית. */
+function cleanNames(list) {
+  var seen = {};
+  return list.filter(function (n) {
+    var k = norm(n);
+    if (!k || k === 'אין' || k === '-' || /^\d+$/.test(k) || k.indexOf(',') !== -1 || seen[k]) return false;
+    return (seen[k] = true);
+  });
+}
+function roleList() { return cleanNames((D.lists.roles || []).concat(D.obs.map(function (o) { return o.ro; }))); }
+function roleNames(role) {
+  if (!role) return [];
+  var by = D.lists.observers || {}, k = norm(role), out = [];
+  [by, D.lists.extra || {}].forEach(function (b) { Object.keys(b).forEach(function (r) { if (same(r, role)) out = out.concat(b[r]); }); });
+  var f = k === 'מנהד אזורי' || k === 'מנהד' ? 'mn' : k === 'מפקדת' ? 'mf' : '';
+  if (f) D.roster.forEach(function (r) { if (!r.sus && !r.g) out.push(r[f]); });
+  D.obs.forEach(function (o) { if (same(o.ro, role)) out.push(o.ob); });
+  return heSort(cleanNames(out));
+}
 function guessRole() {
-  var saved = lsGet('my_role'), roles = D.lists.roles || [];
+  var saved = lsGet('my_role'), roles = roleList();
   if (saved && roles.indexOf(saved) !== -1) return saved;
   var mine = X.valid.filter(isMine)[0];
   if (mine && mine.ro) return mine.ro;
@@ -3385,8 +3414,7 @@ VIEWS.form = function () {
 
   /* 3 — המתצפת */
   h += '<div class="sheet" id="st3"><div class="hd"><span class="step" aria-hidden="true">' + ic('eye') + '<i>3</i></span><h2>מי צפה</h2><span class="st-state" id="ss3"></span></div><div class="bd"><div class="g2">';
-  h += '<div class="fld"><label for="fRole">התפקיד שלך</label><select id="fRole" class="in' + (M.role ? ' err' : '') + '" data-ch="fRole"><option value="">בחר תפקיד</option>' +
-    uniq((L.roles || []).concat(f.role ? [f.role] : [])).map(function (s) { return '<option' + (s === f.role ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '</select></div>';
+  h += '<div class="fld"><span class="lb">התפקיד שלך</span>' + pickBtn('pkRole', f.role, 'בחר תפקיד', M.role ? ' err' : '') + '</div>';
   h += '<div class="fld"><span class="lb">השם שלך</span>' + pickBtn('pkObserver', f.observer, 'בחר שם', M.observer ? ' err' : '') + '</div>';
   h += '</div></div></div>';
 
@@ -3503,11 +3531,15 @@ CH.fShift = function (el) {
   if (f.shift !== el.value) { f.shift = el.value; f.lesson = ''; }
   delete FORM.miss.shift; formTouch(); render();
 };
-CH.fRole = function (el) {
-  var f = FORM.f, list = (D.lists.observers || {})[el.value] || [];
-  f.role = el.value;
-  if (f.observer && list.length && list.indexOf(f.observer) === -1 && !same(f.observer, D.user.name)) f.observer = '';
-  delete FORM.miss.role; formTouch(); render();
+ACT.pkRole = function () {
+  pick({ title: 'התפקיד שלך', ph: 'חיפוש תפקיד', items: roleList().map(function (r) { return { v: r, t: r }; }), cur: FORM.f.role,
+    custom: true, customLabel: 'הוסף תפקיד:', addNew: 'הוסף תפקיד חדש', newPh: 'שם התפקיד החדש' }).then(function (v) {
+    if (v === null) return;
+    var f = FORM.f, list = roleNames(v);
+    if (v !== f.role && f.observer && list.length && !list.some(function (n) { return same(n, f.observer); }) && !same(f.observer, D.user.name)) f.observer = '';
+    f.role = v;
+    delete FORM.miss.role; formTouch(); render();
+  });
 };
 ACT.fSeg = function (el) {
   var k = el.dataset.k, v = el.dataset.val;
@@ -3553,11 +3585,18 @@ ACT.draftDrop = function () {
     .then(function (yes) { if (yes) drop(); });
 };
 
+/* מי שירדה מקובץ השיוך: בסוף הרשימה, כדי שעדיין אפשר יהיה להשלים תצפית שכבר נעשתה */
+function activeFirst() {
+  var on = [], off = [];
+  heSort(Object.keys(X.people)).forEach(function (n) { (X.people[n].gone ? off : on).push(n); });
+  return on.concat(off);
+}
 ACT.pkMash = function () {
   var items = [], scoped = X.scoped && X.universe.length;
   if (scoped) X.universe.forEach(function (n) { items.push({ v: n, t: n, s: X.people[n].ra.join(' / '), g: 'באחריותך' }); });
-  heSort(Object.keys(X.people)).forEach(function (n) {
+  activeFirst().forEach(function (n) {
     if (scoped && X.inUni[n]) return;
+    if (X.people[n].gone) { items.push({ v: n, t: n, s: X.people[n].ra.join(' / '), g: 'לא בקובץ השיוך' }); return; }
     items.push({ v: n, t: n, s: X.people[n].ra.join(' / '), g: scoped ? 'שאר המש"קיות' : '' });
   });
   pick({ title: 'בחירת מש"קית', ph: 'הקלד שם או רשות', items: items, cur: FORM.f.mashakit, custom: true, customLabel: 'מש"קית שאינה ברשימה:' })
@@ -3587,7 +3626,7 @@ ACT.pkLesson = function () {
 };
 ACT.pkBoost = function () {
   var cfg = D.cfg, items = [{ v: cfg.noBoost, t: 'אין מתגברת' }];
-  heSort(Object.keys(X.people)).forEach(function (n) { if (n !== FORM.f.mashakit) items.push({ v: n, t: n, s: X.people[n].ra.join(' / ') }); });
+  activeFirst().forEach(function (n) { if (n !== FORM.f.mashakit) items.push({ v: n, t: n, s: X.people[n].ra.join(' / ') }); });
   pick({ title: 'מש"קית מתגברת', items: items, cur: FORM.f.boost, custom: true, customLabel: 'שם שאינו ברשימה:' }).then(function (v) {
     if (v === null) return;
     FORM.f.boost = v;
@@ -3597,15 +3636,15 @@ ACT.pkBoost = function () {
   });
 };
 ACT.pkObserver = function () {
-  var by = D.lists.observers || {}, list = by[FORM.f.role] || [], items = [];
-  if (D.user.name) items.push({ v: D.user.name, t: D.user.name, s: 'את/ה', g: list.length ? 'אני' : '' });
-  list.forEach(function (n) { if (!same(n, D.user.name)) items.push({ v: n, t: n, g: FORM.f.role }); });
-  if (!list.length) {
-    var all = [];
-    Object.keys(by).forEach(function (k) { all = all.concat(by[k]); });
-    heSort(uniq(all)).forEach(function (n) { if (!same(n, D.user.name)) items.push({ v: n, t: n }); });
-  }
-  pick({ title: 'שם המתצפת', items: items, cur: FORM.f.observer, custom: true, customLabel: 'שם שאינו ברשימה:' })
+  var role = FORM.f.role, list = roleNames(role), items = [], used = {};
+  var add = function (n, g, s) { if (used[norm(n)]) return; used[norm(n)] = 1; items.push({ v: n, t: n, g: g, s: s }); };
+  if (D.user.name) add(D.user.name, 'אני', 'את/ה');
+  list.forEach(function (n) { add(n, role); });
+  // כל שאר השמות, לפי תפקיד. כשאין שמות לתפקיד שנבחר, זו הרשימה כולה
+  var by = D.lists.observers || {};
+  cleanNames(roleList().concat(Object.keys(by))).forEach(function (r) { roleNames(r).forEach(function (n) { add(n, (list.length ? 'תפקידים אחרים: ' : '') + r); }); });
+  D.obs.forEach(function (o) { if (o.ob) add(o.ob, 'שמות נוספים'); });
+  pick({ title: 'שם המתצפת', ph: 'חיפוש שם', items: items, cur: FORM.f.observer, custom: true, customLabel: 'הוסף שם:', addNew: 'הוסף שם חדש', newPh: 'שם מלא' })
     .then(function (v) { if (v === null) return; FORM.f.observer = v; delete FORM.miss.observer; formTouch(); render(); });
 };
 
@@ -4125,7 +4164,7 @@ function boostsExtraHtml(f) {
 }
 ACT.bxAdd = function () {
   var f = FORM.f, taken = [f.mashakit, f.boost].concat((f.boosts || []).map(function (b) { return b.n; })), items = [];
-  heSort(Object.keys(X.people)).forEach(function (n) { if (taken.indexOf(n) === -1) items.push({ v: n, t: n, s: X.people[n].ra.join(' / ') }); });
+  activeFirst().forEach(function (n) { if (taken.indexOf(n) === -1) items.push({ v: n, t: n, s: X.people[n].ra.join(' / ') }); });
   pick({ title: 'מתגברת נוספת', items: items, cur: '', custom: true, customLabel: 'שם שאינו ברשימה:' }).then(function (v) {
     if (v === null || !v || taken.indexOf(v) !== -1) return;
     (f.boosts = f.boosts || []).push({ n: v, f: '', note: '' });
@@ -4253,7 +4292,7 @@ VIEWS.card = function () {
 
   var h = back + '<div class="ph"><div><div class="name">' + esc(name) + '</div><div class="sub" style="margin-top:4px">' +
     esc(p.ra.join(' / ') || 'רשות לא ידועה') + (p.mc ? ' · מחזור ' + esc(p.mc) : '') + '</div></div>' +
-    '<span style="align-self:center">' + statusChip(st) + trChip(name) + '</span><span class="sp"></span>' +
+    '<span style="align-self:center">' + (p.gone ? '<span class="chip">לא בקובץ השיוך</span>' : statusChip(st) + trChip(name)) + '</span><span class="sp"></span>' +
     (D.user.canWrite ? '<button type="button" class="btn pri no-print" data-act="go" data-v="form" data-n="' + esc(name) + '">' + ic('plus') + 'תצפית חדשה עליה</button>' : '') +
     (st.total ? '<button type="button" class="btn no-print" data-act="go" data-v="sum" data-n="' + esc(name) + '">' + ic('doc') + 'דף סיכום להדפסה</button>' : '') + '</div>';
 
@@ -4267,10 +4306,11 @@ VIEWS.card = function () {
   cells.push('<div class="cell"><div class="k">שינוי מהתצפית הראשונה</div><div class="v">' + sg(st.diff) + '</div><div class="f' + (st.diff !== null && st.diff < 0 ? ' bad' : (st.diff > 0 ? ' good' : '')) + '">' + (st.diff === null ? '&nbsp;' : (st.diff < 0 ? 'ירידה' : (st.diff > 0 ? 'עלייה' : 'ללא שינוי'))) + '</div></div>');
   h += '<div class="ledger" style="--n:5">' + cells.join('') + '</div>';
 
-  if (st.risk && st.risk.level >= 3) {
+  if (p.gone) h += '<div class="callout"><div class="x"><b>ירדה מקובץ השיוך</b><br>היא לא נספרת בין המש"קיות הפעילות ולא מופיעה בהמלצות. התצפיות עליה נשארות כאן ובדוחות.</div></div>';
+  if (!p.gone && st.risk && st.risk.level >= 3) {
     h += '<div class="callout ' + (st.risk.level >= 5 ? 'bad' : 'warn') + '"><div class="x"><b>סיכון ' + esc(st.risk.label) + '</b><ul class="reasons">' +
       st.risk.reasons.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('') + '</ul></div></div>';
-  } else if (st.reco) {
+  } else if (st.reco && !p.gone) {
     h += '<div class="callout"><div class="x"><b>כדאי לצפות בה</b><br>' + esc(st.reco.why) + '</div></div>';
   }
 
@@ -5528,7 +5568,7 @@ ADM.sys = function () {
      ['משוב באיחור', 'אחרי ' + cfg.feedbackDays + ' ימים'], ['לא נצפתה זמן רב', 'אחרי ' + cfg.staleDays + ' ימים'], ['ירידה שמדליקה סיכון', cfg.riskDrop + ' נקודות ומעלה'],
      ['סמסטר נוכחי', X.sem]].map(function (p) { return '<dt>' + esc(p[0]) + '</dt><dd>' + esc(p[1]) + '</dd>'; }).join('') + '</dl></div></div>' +
     '<div class="sheet"><div class="hd"><h2>מצב המערכת</h2></div><div class="bd"><dl class="kv">' +
-    [['גרסת הממשק', UI_VERSION + ' · נבנה ' + BUILD], ['גרסת השרת', cfg.version], ['תצפיות', D.obs.length], ['מש"קיות בשיוך', Object.keys(X.people).length], ['רשויות', (D.rashuyot || []).length],
+    [['גרסת הממשק', UI_VERSION + ' · נבנה ' + BUILD], ['גרסת השרת', cfg.version], ['תצפיות', D.obs.length], ['מש"קיות בשיוך', Object.keys(X.people).filter(function (n) { return !X.people[n].gone; }).length], ['רשויות', (D.rashuyot || []).length],
      ['שיפטים', (D.lists.shifts || []).length], ['מחובר כ', D.user.email || 'אורח']].map(function (p) { return '<dt>' + esc(p[0]) + '</dt><dd>' + esc(p[1]) + '</dd>'; }).join('') + '</dl></div></div></div>';
   return h;
 };

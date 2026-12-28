@@ -16,7 +16,7 @@ var ST = {
 };
 var ACT = {}, VIEWS = {}, CH = {}, INP = {};
 /* גרסת הממשק — חייבת להיות זהה ל-WEB.VERSION בשרת. BUILD נכתב בזמן הבנייה. */
-var UI_VERSION = '3.21', BUILD = '%%BUILD%%';
+var UI_VERSION = '3.22', BUILD = '%%BUILD%%';
 
 function $(s, el) { return (el || document).querySelector(s); }
 function $$(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }
@@ -201,7 +201,7 @@ function pick(o) {
       html: '<div class="search"><input class="in" type="search" data-focus placeholder="' + esc(o.ph || 'חיפוש') + '" autocomplete="off"></div><div class="opts"></div>',
       done: res
     });
-    var input = $('input', ov), box = $('.opts', ov);
+    var input = $('input', ov), box = $('.opts', ov), adding = false;
     function draw() {
       var q = norm(input.value).toLowerCase();
       var h = '', n = 0, grp = null, exact = false;
@@ -219,18 +219,21 @@ function pick(o) {
         h += '<button type="button" class="opt add" data-custom="1"><b>' + esc(o.customLabel || 'השתמש ב') + ' "' + esc(input.value.trim()) + '"</b>' +
           '<span>לא ברשימה</span></button>';
       }
+      // addNew: כפתור גלוי להוספת ערך חדש, בלי לנחש שאפשר פשוט להקליד
+      if (o.addNew && !q) h = '<button type="button" class="opt add" data-new="1"><b>' + ic('plus') + esc(o.addNew) + '</b>' + (adding ? '<span>כתוב למעלה ולחץ על השורה שתופיע</span>' : '') + '</button>' + h;
       if (!h) h = '<div class="empty">לא נמצא דבר' + (o.custom ? '' : '. נסה חיפוש אחר') + '</div>';
       if (o.clear && !q) h = '<button type="button" class="opt" data-clear="1"><span>' + esc(o.clear) + '</span></button>' + h;
       box.innerHTML = h;
     }
     input.addEventListener('input', draw);
     input.addEventListener('keydown', function (ev) {
-      if (ev.key === 'Enter') { var first = $('.opt', box); if (first) first.click(); ev.preventDefault(); }
+      if (ev.key === 'Enter') { var first = $('.opt:not([data-new])', box); if (first) first.click(); ev.preventDefault(); }
     });
     box.addEventListener('click', function (ev) {
       var b = ev.target.closest('.opt');
       if (!b) return;
-      if (b.dataset.clear) closeDlg('');
+      if (b.dataset.new) { adding = true; input.placeholder = o.newPh || 'כתוב כאן'; draw(); input.focus(); }
+      else if (b.dataset.clear) closeDlg('');
       else if (b.dataset.custom) closeDlg(input.value.trim());
       else closeDlg(o.items[+b.dataset.i].v);
     });

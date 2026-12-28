@@ -105,7 +105,7 @@ async function rateAll(p, vals) {
   await p.fill('#fKlass', "ח'2");
   await p.selectOption('#fShift', 'Shift2Code'); await settle(p);
   await pickOpt(p, 'pkLesson', '3', 'מפגש 3');
-  await p.selectOption('#fRole', 'מנהד אזורי'); await settle(p);
+  await pickOpt(p, 'pkRole', '', 'מנהד אזורי'); await settle(p);
   await pickOpt(p, 'pkObserver', '', ro.manhad);
   await rateAll(p, [5, 4, 3, 4, 5, 4]);
   const expect = Math.round((5 / 5 * .1 + 4 / 5 * .15 + 3 / 5 * .15 + 4 / 5 * .15 + 5 / 5 * .15 + 4 / 5 * .3) * 100);
@@ -138,7 +138,7 @@ async function rateAll(p, vals) {
   await pickOpt(p, 'pkSchool', '', 'מקיף א');
   await p.selectOption('#fShift', 'Shift2Code'); await settle(p);
   await pickOpt(p, 'pkLesson', '3', 'מפגש 3');
-  await p.selectOption('#fRole', 'מנהד אזורי'); await settle(p);
+  await pickOpt(p, 'pkRole', '', 'מנהד אזורי'); await settle(p);
   await pickOpt(p, 'pkObserver', '', ro.manhad);
   await saveDraft(p); await settle(p);
   ok(await p.isVisible('.dlg') && /זהה כבר קיימת/.test(await txt(p, '.dlg')), 'חלון אזהרת כפילות');
@@ -163,7 +163,7 @@ async function rateAll(p, vals) {
   await p.fill('#fKlass', "ז'1");
   await p.selectOption('#fShift', 'מדמח_א'); await settle(p);
   await pickOpt(p, 'pkLesson', '', 'מפגש 1');
-  await p.selectOption('#fRole', 'מפקדת'); await settle(p);
+  await pickOpt(p, 'pkRole', '', 'מפקדת'); await settle(p);
   await pickOpt(p, 'pkObserver', '', ro2.mef);
   await pickOpt(p, 'pkBoost', '', T.roster[30].name);
   ok(await p.isVisible('[data-k="boostFn"]'), 'נבחרה מתגברת — מופיע דירוג התפקוד');
@@ -362,7 +362,7 @@ async function rateAll(p, vals) {
   ok(scopeOk && await p.evaluate(() => D.obs.length) > 0, 'רואה רק את שבאחריותה');
   ok(await p.evaluate(() => D.roster.every(r => r.pid === undefined)), 'מספרים אישיים לא נשלחים לדפדפן');
   await p.click('.rail [data-act="newObs"]'); await settle(p);
-  ok((await p.inputValue('#fRole')) === 'מנהד אזורי' && (await txt(p, '[data-act="pkObserver"] .v')).trim() === 'אביה בצלאל', 'התפקיד והשם מולאו מראש');
+  ok((await txt(p, '[data-act="pkRole"] .v')).trim() === 'מנהד אזורי' && (await txt(p, '[data-act="pkObserver"] .v')).trim() === 'אביה בצלאל', 'התפקיד והשם מולאו מראש');
   await p.click('[data-act="pkMash"]'); await p.waitForSelector('.dlg .grp');
   ok(/באחריותך/.test(await txt(p, '.dlg .grp')), 'בבחירת מש"קית, שלה מופיעות ראשונות');
   await p.click('.dlg [data-act="dlgClose"]');
@@ -660,7 +660,7 @@ async function rateAll(p, vals) {
     await p.fill('#fKlass', 'ז1');
     await p.selectOption('#fShift', 'Shift2Code'); await settle(p);
     await pickOpt(p, 'pkLesson', '3', 'מפגש 3');
-    await p.selectOption('#fRole', 'מנהד אזורי'); await settle(p);
+    await pickOpt(p, 'pkRole', '', 'מנהד אזורי'); await settle(p);
     await pickOpt(p, 'pkObserver', '', r.manhad);
     await rateAll(p, [2, 2, 2, 2, 2, 2]);
     await p.fill('#fKeep', 'טוב'); await p.fill('#fImp', 'לשפר');

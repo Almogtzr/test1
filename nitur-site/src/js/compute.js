@@ -166,12 +166,16 @@ function recompute() {
     if (r.pid) p.pid = r.pid;
     if (r.tr) p.tr = r.tr;
     if (r.x) p.x = r.x;
+    if (!r.g) p.on = 1;
   });
+  // gone: ירדה מקובץ השיוך. לא נספרת כפעילה ולא מומלצת; התצפיות עליה נשארות בדוחות
+  Object.keys(X.people).forEach(function (n) { X.people[n].gone = !X.people[n].on; });
 
   var names;
   if (D.user.seesAll) names = Object.keys(X.people);
   else if (D.mine && D.mine.length) names = D.mine.filter(function (n) { return X.people[n]; });
   else names = [];
+  names = names.filter(function (n) { return !X.people[n].gone; });
   X.scoped = !D.user.seesAll;
   X.universe = heSort(names);
   X.inUni = {}; X.universe.forEach(function (n) { X.inUni[n] = 1; });
@@ -183,7 +187,7 @@ function recompute() {
   X.alerts = buildAlerts();
   X.reco = buildReco();
   X.risk = Object.keys(X.byMash).map(function (n) { return X.ms[n]; })
-    .filter(function (s) { return s.risk; })
+    .filter(function (s) { return s.risk && !person(s.n).gone; })
     .sort(function (a, b) { return (b.risk.level - a.risk.level) || ((a.lastScore === null ? 999 : a.lastScore) - (b.lastScore === null ? 999 : b.lastScore)); });
   // רק טיוטות מהחודש האחרון; תצפיות ישנות שלא סומנו אינן "טיוטה שמחכה"
   X.drafts = D.obs.filter(function (o) { return !o.dn && o.e && isMine(o) && (!o.d || daysAgo(o.d) <= 30); });
@@ -195,7 +199,7 @@ function buildAlerts() {
   var cfg = D.cfg, out = [];
   Object.keys(X.byMash).forEach(function (n) {
     var st = X.ms[n];
-    if (st.lowTwice) {
+    if (st.lowTwice && !person(n).gone) {
       out.push({ sev: 1, kind: 'low2', title: 'ציון נמוך פעמיים ברצף', m: n, o: st.last,
         info: f1(st.lowTwice[0]) + ' ואז ' + f1(st.lowTwice[1]), todo: 'לתאם שיחת משוב ותצפית מלווה' });
     }
@@ -208,7 +212,7 @@ function buildAlerts() {
   // תצפית קליטה: מש"קית חדשה בקובץ השיוך שעוד לא נצפתה
   var NEW = D.newMash || {};
   Object.keys(NEW).forEach(function (n) {
-    if ((X.byMash[n] || []).length) return;
+    if ((X.byMash[n] || []).length || person(n).gone) return;
     var days = daysAgo(NEW[n]);
     if (days === null || days < cfg.onboardWarn) return;
     var p = person(n);
@@ -259,7 +263,7 @@ function pivot(list, keyFn) {
 function responsibility(field) {
   var own = {};
   D.roster.forEach(function (r) {
-    if (r.sus) return;
+    if (r.sus || r.g) return;
     var who = r[field];
     if (!who || /^\d{5,}$/.test(who)) return;
     if (!X.scoped || X.inUni[r.n]) {

@@ -285,7 +285,50 @@ const PHONE = { viewport: { width: 390, height: 844 }, touch: true };
       errs.push(...s.errors); await s.ctx.close();
     }
   };
-  const res = await Promise.allSettled([wide(), phone(), other(), rough(), prevRead()]);
+  const who322 = async () => {
+    sec('3.22: תפקידים ושמות, ומי שירדה מקובץ השיוך');
+    const T4 = build(), map = T4.wb.getSheetByName('מיפוי'), hdr = map.cells[0][0] === 'מש"קית' ? 0 : 1;
+    const mk = (n, i) => { const r = map.cells[hdr + 1].slice(); r[0] = n; r[1] = '77' + i; r[9] = 'לא מופיעה בקובץ השיוך'; map.appendRow(r); };
+    mk('ירדה בלי תצפית', 1);
+    const seen = T4.wb.getSheetByName('ניטור תצפיות').cells[4][2];
+    map.cells.forEach((r, i) => { if (i > hdr && r[0] === seen) r[9] = 'לא מופיעה בקובץ השיוך'; });
+    const S4 = srv(T4);
+    for (const [dev, o] of [['מחשב', { viewport: { width: 1366, height: 800 } }], ['טלפון', PHONE]]) {
+      const s = await open({ browser, T: T4, S: S4, ...o }), p = s.page; await settle(p);
+      if (dev === 'מחשב') {
+        ok(await p.evaluate(n => [n, 'ירדה בלי תצפית'].every(x => X.universe.indexOf(x) === -1 && !X.reco.some(s => s.n === x) && !X.risk.some(s => s.n === x) && whoNext().list.concat(whoNext().rest).every(s => s.n !== x)), seen), 'מי שירדה לא בפעילות, לא בסיכון ולא בהמלצות');
+        ok(await p.evaluate(n => X.valid.some(o => o.m === n) && responsibility('mn').every(r => r.names.indexOf('ירדה בלי תצפית') === -1), seen), 'התצפיות עליה נשארות, והכיסוי לא סופר אותה');
+        await p.evaluate(n => go('card', { n }), seen); await settle(p);
+        ok(/ירדה מקובץ השיוך/.test(await txt(p, '#main')), 'בכרטיס שלה כתוב שהיא לא בקובץ');
+      }
+      await p.evaluate(() => go('form')); await settle(p);
+      const names = async () => p.evaluate(() => $$('.dlg .opt[data-i] b').map(b => b.textContent));
+      const pickRole = async t => { await p.click('[data-act="pkRole"]'); await p.waitForSelector('.dlg .opts'); await p.locator('.dlg .opt[data-i]', { hasText: t }).first().click(); await settle(p); };
+      const first = async () => p.evaluate(() => { const g = $$('.dlg .opts > *'), out = []; let n = 0; g.forEach(e => { if (e.classList.contains('grp')) n++; else if (n === 1) out.push(e.querySelector('b').textContent); }); return out; });
+      for (const [role, f] of [['מנהד אזורי', 'mn'], ['מפקדת', 'mf']]) {
+        await pickRole(role); await p.click('[data-act="pkObserver"]'); await p.waitForSelector('.dlg .opts');
+        const f1 = await first(), all = await p.evaluate(f => uniq(D.roster.filter(r => !r.sus && !r.g).map(r => r[f])), f);
+        ok(all.every(n => f1.indexOf(n) !== -1), dev + ': ' + role + ': כל השמות מקובץ השיוך מופיעים ראשונים');
+        await p.click('.dlg [data-act="dlgClose"]'); await settle(p);
+      }
+      if (dev === 'טלפון') await p.click('[data-act="pkRole"]').then(() => p.waitForTimeout(250)).then(() => p.screenshot({ path: 'shots/ux-pick-role.png' })).then(() => p.click('.dlg [data-act="dlgClose"]'));
+      await p.click('[data-act="pkRole"]'); ok(await p.evaluate(() => $('.dlg [data-new]').offsetHeight < 60), dev + ': כפתור ההוספה בגובה של שורה'); await p.click('.dlg [data-act="dlgClose"]'); await settle(p);
+      // תפקיד חדש: כל הרשימה, ושם חדש
+      const role = 'תפקיד ' + dev, nm = 'שם חדש ' + dev;
+      await p.click('[data-act="pkRole"]'); await p.click('.dlg [data-new]'); await p.keyboard.type(role); await p.click('.dlg [data-custom]'); await settle(p);
+      ok((await txt(p, '[data-act="pkRole"] .v')).trim() === role, dev + ': אפשר להוסיף תפקיד חדש');
+      await p.click('[data-act="pkObserver"]'); await p.waitForSelector('.dlg .opts');
+      const n = await names(), every = await p.evaluate(() => uniq(D.obs.map(o => o.ob)));
+      ok(every.every(x => n.indexOf(x) !== -1) && n.length === new Set(n).size, dev + ': לתפקיד לא מוכר מוצעת כל הרשימה, בלי כפילויות');
+      if (dev === 'טלפון') await p.screenshot({ path: 'shots/ux-pick-name.png' });
+      await p.click('.dlg [data-new]'); await p.keyboard.type(nm); await p.keyboard.press('Enter'); await settle(p);
+      ok((await txt(p, '[data-act="pkObserver"] .v')).trim() === nm, dev + ': אפשר להוסיף שם חדש, גם במקש Enter');
+      const back = await p.evaluate(async ([role, nm]) => { const m = X.universe[0]; formSetMash(m); FORM.f.school = 'x'; const r = await call('apiSave', { f: FORM.f }); D = await call('apiRefresh'); recompute(); return [roleList().indexOf(role) !== -1, roleNames(role).join()]; }, [role, nm]);
+      ok(back[0] && back[1] === nm, dev + ': אחרי שמירה התפקיד והשם מוצעים לכולם');
+      await p.evaluate(() => { FORM.saved = true; }); errs.push(...s.errors); await s.ctx.close();
+    }
+  };
+  const res = await Promise.allSettled([wide(), phone(), other(), rough(), prevRead(), who322()]);
   res.forEach(r => { if (r.status === 'rejected') ok(false, 'CRASHED: ' + r.reason.stack.split('\n').slice(0, 6).join('\n')); });
   await browser.close();
   ok(!errs.length, 'אין שגיאות JavaScript: ' + errs.slice(0, 3).join(' || '));

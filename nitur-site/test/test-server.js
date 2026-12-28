@@ -870,6 +870,20 @@ section('תצפית קליטה: מש"קיות חדשות בקובץ השיוך')
   ok(!S20.call(ADMIN, 'apiInit').newMash['מש"קית חדשה לגמרי'], 'אחרי 90 יום כבר לא נחשבת חדשה');
 }
 
+section('3.22: מי שירדה מקובץ השיוך, ושמות לפי תפקיד');
+{
+  const T22 = build({ obs: 40, edge: false }), S22 = new Server(T22.wb, [MAIN, WEBGS]);
+  const map = T22.wb.getSheetByName('מיפוי'), hdr = map.cells[0][0] === 'מש"קית' ? 0 : 1;
+  const row = map.cells[hdr + 1].slice(); row[0] = 'ירדה מהקובץ'; row[9] = 'לא מופיעה בקובץ השיוך'; map.appendRow(row);
+  const D22 = T22.wb.getSheetByName('נתונים'), hd = D22.cells[0];
+  D22.cells.slice(1).find(r => !r[hd.indexOf('תפקיד מתצפת')])[hd.indexOf('תפקיד מתצפת')] = 'משהד';
+  const r22 = S22.call(ADMIN, 'apiInit');
+  ok(r22.roster.filter(r => r.n === 'ירדה מהקובץ').every(r => r.g === 1) && !r22.roster.find(r => r.n === T22.roster[0].name).g, 'מי שלא בקובץ השיוך מסומנת, והשאר לא');
+  ok(r22.lists.extra['משהד'].includes('ליאור גאון') && !r22.lists.observers['משהד'], 'שמות של משהד נלקחים מעמודת "ממשבות מהצבא", בנפרד מהרשימה שעורכים');
+  const mn = S22.call(ADMIN, 'apiManhadEmails').find(x => x.name === row[8]);
+  ok(mn.n === r22.roster.filter(r => r.mn === row[8] && !r.g && !r.sus).length, 'לא נספרת אצל המנה"ד');
+}
+
 section('ספריית שיטות מוצלחות');
 {
   const T23 = build({ obs: 10, edge: false });

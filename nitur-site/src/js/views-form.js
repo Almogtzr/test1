@@ -11,8 +11,29 @@ function formBlank() {
     role: '', observer: '', date: D.today, scores: sc, details: de, keep: '', improve: '', personal: '', feedback: '',
     follow: '', followNote: '', goals: '', fbDate: '', boosts: [], quotes: [] };
 }
+/* ---------- תפקידים ושמות ----------
+   הרשימות נבנות ממה שהמערכת יודעת: העמודות בגיליון "נתונים", קובץ השיוך (מנה"דים
+   ומפקדות), ומי שכבר צפו באותו תפקיד. לכן תפקיד או שם חדש מופיע לכולם אחרי שנשמר בתצפית. */
+function cleanNames(list) {
+  var seen = {};
+  return list.filter(function (n) {
+    var k = norm(n);
+    if (!k || k === 'אין' || k === '-' || /^\d+$/.test(k) || k.indexOf(',') !== -1 || seen[k]) return false;
+    return (seen[k] = true);
+  });
+}
+function roleList() { return cleanNames((D.lists.roles || []).concat(D.obs.map(function (o) { return o.ro; }))); }
+function roleNames(role) {
+  if (!role) return [];
+  var by = D.lists.observers || {}, k = norm(role), out = [];
+  [by, D.lists.extra || {}].forEach(function (b) { Object.keys(b).forEach(function (r) { if (same(r, role)) out = out.concat(b[r]); }); });
+  var f = k === 'מנהד אזורי' || k === 'מנהד' ? 'mn' : k === 'מפקדת' ? 'mf' : '';
+  if (f) D.roster.forEach(function (r) { if (!r.sus && !r.g) out.push(r[f]); });
+  D.obs.forEach(function (o) { if (same(o.ro, role)) out.push(o.ob); });
+  return heSort(cleanNames(out));
+}
 function guessRole() {
-  var saved = lsGet('my_role'), roles = D.lists.roles || [];
+  var saved = lsGet('my_role'), roles = roleList();
   if (saved && roles.indexOf(saved) !== -1) return saved;
   var mine = X.valid.filter(isMine)[0];
   if (mine && mine.ro) return mine.ro;
@@ -310,8 +331,7 @@ VIEWS.form = function () {
 
   /* 3 — המתצפת */
   h += '<div class="sheet" id="st3"><div class="hd"><span class="step" aria-hidden="true">' + ic('eye') + '<i>3</i></span><h2>מי צפה</h2><span class="st-state" id="ss3"></span></div><div class="bd"><div class="g2">';
-  h += '<div class="fld"><label for="fRole">התפקיד שלך</label><select id="fRole" class="in' + (M.role ? ' err' : '') + '" data-ch="fRole"><option value="">בחר תפקיד</option>' +
-    uniq((L.roles || []).concat(f.role ? [f.role] : [])).map(function (s) { return '<option' + (s === f.role ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '</select></div>';
+  h += '<div class="fld"><span class="lb">התפקיד שלך</span>' + pickBtn('pkRole', f.role, 'בחר תפקיד', M.role ? ' err' : '') + '</div>';
   h += '<div class="fld"><span class="lb">השם שלך</span>' + pickBtn('pkObserver', f.observer, 'בחר שם', M.observer ? ' err' : '') + '</div>';
   h += '</div></div></div>';
 
@@ -428,11 +448,15 @@ CH.fShift = function (el) {
   if (f.shift !== el.value) { f.shift = el.value; f.lesson = ''; }
   delete FORM.miss.shift; formTouch(); render();
 };
-CH.fRole = function (el) {
-  var f = FORM.f, list = (D.lists.observers || {})[el.value] || [];
-  f.role = el.value;
-  if (f.observer && list.length && list.indexOf(f.observer) === -1 && !same(f.observer, D.user.name)) f.observer = '';
-  delete FORM.miss.role; formTouch(); render();
+ACT.pkRole = function () {
+  pick({ title: 'התפקיד שלך', ph: 'חיפוש תפקיד', items: roleList().map(function (r) { return { v: r, t: r }; }), cur: FORM.f.role,
+    custom: true, customLabel: 'הוסף תפקיד:', addNew: 'הוסף תפקיד חדש', newPh: 'שם התפקיד החדש' }).then(function (v) {
+    if (v === null) return;
+    var f = FORM.f, list = roleNames(v);
+    if (v !== f.role && f.observer && list.length && !list.some(function (n) { return same(n, f.observer); }) && !same(f.observer, D.user.name)) f.observer = '';
+    f.role = v;
+    delete FORM.miss.role; formTouch(); render();
+  });
 };
 ACT.fSeg = function (el) {
   var k = el.dataset.k, v = el.dataset.val;
@@ -478,11 +502,18 @@ ACT.draftDrop = function () {
     .then(function (yes) { if (yes) drop(); });
 };
 
+/* מי שירדה מקובץ השיוך: בסוף הרשימה, כדי שעדיין אפשר יהיה להשלים תצפית שכבר נעשתה */
+function activeFirst() {
+  var on = [], off = [];
+  heSort(Object.keys(X.people)).forEach(function (n) { (X.people[n].gone ? off : on).push(n); });
+  return on.concat(off);
+}
 ACT.pkMash = function () {
   var items = [], scoped = X.scoped && X.universe.length;
   if (scoped) X.universe.forEach(function (n) { items.push({ v: n, t: n, s: X.people[n].ra.join(' / '), g: 'באחריותך' }); });
-  heSort(Object.keys(X.people)).forEach(function (n) {
+  activeFirst().forEach(function (n) {
     if (scoped && X.inUni[n]) return;
+    if (X.people[n].gone) { items.push({ v: n, t: n, s: X.people[n].ra.join(' / '), g: 'לא בקובץ השיוך' }); return; }
     items.push({ v: n, t: n, s: X.people[n].ra.join(' / '), g: scoped ? 'שאר המש"קיות' : '' });
   });
   pick({ title: 'בחירת מש"קית', ph: 'הקלד שם או רשות', items: items, cur: FORM.f.mashakit, custom: true, customLabel: 'מש"קית שאינה ברשימה:' })
@@ -512,7 +543,7 @@ ACT.pkLesson = function () {
 };
 ACT.pkBoost = function () {
   var cfg = D.cfg, items = [{ v: cfg.noBoost, t: 'אין מתגברת' }];
-  heSort(Object.keys(X.people)).forEach(function (n) { if (n !== FORM.f.mashakit) items.push({ v: n, t: n, s: X.people[n].ra.join(' / ') }); });
+  activeFirst().forEach(function (n) { if (n !== FORM.f.mashakit) items.push({ v: n, t: n, s: X.people[n].ra.join(' / ') }); });
   pick({ title: 'מש"קית מתגברת', items: items, cur: FORM.f.boost, custom: true, customLabel: 'שם שאינו ברשימה:' }).then(function (v) {
     if (v === null) return;
     FORM.f.boost = v;
@@ -522,15 +553,15 @@ ACT.pkBoost = function () {
   });
 };
 ACT.pkObserver = function () {
-  var by = D.lists.observers || {}, list = by[FORM.f.role] || [], items = [];
-  if (D.user.name) items.push({ v: D.user.name, t: D.user.name, s: 'את/ה', g: list.length ? 'אני' : '' });
-  list.forEach(function (n) { if (!same(n, D.user.name)) items.push({ v: n, t: n, g: FORM.f.role }); });
-  if (!list.length) {
-    var all = [];
-    Object.keys(by).forEach(function (k) { all = all.concat(by[k]); });
-    heSort(uniq(all)).forEach(function (n) { if (!same(n, D.user.name)) items.push({ v: n, t: n }); });
-  }
-  pick({ title: 'שם המתצפת', items: items, cur: FORM.f.observer, custom: true, customLabel: 'שם שאינו ברשימה:' })
+  var role = FORM.f.role, list = roleNames(role), items = [], used = {};
+  var add = function (n, g, s) { if (used[norm(n)]) return; used[norm(n)] = 1; items.push({ v: n, t: n, g: g, s: s }); };
+  if (D.user.name) add(D.user.name, 'אני', 'את/ה');
+  list.forEach(function (n) { add(n, role); });
+  // כל שאר השמות, לפי תפקיד. כשאין שמות לתפקיד שנבחר, זו הרשימה כולה
+  var by = D.lists.observers || {};
+  cleanNames(roleList().concat(Object.keys(by))).forEach(function (r) { roleNames(r).forEach(function (n) { add(n, (list.length ? 'תפקידים אחרים: ' : '') + r); }); });
+  D.obs.forEach(function (o) { if (o.ob) add(o.ob, 'שמות נוספים'); });
+  pick({ title: 'שם המתצפת', ph: 'חיפוש שם', items: items, cur: FORM.f.observer, custom: true, customLabel: 'הוסף שם:', addNew: 'הוסף שם חדש', newPh: 'שם מלא' })
     .then(function (v) { if (v === null) return; FORM.f.observer = v; delete FORM.miss.observer; formTouch(); render(); });
 };
 
@@ -1050,7 +1081,7 @@ function boostsExtraHtml(f) {
 }
 ACT.bxAdd = function () {
   var f = FORM.f, taken = [f.mashakit, f.boost].concat((f.boosts || []).map(function (b) { return b.n; })), items = [];
-  heSort(Object.keys(X.people)).forEach(function (n) { if (taken.indexOf(n) === -1) items.push({ v: n, t: n, s: X.people[n].ra.join(' / ') }); });
+  activeFirst().forEach(function (n) { if (taken.indexOf(n) === -1) items.push({ v: n, t: n, s: X.people[n].ra.join(' / ') }); });
   pick({ title: 'מתגברת נוספת', items: items, cur: '', custom: true, customLabel: 'שם שאינו ברשימה:' }).then(function (v) {
     if (v === null || !v || taken.indexOf(v) !== -1) return;
     (f.boosts = f.boosts || []).push({ n: v, f: '', note: '' });

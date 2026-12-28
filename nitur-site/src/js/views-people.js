@@ -87,7 +87,7 @@ VIEWS.card = function () {
 
   var h = back + '<div class="ph"><div><div class="name">' + esc(name) + '</div><div class="sub" style="margin-top:4px">' +
     esc(p.ra.join(' / ') || 'רשות לא ידועה') + (p.mc ? ' · מחזור ' + esc(p.mc) : '') + '</div></div>' +
-    '<span style="align-self:center">' + statusChip(st) + trChip(name) + '</span><span class="sp"></span>' +
+    '<span style="align-self:center">' + (p.gone ? '<span class="chip">לא בקובץ השיוך</span>' : statusChip(st) + trChip(name)) + '</span><span class="sp"></span>' +
     (D.user.canWrite ? '<button type="button" class="btn pri no-print" data-act="go" data-v="form" data-n="' + esc(name) + '">' + ic('plus') + 'תצפית חדשה עליה</button>' : '') +
     (st.total ? '<button type="button" class="btn no-print" data-act="go" data-v="sum" data-n="' + esc(name) + '">' + ic('doc') + 'דף סיכום להדפסה</button>' : '') + '</div>';
 
@@ -101,10 +101,11 @@ VIEWS.card = function () {
   cells.push('<div class="cell"><div class="k">שינוי מהתצפית הראשונה</div><div class="v">' + sg(st.diff) + '</div><div class="f' + (st.diff !== null && st.diff < 0 ? ' bad' : (st.diff > 0 ? ' good' : '')) + '">' + (st.diff === null ? '&nbsp;' : (st.diff < 0 ? 'ירידה' : (st.diff > 0 ? 'עלייה' : 'ללא שינוי'))) + '</div></div>');
   h += '<div class="ledger" style="--n:5">' + cells.join('') + '</div>';
 
-  if (st.risk && st.risk.level >= 3) {
+  if (p.gone) h += '<div class="callout"><div class="x"><b>ירדה מקובץ השיוך</b><br>היא לא נספרת בין המש"קיות הפעילות ולא מופיעה בהמלצות. התצפיות עליה נשארות כאן ובדוחות.</div></div>';
+  if (!p.gone && st.risk && st.risk.level >= 3) {
     h += '<div class="callout ' + (st.risk.level >= 5 ? 'bad' : 'warn') + '"><div class="x"><b>סיכון ' + esc(st.risk.label) + '</b><ul class="reasons">' +
       st.risk.reasons.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('') + '</ul></div></div>';
-  } else if (st.reco) {
+  } else if (st.reco && !p.gone) {
     h += '<div class="callout"><div class="x"><b>כדאי לצפות בה</b><br>' + esc(st.reco.why) + '</div></div>';
   }
 

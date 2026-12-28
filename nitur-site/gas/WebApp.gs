@@ -76,7 +76,7 @@
 const WEB = {
   // חייב להיות זהה ל-UI_VERSION ב-src/js/core.js. האתר מזהיר כשהם שונים
   // (למשל כשהודבק רק אחד משני הקבצים).
-  VERSION: '3.21',
+  VERSION: '3.22',
   TITLE: 'ניטור תצפיות',
 
   // אתר פתוח: כל מי שנכנס (גם בלי חשבון מזוהה) מקבל את OPEN_ROLE —
@@ -1083,7 +1083,9 @@ function wRoster_() {
           n: name, pid: wS_(r[1]), mc: wS_(r[2]), pl: plugah,
           mz: sus ? wS_(r[4]) : wMahoz_(plugah, r[4]),
           ra: rashut, mf: wS_(r[6]), mfp: wS_(r[7]), mn: wS_(r[8]),
-          x: wS_(r[9]), sus: sus
+          x: wS_(r[9]), sus: sus,
+          // סנכרון השיוך לא מוחק מי שירדה מ"כא גשרים", רק מסמן אותה
+          gone: wS_(r[9]).indexOf('לא מופיעה בקובץ השיוך') !== -1
         });
       });
     return out;
@@ -1130,10 +1132,12 @@ function wTrack_() {
 }
 
 
+const W_ROLE_COL = { 'משהד': 'ממשבות מהצבא', 'הכשרות': 'צוות הכשרות' };
+
 /** הרשימות מגיליון "נתונים": שיפטים, שיעורים, תפקידים ומתצפתים. */
 function wLists_() {
   return wCached_('LISTS', function () {
-    const out = { shifts: [], roles: [], lessons: {}, observers: {}, machzorim: [] };
+    const out = { shifts: [], roles: [], lessons: {}, observers: {}, extra: {}, machzorim: [] };
     const sh = SpreadsheetApp.getActive().getSheetByName(CFG.DATA_SHEET);
     if (!sh || sh.getLastRow() < 2) return out;
 
@@ -1174,6 +1178,9 @@ function wLists_() {
     out.roles.forEach(function (role) {
       const j = atNorm(role);
       if (j >= 0) out.observers[role] = column(j);
+      // תפקיד שהשמות שלו יושבים בעמודה בשם אחר. בנפרד, כי מסך "רשימות" עורך רק עמודה בשם התפקיד
+      const other = W_ROLE_COL[wNorm_(role)], k = other ? at(other) : -1;
+      if (k >= 0) out.extra[role] = column(k);
     });
     return out;
   });
@@ -1345,6 +1352,7 @@ function apiInit() {
     roster: roster.map(function (r) {
       const x = { n: r.n, ra: r.ra, pl: r.pl, mz: r.mz, mc: r.mc,
                   mf: r.mf, mn: r.mn, sus: r.sus };
+      if (r.gone) x.g = 1;
       if (track) x.tr = (track.n[r.n] || (r.pid && track.p[r.pid])) ? W_TRACK_MD : W_TRACK_REG;
       if (u.isAdmin) { x.pid = r.pid; x.x = r.x; }
       return x;
@@ -1379,7 +1387,7 @@ function wNewMash_(roster, tz) {
   seen = seen || {};
   let changed = first;
   roster.forEach(function (r) {
-    if (r.sus || !r.n || seen[r.n]) return;
+    if (r.sus || r.gone || !r.n || seen[r.n]) return;
     seen[r.n] = first ? 'base' : today;
     changed = true;
   });
@@ -2246,7 +2254,7 @@ function wWeekly_(only) {
   const last = {};
   all.forEach(function (o) { if (o.m && o.d && (!last[o.m] || o.d > last[o.m])) last[o.m] = o.d; });
   const names = {};
-  wRoster_().forEach(function (r) { if (!r.sus && (!only || only[r.n])) names[r.n] = true; });
+  wRoster_().forEach(function (r) { if (!r.sus && !r.gone && (!only || only[r.n])) names[r.n] = true; });
   const stale = Object.keys(names).filter(function (n) { return !last[n] || wDays_(last[n], today) > CFG.STALE_DAYS; });
   const obsv = {};
   week.forEach(function (o) { if (o.ob) obsv[o.ob] = (obsv[o.ob] || 0) + 1; });
@@ -2609,7 +2617,7 @@ function apiManhadEmails() {
   wNeedAdmin_();
   const map = wManhadMap_();
   const count = {};
-  wRoster_().forEach(function (r) { if (r.mn && !r.sus) count[r.mn] = (count[r.mn] || 0) + 1; });
+  wRoster_().forEach(function (r) { if (r.mn && !r.sus && !r.gone) count[r.mn] = (count[r.mn] || 0) + 1; });
   return Object.keys(count).sort(function (a, b) { return a.localeCompare(b, 'he'); }).map(function (n) {
     return { name: n, email: map[n] || '', n: count[n] };
   });
@@ -2683,9 +2691,10 @@ function wManhadDigests_(url) {
   let n = 0;
   Object.keys(map).forEach(function (mn) {
     if (MailApp.getRemainingDailyQuota() < 1) return;
-    const only = {};
-    roster.forEach(function (r) { if (r.mn === mn && !r.sus) only[r.n] = true; });
-    if (!Object.keys(only).length) return;
+    // active = מי שעדיין בקובץ השיוך; only כולל גם מי שירדה, בשביל התצפיות שכבר נעשו עליה
+    const only = {}, active = {};
+    roster.forEach(function (r) { if (r.mn === mn && !r.sus) { only[r.n] = true; if (!r.gone) active[r.n] = true; } });
+    if (!Object.keys(active).length) return;
     const w = wWeekly_(only);
     const row = function (k, v, bad) {
       return '<tr><td style="padding:5px 12px;color:#465763">' + wEsc_(k) + '</td><td style="padding:5px 12px;font-weight:bold' +
@@ -2694,7 +2703,7 @@ function wManhadDigests_(url) {
     const html = '<div dir="rtl" style="font-family:Arial,sans-serif;font-size:14px;color:#17252F;line-height:1.6;max-width:640px">' +
       '<div style="color:#4A6A45;font-size:13px">תוכנית גשרים</div>' +
       '<h2 style="margin:4px 0 12px">הסיכום השבועי שלך — ' + wEsc_(mn) + '</h2>' +
-      '<div style="color:#465763;margin-bottom:8px">' + Object.keys(only).length + ' מש"קיות באחריותך</div>' +
+      '<div style="color:#465763;margin-bottom:8px">' + Object.keys(active).length + ' מש"קיות באחריותך</div>' +
       '<table style="border-collapse:collapse;border:1px solid #D9E0DE">' +
       row('תצפיות ב-7 הימים האחרונים', String(w.week)) +
       row('ממוצע ציונים השבוע', w.avg === null ? '—' : String(w.avg)) +

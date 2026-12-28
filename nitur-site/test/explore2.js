@@ -17,7 +17,7 @@ J.field = async b => {
   await tap('.tabbar .plus'); const n = await p.evaluate(() => X.universe.find(n => X.ms[n].total >= 2 && person(n).ra.length === 1 && (D.schools[person(n).ra[0]] || []).length)), before = count(T, n);
   await tap('[data-act="pkMash"]'); await p.fill('.dlg input[type=search]', n); await p.waitForTimeout(300); await tap('.dlg .opts .opt');
   await tap('[data-act="pkSchool"]'); await tap('.dlg .opts .opt'); await p.fill('#fKlass', "ח'4"); taps++; await p.selectOption('#fShift', { index: 1 }); taps++; await settle(p); await tap('[data-act="pkLesson"]'); await tap('.dlg .opts .opt');
-  await p.selectOption('#fRole', { index: 1 }); taps++; await settle(p); await tap('[data-act="pkObserver"]'); await tap('.dlg .opts .opt');
+  await tap('[data-act="pkRole"]'); await tap('.dlg .opts .opt:not([data-new])'); await tap('[data-act="pkObserver"]'); await tap('.dlg .opts .opt:not([data-new])');
   for (let i = 0; i < 6; i++) await tap(`.rub[data-rub="${i}"] .rv${[4, 5, 3, 4, 2, 5][i]}`);
   const K = 'פתחה בסיפור 😀 "ציטוט" ושורה\nשנייה', I = '=1+1 לתרגל <b>מעבר</b> & קצב\'';
   await p.fill('#fKeep', K); await p.fill('#fImp', I); await p.fill('#fDet0', '7/2'); taps += 3;

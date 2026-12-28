@@ -550,7 +550,7 @@ function insights() {
   var lastBy = {};
   v.forEach(function (o) { if (!lastBy[o.m] || o.d > lastBy[o.m].d) lastBy[o.m] = o; });
   var lowNoFu = Object.keys(lastBy).map(function (m) { return lastBy[m]; })
-    .filter(function (o) { return o.s !== null && o.s < low && age(o) >= 14 && age(o) <= 75; });
+    .filter(function (o) { return !person(o.m).gone && o.s !== null && o.s < low && age(o) >= 14 && age(o) <= 75; });
   if (lowNoFu.length) out.push({ kind: 'act', w: 3 + lowNoFu.length, icon: 'care',
     t: lowNoFu.length === 1 ? lowNoFu[0].m + ' קיבלה ציון נמוך (' + f1(lowNoFu[0].s) + ') לפני ' + age(lowNoFu[0]) + ' ימים, ועדיין לא נצפתה שוב.'
       : lowNoFu.length + ' מש"קיות קיבלו ציון נמוך לפני יותר משבועיים, ועדיין לא נצפו שוב.',

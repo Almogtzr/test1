@@ -409,6 +409,7 @@ td .cr{display:inline-block;min-width:34px;padding:1px 5px;border-radius:3px;tex
 .dlg .opt b{font-weight:600;display:block}
 .dlg .opt span{font-size:12.5px;color:var(--ink-2)}
 .dlg .opt.add b{color:var(--blue)}
+.dlg .opt.add svg{width:18px;height:18px;vertical-align:-4px;margin-inline-end:6px}
 .dlg .grp{padding:6px 16px;font-size:12px;font-weight:600;color:var(--ink-3);background:var(--wash);border-top:1px solid var(--rule-2)}
 .toasts{position:fixed;bottom:76px;inset-inline:0;z-index:99;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;padding:0 16px}
 @media(min-width:960px){.toasts{bottom:24px}}
