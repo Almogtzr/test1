@@ -32,7 +32,7 @@ const SHIM = `
       return function(){
         var args = JSON.parse(JSON.stringify(Array.prototype.slice.call(arguments)));
         window.__gas(window.__EMAIL, name, args).then(function(r){
-          setTimeout(function(){ if (r.err) { if (no) no(new Error(r.err)); } else if (ok) ok(r.value); }, window.__LAG || 20);
+          setTimeout(function(){ if (r.err) { if (no) no(new Error(r.err)); } else if (ok) ok(r.value); }, name === 'apiWho' ? 100 : window.__LAG || 20);   // apiWho קלה: עונה לפני טעינת הנתונים
         });
       };
     }});

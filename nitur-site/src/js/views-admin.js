@@ -55,6 +55,7 @@ ADM.users = function () {
       cand.map(function (c) { return '<button type="button" class="btn sm" data-act="userEdit" data-email="" data-name="' + esc(c[0]) + '" data-role="' + esc(c[1]) + '">' + esc(c[0]) + ' <span class="muted">' + esc(c[1]) + '</span></button>'; }).join('') +
       '</div></div></div>';
   }
+  h += devsHtml();
   h += '<div class="sheet"><div class="hd"><h2>מה כל תפקיד רואה</h2></div><div class="bd"><dl class="kv">' +
     D.cfg.userRoles.map(function (r) { return '<dt>' + esc(r) + '</dt><dd style="font-weight:400">' + esc(ROLE_HELP[r] || '') + '</dd>'; }).join('') +
     '</dl><p class="sub" style="margin-top:10px;max-width:75ch">למנה"ד ולמפקדת, השם חייב להיות זהה לשם שמופיע בקובץ השיוך — לפיו נקבע מה הם רואים. לכן השם נבחר מרשימה ולא מוקלד.</p></div></div>';
@@ -415,6 +416,30 @@ ACT.editAllSet = function (el) {
 
 
 /* ---------- פניות: תקלות, הצעות ושגיאות אוטומטיות ---------- */
+/* מי מחובר עם קוד, וניתוק מכשיר שאבד */
+function devsHtml() {
+  if (!ST.devs) {                       // נטען פעם אחת, ומחדש ב"רענן נתונים"
+    ST.devs = 'loading';
+    call('apiDevices').then(function (l) { ST.devs = l; if (ST.view === 'adm') render(); }).catch(function (e) { ST.devs = { err: cleanErr(e) }; if (ST.view === 'adm') render(); });
+  }
+  var h = '<div class="sheet"><div class="hd"><h2>מחוברים עם קוד</h2><span class="note">כניסה נשמרת 30 יום. טלפון אבד? נתק אותו כאן.</span></div>';
+  if (ST.devs === 'loading') return h + '<div class="bd">' + skel('para', 'טוען…') + '</div></div>';
+  if (ST.devs.err) return h + '<div class="empty">' + esc(ST.devs.err) + '</div></div>';
+  if (!ST.devs.length) return h + '<div class="empty">אף אחד לא מחובר עם קוד כרגע.</div></div>';
+  return h + '<div class="list rep-list">' + ST.devs.map(function (d) {
+    return '<div class="li rep-i"><div class="rep-h"><b><bdi dir="ltr">' + esc(d.email) + '</bdi></b><span class="muted">' + (d.n === 1 ? 'מכשיר אחד' : d.n + ' מכשירים') + (d.dev ? ': ' + esc(d.dev) : '') + '</span>' +
+      (d.at ? '<span class="muted">כניסה אחרונה <bdi dir="ltr">' + esc(d.at) + '</bdi></span>' : '') + '<span class="sp"></span>' +
+      '<button type="button" class="btn sm danger" data-act="devOff" data-email="' + esc(d.email) + '">נתק</button></div></div>';
+  }).join('') + '</div></div>';
+}
+ACT.devOff = function (el) {
+  var e = el.dataset.email;
+  confirmBox({ title: 'ניתוק מכשירים', text: 'לנתק את כל המכשירים של ' + e + '?\nכדי להיכנס שוב יהיה צריך קוד חדש במייל. שום תצפית לא נמחקת.', ok: 'נתק', danger: true }).then(function (yes) {
+    if (!yes) return;
+    call('apiDevicesOff', e).then(function (l) { ST.devs = l; render(); toast('המכשירים נותקו'); }).catch(fail);
+  });
+};
+
 /* משובים שמחכים לאישור הכתובת */
 function loadFbp() {
   ST.fbp = 'loading';

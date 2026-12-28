@@ -2,7 +2,30 @@
    טופס התצפית
    ========================================================================== */
 var FORM = null;
-var DRAFT_KEY = 'obs_draft_v2';
+/* הטיוטה שבמכשיר שייכת למשתמש אחד. במחשב משותף, מי שנכנס אחריו לא רואה אותה
+   ולא דורס אותה: המפתח כולל סימן של המייל. */
+var DRAFT_BASE = 'obs_draft_v2', DRAFT_KEY = DRAFT_BASE;
+function draftSig(e) {
+  var n = 5381, i; e = String(e || '');
+  for (i = 0; i < e.length; i++) n = ((n * 33) ^ e.charCodeAt(i)) >>> 0;
+  return '_' + n.toString(36);
+}
+/* טיוטה מגרסה קודמת, בלי סימן: עוברת למי שהיה מחובר כאן קודם. נקרא גם לפני
+   שמוחקים את הנתונים השמורים, כי רק בהם רשום מי זה היה. */
+function draftMigrate(email) {
+  var old = lsGet(DRAFT_BASE);
+  if (!old) return;
+  var last = lsGet('niturSnap'), who = (last && last.data && last.data.user && last.data.user.email) || email;
+  if (!who) return;
+  var k = DRAFT_BASE + draftSig(who);
+  if (!lsGet(k)) lsSet(k, old);
+  if (lsGet(k)) lsDel(DRAFT_BASE);
+}
+function draftOwner(email) {
+  draftMigrate(email);
+  DRAFT_KEY = DRAFT_BASE + draftSig(email);
+  HERE_KEY = HERE_BASE + draftSig(email);
+}
 
 function formBlank() {
   var n = D.cfg.criteria.length, sc = [], de = [];
@@ -195,7 +218,7 @@ function formLeaveAsk(view, p, o) {
   return true;
 }
 /* איפה הייתי: אם הדף מתרענן באמצע תצפית, חוזרים ישר אליה ולאותו מקום בדף */
-var HERE_KEY = 'nitur_inform', HERE_HOURS = 12, _hereT = null;
+var HERE_BASE = 'nitur_inform', HERE_KEY = HERE_BASE, HERE_HOURS = 12, _hereT = null;
 var _hereLock = 0;   // בזמן סגירת הדף הפריסה עלולה לזוז; המיקום שנשמר ברגע הסגירה הוא הנכון
 function hereSave() {
   if (Date.now() < _hereLock) return;

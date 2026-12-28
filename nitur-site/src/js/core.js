@@ -16,7 +16,7 @@ var ST = {
 };
 var ACT = {}, VIEWS = {}, CH = {}, INP = {};
 /* גרסת הממשק — חייבת להיות זהה ל-WEB.VERSION בשרת. BUILD נכתב בזמן הבנייה. */
-var UI_VERSION = '3.23', BUILD = '%%BUILD%%';
+var UI_VERSION = '3.24', BUILD = '%%BUILD%%';
 
 function $(s, el) { return (el || document).querySelector(s); }
 function $$(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }
@@ -117,12 +117,19 @@ function cleanErr(e) {
 }
 /* כניסה בקוד (למי ש-Google לא מזהה אוטומטית): האסימון שהשרת הנפיק נשמר
    בדפדפן ונשלח בכל קריאה דרך apiAs. השרת מאמת אותו בכל פעם. */
-var TOK = (function () { try { return localStorage.getItem('niturTok') || ''; } catch (e) { return ''; } })();
-function setTok(t) {
+var TOK = (function () { try { return sessionStorage.getItem('niturTok') || localStorage.getItem('niturTok') || ''; } catch (e) { return ''; } })();
+/* מחשב משותף: האסימון נשמר רק עד סגירת הלשונית, ושום נתון לא נשמר לפתיחה מהירה */
+var SHARED = (function () { try { return !!sessionStorage.getItem('niturTok'); } catch (e) { return false; } })();
+function setTok(t, shared) {
   TOK = t || '';
+  SHARED = !!(TOK && shared);
+  try {
+    sessionStorage.removeItem('niturTok');
+    if (SHARED) { localStorage.removeItem('niturTok'); sessionStorage.setItem('niturTok', TOK); return; }
+  } catch (e) {}
   try { if (TOK) localStorage.setItem('niturTok', TOK); else localStorage.removeItem('niturTok'); } catch (e) {}
 }
-var NO_TOK = { apiLoginStart: 1, apiLoginVerify: 1, apiLogout: 1 };
+var NO_TOK = { apiLoginStart: 1, apiLoginVerify: 1, apiLogout: 1, apiWho: 1 };
 function call(fn) {
   var args = Array.prototype.slice.call(arguments, 1);
   busy(1);

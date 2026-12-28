@@ -96,8 +96,7 @@ function showLogin(note) {
   var m = $('#gateMsg');
   if (!LOGIN.email) {
     m.innerHTML = (note ? '<span class="lg-note">' + esc(note) + '</span><br>' : '') +
-      '<b class="lg-h">כניסה לאתר</b>הקלד את כתובת המייל שלך, ונשלח אליה קוד כניסה. ' +
-      'אחרי הכניסה המכשיר הזה יזכור אותך 90 יום.' +
+      '<b class="lg-h">כניסה לאתר</b>הקלד את כתובת המייל שלך, ונשלח אליה קוד כניסה.' +
       '<span class="lg"><input class="in" id="lgEmail" type="email" dir="ltr" autocomplete="email" inputmode="email" placeholder="name@gmail.com" aria-label="כתובת מייל">' +
       '<button type="button" class="btn pri wide" data-act="loginSend">שלח לי קוד</button></span>' +
       '<span class="lg-foot">עם חשבון cyber.org.il? היכנס ל-Google עם החשבון הארגוני ורענן את הדף.</span>';
@@ -106,6 +105,8 @@ function showLogin(note) {
     m.innerHTML = (note ? '<span class="lg-note">' + esc(note) + '</span><br>' : '') +
       'שלחנו קוד בן 6 ספרות אל <b dir="ltr">' + esc(LOGIN.email) + '</b>.<br>הקוד תקף ל-10 דקות. אם הוא לא הגיע, בדוק גם בספאם.' +
       '<span class="lg"><input class="in" id="lgCode" type="text" dir="ltr" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" aria-label="קוד כניסה">' +
+      '<label class="chk"><input type="checkbox" id="lgKeep"' + (LOGIN.shared ? '' : ' checked') + '> לזכור אותי במכשיר הזה ל-30 יום</label>' +
+      '<span class="sub">במחשב משותף, בטל את הסימון.</span>' +
       '<button type="button" class="btn pri wide" data-act="loginVerify">כניסה</button>' +
       '<button type="button" class="btn ghost" data-act="loginBack">כתובת אחרת</button></span>';
     setTimeout(function () { var i = $('#lgCode'); if (i) i.focus(); }, 0);
@@ -120,13 +121,22 @@ ACT.loginSend = function () {
 ACT.loginVerify = function () {
   var c = (($('#lgCode') || {}).value || '').replace(/\D/g, '');
   if (c.length !== 6) { toast('הקוד הוא 6 ספרות.', 'err'); return; }
-  call('apiLoginVerify', LOGIN.email, c).then(function (r) {
-    setTok(r.token); LOGIN.email = ''; start();
+  var shared = !(($('#lgKeep') || {}).checked);
+  LOGIN.shared = shared;
+  call('apiLoginVerify', LOGIN.email, c, shared, devName()).then(function (r) {
+    setTok(r.token, shared); LOGIN.email = ''; start();
   }).catch(fail);
 };
+/* שם כללי של המכשיר, כדי שהמנהל ידע מה הוא מנתק */
+function devName() {
+  var u = navigator.userAgent || '';
+  return /iPhone/.test(u) ? 'אייפון' : /iPad/.test(u) ? 'אייפד' : /Android/.test(u) ? 'אנדרואיד' : /Windows/.test(u) ? 'מחשב Windows' : /Macintosh/.test(u) ? 'מק' : 'מכשיר אחר';
+}
 ACT.loginBack = function () { LOGIN.email = ''; showLogin(); };
 ACT.logout = function () {
-  var t = TOK;
+  var t = TOK, d = typeof DRAFT_KEY === 'string' && lsGet(DRAFT_KEY);
+  // מה שכבר נשמר בשרת לא נשאר במכשיר. מה שלא נשמר מחכה לאותו משתמש
+  if (d && d.dirty === false) lsDel(DRAFT_KEY);
   snapClear();
   if (_dlg) closeDlg(null);
   setTok(''); LOGIN.email = '';
@@ -150,7 +160,8 @@ function noAccess(res) {
   showGate(gateFor(res));
 }
 function applyData(res) {
-  D = res; DETAIL = {}; ST.log = null; ST.users = null;
+  D = res; DETAIL = {}; ST.log = null; ST.users = null; ST.devs = null;
+  draftOwner(res.user.email);
   recompute();
   _loadedAt = Date.now();
   snapSave(res);
@@ -159,11 +170,12 @@ function applyData(res) {
 /* ---------- פתיחה מהירה: הנתונים מהביקור הקודם מוצגים מיד ----------
    Apps Script "מתעורר" לאט בפתיחה הראשונה. במקום מסך ריק, מציגים את מה
    שנטען בפעם הקודמת במכשיר הזה, ומעדכנים ברקע כשהשרת עונה.
-   מוצג רק לאותה זהות: אסימון זהה, או משתמש Google בלי אסימון. */
+   מוצג רק לאותה זהות: אסימון זהה, או משתמש Google שהשרת אישר שהוא אותו אחד. */
 var SNAP_KEY = 'niturSnap', SNAP_DAYS = 7;
 function snapSave(res) {
   try {
     if (!res || !res.ok || !res.user) return;
+    if (SHARED) { snapClear(); return; }
     localStorage.setItem(SNAP_KEY, JSON.stringify({ t: Date.now(), tok: TOK, via: res.user.via, data: res }));
   } catch (e) { try { localStorage.removeItem(SNAP_KEY); } catch (e2) {} }
 }
@@ -171,11 +183,11 @@ function snapLoad() {
   try {
     var s = JSON.parse(localStorage.getItem(SNAP_KEY) || 'null');
     if (!s || !s.data || Date.now() - s.t > SNAP_DAYS * 86400000) return null;
-    if (s.via === 'code' ? (s.tok && s.tok === TOK) : !TOK) return s.data;
+    if (s.via === 'code' ? (s.tok && s.tok === TOK) : !TOK) return { data: s.data, google: s.via !== 'code' };
   } catch (e) {}
   return null;
 }
-function snapClear() { try { localStorage.removeItem(SNAP_KEY); } catch (e) {} }
+function snapClear() { draftMigrate(''); try { localStorage.removeItem(SNAP_KEY); } catch (e) {} }
 function showApp() {
   buildChrome();
   $('#gate').hidden = true;
@@ -204,15 +216,25 @@ function start() {
     hereWait = t === 'wait';
     if (t && !hereWait) hereGo(t);
   };
-  if (snap) {
-    // מציגים מיד, ומסמנים שמתעדכן
-    D = snap; D.fromSnap = true; DETAIL = {}; recompute(); fromSnap = true;
+  // מציגים מיד, ומסמנים שמתעדכן
+  var useSnap = function () {
+    D = snap.data; D.fromSnap = true; DETAIL = {}; draftOwner(D.user.email); recompute(); fromSnap = true;
     showApp(); here(true);
     document.body.classList.add('stale');
-  } else {
+  };
+  var answered = false;
+  if (snap && !snap.google) useSnap();
+  else {
     showGate(gateLoad());
+    // מחשב משותף: קודם שואלים מי מחובר עכשיו ל-Google, ורק אז מציגים מה ששמור
+    if (snap) call('apiWho').then(function (w) {
+      if (answered) return;
+      if (w && w.email && w.email === snap.data.user.email) useSnap();
+      else snapClear();
+    }).catch(function () {});
   }
   call('apiInit').then(function (res) {
+    answered = true;
     document.body.classList.remove('stale');
     if (!res || !res.ok) { noAccess(res); return; }
     var same = fromSnap && D && D.fromSnap && D.stamp === res.stamp && D.user.email === res.user.email;
@@ -234,6 +256,7 @@ function start() {
       });
     } catch (err) {}
   }).catch(function (e) {
+    answered = true;
     document.body.classList.remove('stale');
     if (fromSnap) { toast('לא הצלחנו לעדכן מהשרת. מוצגים הנתונים מהביקור הקודם.', 'err'); return; }
     showGate(esc(cleanErr(e)) + '<br><br><button type="button" class="btn pri" data-act="retry">נסה שוב</button>');

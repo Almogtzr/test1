@@ -476,7 +476,7 @@ section('כניסה בקוד חד-פעמי (כל מי ש-Google לא מזהה)')
   ok(me.ok && me.user.email === OUT && me.user.role === 'משתמש' && me.user.via === 'code', 'נכנס עם האסימון, כ"משתמש" עם המייל שאומת');
   ok(me.obs.length > 0 && !me.user.isAdmin && !me.cfg.sheetUrl && !me.roster[0].pid, 'רואה את כל התצפיות, בלי מספרים אישיים ובלי קישור לגיליון');
   const tokRec = JSON.parse(wb.props['wtok_' + tok]);
-  ok(Math.abs(tokRec.x - Date.now() - 90 * 86400000) < 60000, 'הכניסה נשמרת ל-90 יום');
+  ok(Math.abs(tokRec.x - Date.now() - 30 * 86400000) < 60000, 'הכניסה נשמרת ל-30 יום');
   const ro3 = T3.roster[2];
   const sv3 = S3.call('', 'apiAs', [tok, 'apiSave', [{ f: { mashakit: ro3.name, date: me.today } }]]);
   ok(sv3.ok && sv3.obs.by === OUT, 'מבחוץ יכול להזין, ונרשם מי הזין');
@@ -941,6 +941,49 @@ section('3.23: הרשאות להרצות');
   ok(probe('', [{ triggerUid: 'OWN1' }]) === true, 'guard_: טריגר אמיתי עובר');
   ok(probe(ADMIN, [], true) === true && probe(OBS, [], true) === false, 'guard_: מהתפריט בגיליון, מנהל עובר ואחר לא');
   ok(S24.call(ADMIN, 'apiSyncRoster').ok, 'סנכרון השיוך מהאתר עדיין עובד');
+}
+
+section('3.24: כניסות, ניתוק, עריכה לפי מייל ותפקידים מוגבלים');
+{
+  const T26 = build({ obs: 40, edge: false }), wb = T26.wb, S = new Server(wb, [MAIN, WEBGS]);
+  const login = (e, shared, dev) => { S.call('', 'apiLoginStart', [e]); const c = /(\d{6})$/.exec(wb.mail[wb.mail.length - 1].subject)[1]; delete wb.cache['wotp_x']; const t = S.call('', 'apiLoginVerify', [e, c, shared, dev]).token; delete wb.cache['wotp_' + e]; return t; };
+  const t1 = login('dev@gmail.com', true, 'אנדרואיד'), t2 = login('dev@gmail.com', false, 'אייפון');
+  const rec = t => JSON.parse(wb.props['wtok_' + t]);
+  ok(Math.abs(rec(t1).x - Date.now() - 12 * 3600000) < 60000, 'מחשב משותף: הכניסה ל-12 שעות');
+  const old = rec(t2); old.x = Date.now() + 80 * 86400000; wb.props['wtok_' + t2] = JSON.stringify(old);
+  ok(S.call('', 'apiAs', [t2, 'apiInit', []]).ok && rec(t2).x < Date.now() + 31 * 86400000, 'כניסה ישנה של 90 יום מתקצרת ל-30, ולא נמחקת');
+  const dv = S.call(ADMIN, 'apiDevices');
+  ok(dv.length === 1 && dv[0].n === 2 && /אנדרואיד/.test(dv[0].dev) && JSON.stringify(dv).indexOf(t1) === -1, 'המנהל רואה כמה מכשירים, בלי האסימונים');
+  throws(() => S.call(OBS, 'apiDevices'), /מנהלי המערכת/, 'רק מנהל רואה מכשירים');
+  throws(() => S.call(OBS, 'apiDevicesOff', ['dev@gmail.com']), /מנהלי המערכת/, 'רק מנהל מנתק');
+  const other = login('stay@gmail.com', false, 'מק');
+  S.call(ADMIN, 'apiDevicesOff', ['dev@gmail.com']);
+  ok([t1, t2].every(t => S.call('', 'apiAs', [t, 'apiInit', []]).why === 'noid') && S.call('', 'apiAs', [other, 'apiInit', []]).ok, 'הניתוק תופס את כל המכשירים של הכתובת, ורק אותה');
+  ok(S.call(OBS, 'apiWho').email === OBS && S.call('', 'apiWho').email === '', 'apiWho מחזיר רק את הזהות של מי ששואל');
+
+  // שם זהה לשם המתצפת
+  const day = S.call(ADMIN, 'apiInit').today, name = 'רותם זהה';
+  const mk = () => S.call(OBS, 'apiSave', [{ f: { mashakit: T26.roster[3].name, date: day, observer: name } }]).obs;
+  const o1 = mk(), fp = o1.m + '|' + o1.d, TW = 'twin@cyber.org.il';
+  S.call(ADMIN, 'apiUserSave', [{ email: TW, name: name, role: 'משתמש' }]);
+  ok(!S.call(TW, 'apiInit').obs.find(o => o.r === o1.r).e, 'מי ששמו כשם המתצפת לא מקבל עריכה');
+  throws(() => S.call(TW, 'apiSave', [{ row: o1.r, fp, f: { mashakit: o1.m, date: o1.d, keep: 'x' } }]), /הרשאה|לערוך|הזנת/, 'וגם השרת חוסם את השמירה');
+  throws(() => S.call(TW, 'apiDiscard', [o1.r, fp]), /שהזנת/, 'וגם את ביטול הטיוטה');
+  ok(S.call(OBS, 'apiInit').obs.find(o => o.r === o1.r).e, 'מי שהזין ממשיך לערוך');
+  const hd = wb.getSheetByName('ניטור תצפיות'), by = hd.cells[3].indexOf('הוזן באתר');
+  hd.cells[o1.r - 1][by] = ''; S.call(ADMIN, 'apiRefresh');
+  ok(S.call(TW, 'apiInit').obs.find(o => o.r === o1.r).e, 'בתצפית ישנה בלי מייל, השם עדיין קובע');
+
+  // תפקיד מוגבל: מתצפת רואה רק את שלו
+  const LIM = 'limited@cyber.org.il';
+  S.call(ADMIN, 'apiUserSave', [{ email: LIM, name: 'אף אחד', role: 'מתצפת' }]);
+  const src = S.call(ADMIN, 'apiInit').obs.filter(o => o.dn)[0], sf = src.m + '|' + src.d;
+  S.call(ADMIN, 'apiBestAdd', [src.r, sf, 'פתיחה עם סיפור קצר מהחדשות', '']);
+  const lb = S.call(LIM, 'apiBestList');
+  ok(lb.length === 1 && lb[0].t && !lb[0].m && !lb[0].r && S.call(ADMIN, 'apiBestList')[0].m === src.m, 'שיטות מוצלחות: מי שלא רואה את התצפית מקבל את השיטה בלי שם');
+  throws(() => S.call(LIM, 'apiBestAdd', [src.r, sf, 'עוד שיטה שאסור להוסיף', '']), /הרשאה/, 'ולא מוסיף מתצפית שהוא לא רואה');
+  const ke = S.call(LIM, 'apiKeepExamples'), kf = S.call(OBS, 'apiKeepExamples');
+  ok(!ke.general.length && ke.crit.every(l => !l.length) && kf.general.length > 0, 'דוגמאות מהתצפיות: רק ממה שמותר לראות');
 }
 
 section('3.23: הצפה של קודי כניסה');

@@ -147,7 +147,8 @@ function makeEnv(wb, state) {
     getProperty: k => (k in bucket ? bucket[k] : null),
     setProperty: (k, v) => { bucket[k] = String(v); },
     deleteProperty: k => { delete bucket[k]; },
-    getKeys: () => Object.keys(bucket)
+    getKeys: () => Object.keys(bucket),
+    getProperties: () => Object.assign({}, bucket)
   });
   // תוקף לפי שניות, כמו ב-Apps Script. wb.cacheExp[k] = 0 מדמה שהזמן עבר.
   const alive = k => { if (!(k in wb.cache)) return false; const x = wb.cacheExp[k]; if (x !== undefined && Date.now() > x) { delete wb.cache[k]; delete wb.cacheExp[k]; return false; } return true; };
@@ -195,7 +196,7 @@ function makeEnv(wb, state) {
       getFoldersByName: name => { const l = wb.drive.folders.filter(f => f.name === name); let i = 0; return { hasNext: () => i < l.length, next: () => l[i++] }; },
       createFolder: name => { const f = { name }; wb.drive.folders.push(f); return f; }
     },
-    HtmlService: chain({ createHtmlOutputFromFile: anyChain, createHtmlOutput: anyChain, XFrameOptionsMode: { ALLOWALL: 1 } }),
+    HtmlService: chain({ createHtmlOutputFromFile: anyChain, createHtmlOutput: anyChain, XFrameOptionsMode: { ALLOWALL: 1, DEFAULT: 0 } }),
     ScriptApp: {
       getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/FAKE/exec' }),
       getScriptId: () => 'SCRIPT1', getOAuthToken: () => 'oauth-token',

@@ -192,7 +192,7 @@ async function rateAll(p, vals) {
   await p.click('.rail [data-nav="list"]'); await settle(p);
   await p.click('.dlg [data-act="dlgOk"]'); await settle(p);
   ok(await p.evaluate(() => ST.view) === 'list' && /נשמרת כטיוטה/.test(await toastText(p)), '"צא ושמור כטיוטה" — יוצאים, והודעה שהתצפית נשמרת');
-  ok(await p.evaluate(() => !lsGet('nitur_inform')), 'אחרי יציאה מסודרת — לא חוזרים לטופס ברענון');
+  ok(await p.evaluate(() => !lsGet(HERE_KEY)), 'אחרי יציאה מסודרת — לא חוזרים לטופס ברענון');
   await p.click('.rail [data-act="newObs"]'); await settle(p);
   ok(/תצפית שלא הסתיימה/.test(await txt(p, '.callout')), 'בחזרה לטופס — מוצעת הטיוטה');
   await p.click('[data-act="draftUse"]'); await settle(p);
@@ -1059,7 +1059,7 @@ async function rateAll(p, vals) {
     ok(/אי אפשר יהיה לשחזר/.test(await txt(p, '.dlg')), 'מחיקה מבקשת אישור נוסף');
     await p.tap('.dlg [data-act="dlgOk"]'); await settle(p); await p.waitForTimeout(200);
     ok(await p.evaluate(r => ST.view === 'home' && !X.byRow[r], row) && S41.call('almogt@cyber.org.il', 'apiInit').obs.every(o => o.r !== row), 'הטיוטה נמחקה מהמסך ומהגיליון');
-    ok(!(await p.isVisible('.resume')) && await p.evaluate(() => !localStorage.getItem('obs_draft_v2')), 'ואין יותר "תצפית באמצע"');
+    ok(!(await p.isVisible('.resume')) && await p.evaluate(() => !localStorage.getItem(DRAFT_KEY)), 'ואין יותר "תצפית באמצע"');
     // בלי מש"קית: נשמר במכשיר, ו"שמור כטיוטה וצא" חוזר לבית עם אפשרות להמשיך
     await p.tap('.tabbar .plus'); await settle(p);
     await p.fill('#fKlass', 'ט3');

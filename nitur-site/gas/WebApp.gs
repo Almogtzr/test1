@@ -76,7 +76,7 @@
 const WEB = {
   // חייב להיות זהה ל-UI_VERSION ב-src/js/core.js. האתר מזהיר כשהם שונים
   // (למשל כשהודבק רק אחד משני הקבצים).
-  VERSION: '3.23',
+  VERSION: '3.24',
   TITLE: 'ניטור תצפיות',
 
   // אתר פתוח: כל מי שנכנס (גם בלי חשבון מזוהה) מקבל את OPEN_ROLE —
@@ -102,7 +102,8 @@ const WEB = {
   MAIL_RESERVE: 30,    // מיילים ביום ששמורים לתזכורות, לסיכומים ולמשתמשים מוכרים
   FB_HOUR: 10,         // שליחות משוב למש"קיות, לכל משתמש בשעה
   FB_DAY: 25,          // וביום
-  LOGIN_DAYS: 90,      // כמה זמן המכשיר זוכר את המשתמש
+  LOGIN_HOURS_SHARED: 12, // במחשב משותף ("לא לזכור אותי")
+  LOGIN_DAYS: 30,      // כמה זמן המכשיר זוכר את המשתמש
 
   DOMAINS: ['cyber.org.il'],
 
@@ -330,7 +331,8 @@ function doGet(e) {
   const out = HtmlService.createHtmlOutputFromFile('WebAppUI')
     .setTitle(WEB.TITLE)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover')
-    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+    // האתר לא מוצג בתוך אתר אחר
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
   // אייקון ומצב "אפליקציה" למסך הבית בטלפון. כל אחד עטוף בנפרד:
   // אם Google דוחה אחד מהם, האתר עדיין נפתח.
   try { if (WEB.ICON_URL) out.setFaviconUrl(WEB.ICON_URL); } catch (err) {}
@@ -799,6 +801,7 @@ function wApiMap_() {
     apiManhadEmails: apiManhadEmails, apiManhadEmailsSave: apiManhadEmailsSave,
     apiBestList: apiBestList, apiBestAdd: apiBestAdd, apiBestDelete: apiBestDelete,
     apiPersonFile: apiPersonFile, apiSaveTalk: apiSaveTalk,
+    apiDevices: apiDevices, apiDevicesOff: apiDevicesOff,
     apiPing: apiPing, apiEditAllSet: apiEditAllSet,
     apiReport: apiReport, apiReports: apiReports, apiReportSet: apiReportSet,
     apiKeepExamples: apiKeepExamples, apiUsage: apiUsage, apiListEdit: apiListEdit, apiMonthDeck: apiMonthDeck
@@ -877,7 +880,7 @@ function apiLoginStart(email) {
 }
 
 /** שלב 2: אימות הקוד. מחזיר אסימון כניסה. */
-function apiLoginVerify(email, code) {
+function apiLoginVerify(email, code, shared, dev) {
   const e = wS_(email).toLowerCase();
   const c = wS_(code).replace(/\D/g, '');
   const cache = CacheService.getScriptCache();
@@ -910,7 +913,10 @@ function apiLoginVerify(email, code) {
     });
   } catch (err) {}
   const token = wRandHex_(48);
-  props.setProperty('wtok_' + token, JSON.stringify({ e: e, x: now + WEB.LOGIN_DAYS * 86400000 }));
+  props.setProperty('wtok_' + token, JSON.stringify({
+    e: e, t: now, d: wS_(dev).slice(0, 40),
+    x: now + (shared ? WEB.LOGIN_HOURS_SHARED * 3600000 : WEB.LOGIN_DAYS * 86400000)
+  }));
   return { ok: true, token: token };
 }
 
@@ -920,6 +926,9 @@ function wTokenEmail_(token) {
   let v = null;
   try { v = JSON.parse(wProps_().getProperty('wtok_' + t) || 'null'); } catch (err) {}
   if (!v || !(v.x > Date.now()) || !wEmailOk_(wS_(v.e))) return '';
+  // כניסה מלפני קיצור התוקף: נספרת מחדש מהיום, לפי התוקף הנוכחי
+  const max = Date.now() + WEB.LOGIN_DAYS * 86400000;
+  if (v.x > max + 60000) { v.x = max; wProps_().setProperty('wtok_' + t, JSON.stringify(v)); }
   return wS_(v.e).toLowerCase();
 }
 
@@ -940,6 +949,51 @@ function apiLogout(token) {
 }
 
 
+/** מי מחובר לדפדפן הזה דרך Google. קריאה קלה, לפני שמציגים נתונים שמורים. */
+function apiWho() {
+  let e = '';
+  try { e = wS_(Session.getActiveUser().getEmail()).toLowerCase(); } catch (err) {}
+  return { email: e };
+}
+
+/** מי מחובר עם קוד, ומכמה מכשירים. האסימונים עצמם לא יוצאים מהשרת. */
+function apiDevices() {
+  wNeedAdmin_();
+  const tz = wTz_(), now = Date.now(), by = {}, all = wProps_().getProperties();
+  Object.keys(all).forEach(function (k) {
+    if (k.indexOf('wtok_') !== 0) return;
+    let v = null;
+    try { v = JSON.parse(all[k]); } catch (err) {}
+    if (!v || !(v.x > now)) return;
+    const x = by[v.e] || (by[v.e] = { email: v.e, n: 0, t: 0, dev: [] });
+    x.n++;
+    if (v.t > x.t) x.t = v.t;
+    if (v.d && x.dev.indexOf(v.d) === -1) x.dev.push(v.d);
+  });
+  return Object.keys(by).map(function (k) { return by[k]; })
+    .sort(function (a, b) { return b.t - a.t; })
+    .map(function (x) {
+      return { email: x.email, n: x.n, dev: x.dev.join(', '), at: x.t ? Utilities.formatDate(new Date(x.t), tz, 'dd/MM/yyyy HH:mm') : '' };
+    });
+}
+
+/** ניתוק כל המכשירים של כתובת אחת. כדי להיכנס שוב צריך קוד חדש. */
+function apiDevicesOff(email) {
+  const u = wNeedAdmin_();
+  const e = wS_(email).toLowerCase(), p = wProps_(), all = p.getProperties();
+  let n = 0;
+  Object.keys(all).forEach(function (k) {
+    if (k.indexOf('wtok_') !== 0) return;
+    let v = null;
+    try { v = JSON.parse(all[k]); } catch (err) {}
+    if (v && v.e === e) { p.deleteProperty(k); n++; }
+  });
+  if (!n) throw new Error('אין מכשירים מחוברים לכתובת הזו.');
+  wLog_(u, '', [{ field: 'ניתוק מכשירים', oldV: e, newV: String(n) }]);
+  return apiDevices();
+}
+
+
 /** שמות המש"קיות שבאחריות המשתמש, לפי טבלת השיוך. */
 function wMineSet_(u, roster) {
   const set = {};
@@ -952,14 +1006,21 @@ function wMineSet_(u, roster) {
   return set;
 }
 
-function wIsOwn_(u, o) {
-  if (o.by && o.by === u.email) return true;
+/* שם המתצפת: כך מתצפת רואה גם תצפית שמישהו אחר הזין בשבילו */
+function wIsObs_(u, o) {
   return !!(u.name && wSame_(o.ob, u.name));
+}
+
+/* של מי התצפית, לעניין עריכה: מי שהזין, לפי המייל. השם קובע רק בתצפית
+   ישנה שהוזנה ישר בגיליון, שבה לא רשום מי הזין. */
+function wIsOwn_(u, o) {
+  if (o.by) return wS_(o.by).toLowerCase() === u.email;
+  return wIsObs_(u, o);
 }
 
 function wCanSee_(u, o, mine) {
   if (u.seesAll) return true;
-  if (wIsOwn_(u, o)) return true;
+  if (wIsOwn_(u, o) || wIsObs_(u, o)) return true;
   if (mine[o.m]) return true;
   if (u.name) {
     if (u.role === 'מנה"ד' && wSame_(o.mn, u.name)) return true;
@@ -2935,7 +2996,14 @@ function wBestSheet_(create) {
 }
 
 function apiBestList() {
-  wNeed_();
+  const u = wNeed_();
+  // הספרייה משותפת. מי שלא רואה את התצפית מקבל את השיטה בלי שם ובלי קישור
+  let can = null;
+  if (!u.seesAll) {
+    const mine = wMineSet_(u, wRoster_());
+    can = {};
+    wObs_().forEach(function (o) { if (wCanSee_(u, o, mine)) can[o.r + '|' + o.m] = true; });
+  }
   const sh = wBestSheet_(false);
   if (!sh || sh.getLastRow() < 2) return [];
   const tz = wTz_();
@@ -2945,6 +3013,10 @@ function apiBestList() {
                by: wS_(r[5]), r: Number(r[6]) || null };
     })
     .filter(function (x) { return x.t; })
+    .map(function (x) {
+      if (can && !can[x.r + '|' + x.m]) { x.m = ''; x.d = ''; x.by = ''; x.r = null; }
+      return x;
+    })
     .reverse();
 }
 
@@ -2959,6 +3031,7 @@ function apiBestAdd(row, fp, text, crit) {
   const n = Number(row);
   const o = wRowToObs_(wReadRow_(sh0, C, n), C, n, tz);
   if (!o) throw new Error('התצפית לא נמצאה.');
+  if (!wCanSee_(u, o, wMineSet_(u, wRoster_()))) throw new Error('אין לך הרשאה לתצפית הזו.');
   wCheckFp_(o, fp);
   if (c && !C.crit.some(function (x) { return x.label === c; })) throw new Error('קריטריון לא מוכר.');
   const lock = LockService.getDocumentLock();
@@ -3443,7 +3516,7 @@ function wKeepClean_(t) {
   if (/^הערה על /.test(t)) return '';
   return t;
 }
-function wKeepExamples_() {
+function wKeepExamples_(keep) {
   const sh = wSheet_(), C = wCols_(sh), tz = wTz_();
   const last = wLastUsed_(sh, C);
   const out = { crit: C.crit.map(function () { return []; }), general: [] };
@@ -3458,7 +3531,7 @@ function wKeepExamples_() {
   const rows = [];
   for (let i = 0; i < vals.length; i++) {
     const o = wRowToObs_(vals[i], C, CFG.FIRST_ROW + i, tz);
-    if (o && o.dn) rows.push({ o: o, r: vals[i] });
+    if (o && o.dn && (typeof keep !== 'function' || keep(o))) rows.push({ o: o, r: vals[i] });
   }
   rows.sort(function (a, b) { return (b.o.d || '') < (a.o.d || '') ? -1 : 1; });
   rows.forEach(function (x) {
@@ -3473,8 +3546,10 @@ function wKeepExamples_() {
   return out;
 }
 function apiKeepExamples() {
-  wNeed_();
-  const ex = wCached_('KEEPEX', wKeepExamples_);
+  const u = wNeed_();
+  const mine = u.seesAll ? null : wMineSet_(u, wRoster_());
+  const ex = u.seesAll ? wCached_('KEEPEX', wKeepExamples_)
+    : wKeepExamples_(function (o) { return wCanSee_(u, o, mine); });
   return { ok: true, crit: ex.crit, general: ex.general };
 }
 

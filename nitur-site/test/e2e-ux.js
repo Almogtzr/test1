@@ -357,7 +357,47 @@ const PHONE = { viewport: { width: 390, height: 844 }, touch: true };
       errs.push(...s.errors); await s.ctx.close();
     }
   };
-  const res = await Promise.allSettled([fb323(),wide(), phone(), other(), rough(), prevRead(), who322()]);
+  const dev324 = async () => {
+    sec('3.24: מחשב משותף, כניסה לזמן קצר וניתוק מכשיר');
+    const T6 = build(), S6 = srv(T6), B = 'second@cyber.org.il';
+    const s = await open({ browser, T: T6, S: S6, viewport: { width: 1366, height: 800 } }), p = s.page; await settle(p);
+    await p.addInitScript(() => { const w = sessionStorage.getItem('who'); if (w) window.__EMAIL = w; if (sessionStorage.getItem('slow')) window.__LAG = 3000; });
+    const seenA = await p.evaluate(() => { go('form'); FORM.f.keep = 'טיוטה פרטית'; FORM.dirty = true; draftWrite(); return [DRAFT_KEY, !!lsGet(DRAFT_KEY)]; });
+    ok(seenA[1], 'הטיוטה נשמרה במכשיר');
+    await p.evaluate(b => { window.onbeforeunload = null; FORM.saved = true; FORM = null; hereClear(); sessionStorage.setItem('who', b); sessionStorage.setItem('slow', '1'); }, B);
+    await p.reload({ waitUntil: 'commit' }); await p.waitForTimeout(1800);
+    ok(await p.evaluate(() => !window.D && document.getElementById('app').hidden && !localStorage.getItem('niturSnap')), 'מי שנכנס אחרי לא רואה את הנתונים השמורים, והם נמחקים');
+    await p.waitForFunction(() => window.D && document.getElementById('gate').hidden, null, { timeout: 15000 }); await settle(p);
+    ok(await p.evaluate(() => D.user.email.indexOf('second') === 0 && !draftLive() && !document.querySelector('.resume')), 'ולא רואה את הטיוטה של הקודם');
+    await p.evaluate(() => { go('form'); FORM.f.keep = 'טיוטה של השני'; FORM.dirty = true; draftWrite(); FORM.saved = true; FORM = null; hereClear(); sessionStorage.removeItem('who'); sessionStorage.removeItem('slow'); });
+    await p.reload(); await p.waitForFunction(() => window.D && !D.fromSnap && document.getElementById('gate').hidden, null, { timeout: 15000 }); await settle(p);
+    ok(await p.evaluate(() => (draftLive() || { f: {} }).f.keep === 'טיוטה פרטית' && !!document.querySelector('.resume')), 'הראשון חוזר, והטיוטה שלו מחכה לו');
+    // טיוטה מגרסה קודמת, בלי סימן של משתמש
+    ok(await p.evaluate(() => { const d = lsGet(DRAFT_KEY), k = DRAFT_KEY; lsDel(k); lsSet('obs_draft_v2', d); draftOwner('second@cyber.org.il'); const no = (draftLive() || { f: {} }).f.keep !== 'טיוטה פרטית'; draftOwner(D.user.email); return no && draftLive().f.keep === 'טיוטה פרטית' && !lsGet('obs_draft_v2'); }), 'טיוטה מגרסה קודמת עוברת לבעלים שלה ולא נעלמת');
+    ok(await p.evaluate(() => { const d = lsGet(DRAFT_KEY), k = DRAFT_KEY; lsDel(k); lsSet('obs_draft_v2', d); snapClear(); draftOwner('third@cyber.org.il'); const no = !draftLive(); draftOwner(D.user.email); return no && draftLive().f.keep === 'טיוטה פרטית'; }), 'גם כשהנתונים השמורים נמחקו לפני שמישהו אחר נכנס');
+    errs.push(...s.errors);
+
+    const g = await open({ browser, T: T6, S: S6, email: '', ...PHONE }), q = g.page;
+    const login = async keep => {
+      await q.fill('#lgEmail', 'guest.six@gmail.com'); await q.click('[data-act="loginSend"]'); await q.waitForSelector('#lgCode');
+      if (keep === false) { await q.screenshot({ path: OUT + '/shots/ux-login.png' }); await q.uncheck('#lgKeep'); }
+      await q.fill('#lgCode', /(\d{6})$/.exec(T6.wb.mail[T6.wb.mail.length - 1].subject)[1]); await q.click('[data-act="loginVerify"]');
+      await q.waitForFunction(() => document.getElementById('gate').hidden, null, { timeout: 15000 }); await settle(q);
+    };
+    await login(false);
+    ok(await q.evaluate(() => !localStorage.getItem('niturTok') && !!sessionStorage.getItem('niturTok') && !localStorage.getItem('niturSnap')), 'בלי "לזכור אותי": כלום לא נשאר במכשיר אחרי סגירה');
+    await q.reload(); await q.waitForFunction(() => document.getElementById('gate').hidden, null, { timeout: 15000 });
+    ok(true, 'ורענון לא מנתק');
+    const a = await open({ browser, T: T6, S: S6, ...PHONE }), m = a.page; await settle(m);
+    await m.evaluate(() => { ST.tab.adm = 'users'; go('adm'); }); await m.waitForSelector('[data-act="devOff"]'); await settle(m);
+    ok(/guest\.six/.test(await txt(m, '#main')) && await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'המנהל רואה מי מחובר עם קוד, בלי גלילה לצד');
+    await m.locator('[data-act="devOff"]').scrollIntoViewIfNeeded(); await m.screenshot({ path: OUT + '/shots/ux-devs.png' });
+    await m.click('[data-act="devOff"]'); await m.locator('.dlg .btn.danger').click(); await m.waitForSelector('[data-act="devOff"]', { state: 'detached' });
+    await q.reload(); await q.waitForSelector('#lgEmail', { timeout: 15000 });
+    ok(true, 'אחרי הניתוק המכשיר חוזר למסך הכניסה');
+    errs.push(...g.errors, ...a.errors); for (const c of [s, g, a]) await c.ctx.close();
+  };
+  const res = await Promise.allSettled([dev324(), fb323(),wide(), phone(), other(), rough(), prevRead(), who322()]);
   res.forEach(r => { if (r.status === 'rejected') ok(false, 'CRASHED: ' + r.reason.stack.split('\n').slice(0, 6).join('\n')); });
   await browser.close();
   ok(!errs.length, 'אין שגיאות JavaScript: ' + errs.slice(0, 3).join(' || '));
