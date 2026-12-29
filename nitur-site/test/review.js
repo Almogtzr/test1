@@ -35,7 +35,7 @@ fs.mkdirSync(DIR, { recursive: true });
   // ---- מיילים: משוב למש"קית, סיכום שבועי, סיכום למנה"ד ----
   const a = S.call('almogt@cyber.org.il', 'apiInit');
   const o = a.obs.filter(x => x.dn && x.s !== null)[0];
-  S.call('almogt@cyber.org.il', 'apiSendFeedback', [o.r, o.m + '|' + o.d, 'mash@gmail.com', false]);
+  T.wb.mail.push({ to: 'mash@gmail.com', subject: 'משוב', htmlBody: S.call('almogt@cyber.org.il', 'apiFbDraft', [o.r, o.m + '|' + o.d]).html });
   S.call('almogt@cyber.org.il', 'apiManhadEmailsSave', [[...new Set(a.obs.map(x => x.mn).filter(Boolean))].slice(0, 2).map((n, i) => ({ name: n, email: 'mn' + i + '@gmail.com' }))]);
   try { S.call('almogt@cyber.org.il', 'wRunWeekly_'); } catch (e) { console.log('weekly:', e.message); }
   T.wb.mail.forEach((m, i) => fs.writeFileSync(DIR + 'mail-' + i + '.html', '<meta charset="utf-8"><p style="font:12px Arial;color:#888">To: ' + m.to + ' · ' + m.subject + '</p>' + m.htmlBody));

@@ -430,40 +430,85 @@ ACT.delObs = function (el) {
 };
 
 
-/* ---------- שליחת המשוב למש"קית במייל (עם PDF) ---------- */
+/* ---------- המשוב למש"קית, מהתיבה של מי שצפה ----------
+   השרת לא שולח: מייל שלו יוצא תמיד מהכתובת של בעל המערכת. כאן נפתח מייל חדש
+   בתיבה של המשתמש. טקסט קצר מגיע כבר בפנים; ארוך מדי לקישור — מועתק, ומדביקים. */
+var FBD = null;
 ACT.sendFb = function (el) {
   var o = X.byRow[el.dataset.r]; if (!o) return;
   el.disabled = true;
-  call('apiMashEmail', o.r, fpOf(o)).then(function (k) { el.disabled = false; sendFbDlg(o, k); })
+  call('apiFbDraft', o.r, fpOf(o)).then(function (k) { el.disabled = false; FBD = { o: o, k: k }; sendFbDlg(); })
     .catch(function (e) { el.disabled = false; fail(e); });
 };
-function sendFbDlg(o, k) {
-  var known = k.wait || k.to || '';
+function isPhone() { return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent); }
+/* הקישור לפתיחת מייל חדש. full = הטקסט כבר בפנים */
+function fbLink(kind, to, k) {
+  var e = encodeURIComponent, me = D.user.email || '', url, max;
+  var body = e(k.text.replace(/\r?\n/g, '\r\n'));
+  if (kind === 'gmail') {
+    url = 'https://mail.google.com/mail/?view=cm&fs=1&authuser=' + e(me) + '&to=' + e(to) + '&su=' + e(k.subject); max = 7000;
+  } else if (kind === 'outlook') {
+    url = (/@(outlook|hotmail|live|msn)\./i.test(me) ? 'https://outlook.live.com/mail/0' : 'https://outlook.office.com/mail') +
+      '/deeplink/compose?to=' + e(to) + '&subject=' + e(k.subject); max = 1900;
+  } else {
+    url = 'mailto:' + e(to).replace(/%40/g, '@') + '?subject=' + e(k.subject); max = isPhone() ? 12000 : 1900;
+  }
+  var full = url.length + body.length + 6 <= max;
+  return { url: full ? url + '&body=' + body : url, full: full };
+}
+function sendFbDlg() {
+  var o = FBD.o, k = FBD.k, last = lsGet('nitur_mailapp');
+  var opts = isPhone() ? [['app', 'send', 'אפליקציית המייל בטלפון']]
+    : [['gmail', 'send', 'Gmail'], ['outlook', 'send', 'Outlook בדפדפן'], ['app', 'send', 'תוכנת המייל במחשב']];
+  opts.sort(function (a, b) { return (b[0] === last) - (a[0] === last); });
   openDlg({
     title: 'שליחת המשוב למש"קית',
-    html: '<div class="db"><p class="sub" style="margin-bottom:12px">המשוב יישלח במייל אל ' + esc(o.m) + ', עם קובץ PDF מצורף. תשובות למייל יגיעו אליך.</p>' +
-      '<div class="fld"><label for="sfTo">המייל של ' + esc(o.m) + '</label><input id="sfTo" class="in" type="email" dir="ltr" value="' + esc(known) + '" placeholder="name@example.com" aria-describedby="sfHint">' +
-      '<div class="sub" id="sfHint" style="margin-top:6px">' + (k.wait ? 'כבר ביקשת לשלוח לכתובת הזו, והבקשה מחכה לאישור המנהל.' : D.user.isAdmin ? 'הכתובת נשמרת לפעם הבאה.' : 'בפעם הראשונה המנהל מאשר את הכתובת, ואז המשוב נשלח לבד.') + '</div></div>' +
-      (o.fb !== 'כן' ? '<label class="chk"><input type="checkbox" id="sfMark" checked> לסמן שהמשוב הועבר</label>' : '') +
-      '</div><div class="df"><button type="button" class="btn pri" data-act="sendFbGo" data-r="' + o.r + '">' + ic('send') + 'שלח</button><button type="button" class="btn" data-act="dlgClose">ביטול</button></div>'
+    html: '<div class="db"><p class="sub" style="margin-bottom:12px">המשוב נשלח מהמייל שלך. נפתח מייל חדש אל ' + esc(o.m) + ', ואת לחיצת "שלח" עושים שם.</p>' +
+      '<div class="fld"><label for="sfTo">המייל של ' + esc(o.m) + '</label><input id="sfTo" class="in" type="email" dir="ltr" value="' + esc(k.to) + '" placeholder="name@example.com"></div>' +
+      '<p class="sub" style="margin-top:14px">איפה המייל שלך?</p></div>' +
+      '<div class="opts">' + opts.map(function (x) {
+        return '<a class="opt ico" href="#" target="' + (x[0] === 'app' ? '_top' : '_blank') + '" rel="noopener" data-act="fbOpen" data-k="' + x[0] + '">' + ic(x[1]) + '<span class="x"><b>' + x[2] + '</b><span>' +
+          (fbLink(x[0], k.to || 'name@example.com', k).full ? 'המשוב יהיה כבר בתוך המייל' : 'המשוב מועתק, ומדביקים אותו בגוף המייל') + '</span></span></a>';
+      }).join('') +
+      '<button type="button" class="opt ico" data-act="fbOpen" data-k="copy">' + ic('copy') + '<span class="x"><b>רק להעתיק את המשוב</b><span>כדי להדביק במקום אחר</span></span></button></div>' +
+      '<div class="df"><button type="button" class="btn" data-act="dlgClose">ביטול</button></div>'
   });
-  setTimeout(function () { var i = $('#sfTo'); if (i) i.focus(); }, 0);
+  if (!k.to) setTimeout(function () { var i = $('#sfTo'); if (i) i.focus(); }, 0);
 }
-ACT.sendFbGo = function (el) {
-  var o = X.byRow[el.dataset.r]; if (!o) return;
-  var to = (($('#sfTo') || {}).value || '').trim().toLowerCase();
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) { toast('כתובת המייל לא תקינה.', 'err'); return; }
-  var mark = !!($('#sfMark') && $('#sfMark').checked);
+ACT.fbOpen = function (el, ev) {
+  var o = FBD.o, k = FBD.k, kind = el.dataset.k, to = (($('#sfTo') || {}).value || '').trim().toLowerCase(), full = false;
+  if (kind !== 'copy') {
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) { ev.preventDefault(); toast('כתובת המייל לא תקינה.', 'err'); $('#sfTo').focus(); return; }
+    var l = fbLink(kind, to, k);
+    el.href = l.url; full = l.full;                       // הדפדפן פותח את הקישור אחרי הלחיצה הזו
+    lsSet('nitur_mailapp', kind);
+    call('apiFbOpened', o.r, fpOf(o), to).catch(function () {});   // רק זיכרון של הכתובת. לא מעכב את המייל
+  }
+  var next = function (copied) { setTimeout(function () { fbStep2(kind, to, full, copied); }, 0); };
+  if (full) next(true); else cpWrite(k, function () { next(true); }, function () { next(false); });
+};
+function fbStep2(kind, to, full, copied) {
+  var o = FBD.o, k = FBD.k, li = [], paste = isPhone() ? 'לחיצה ארוכה בגוף המייל, ואז "הדבק"' : 'לחץ בגוף המייל, ואז Ctrl+V';
+  if (kind !== 'copy') li.push('נפתח מייל חדש אל <bdi dir="ltr">' + esc(to) + '</bdi>. אם נפתח חשבון אחר, החלף אותו בשורה "מאת".');
+  if (!full) li.push(copied ? (kind === 'copy' ? 'המשוב הועתק. ' : 'המשוב כבר הועתק. ') + paste + '.' : 'הדפדפן חסם את ההעתקה. סמן את הטקסט למטה, העתק והדבק אותו במייל.');
+  if (kind !== 'copy') li.push('לחץ "שלח" במייל.');
+  openDlg({
+    title: kind === 'copy' ? 'המשוב מוכן להדבקה' : 'עכשיו שולחים מהמייל',
+    html: '<div class="db"><ol class="fb-steps">' + li.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ol>' +
+      (full || copied ? '' : '<textarea id="cpTxt" class="in" rows="9" readonly aria-label="הטקסט להעתקה">' + esc(k.text) + '</textarea>') + '</div>' +
+      '<div class="df">' + (o.fb !== 'כן' ? '<button type="button" class="btn pri" data-act="fbSent">שלחתי, סמן שהמשוב הועבר</button><button type="button" class="btn" data-act="dlgClose">עוד לא שלחתי</button>'
+        : '<button type="button" class="btn pri" data-act="dlgClose">סיום</button>') +
+      (full ? '' : '<button type="button" class="btn ghost" data-act="fbCopy">' + ic('copy') + 'העתק שוב</button>') + '</div>'
+  });
+}
+ACT.fbCopy = function () { cpWrite(FBD.k, function () { toast('המשוב הועתק'); }, function () { toast('הדפדפן חסם את ההעתקה.', 'err'); }); };
+ACT.fbSent = function (el) {
+  var o = FBD.o;
   el.disabled = true;
-  call('apiSendFeedback', o.r, fpOf(o), to, mark).then(function (res) {
-    if (res.pending) {
-      closeDlg(null);
-      toast('הכתובת חדשה, ולכן הבקשה עברה לאישור המנהל. המשוב יישלח אחרי האישור.');
-      return;
-    }
-    if (res.fb) o.fb = res.fb; if (res.fd) o.fd = res.fd;
+  call('apiSetFeedback', o.r, fpOf(o), 'כן').then(function (res) {
+    o.fb = res.fb; if (res.fd) o.fd = res.fd;
     closeDlg(null); delete DETAIL[o.r]; recompute(); render();
-    toast('המשוב נשלח אל ' + res.to);
+    toast('סומן שהמשוב הועבר');
   }).catch(function (e) { el.disabled = false; fail(e); });
 };
 

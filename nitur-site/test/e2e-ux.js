@@ -328,48 +328,57 @@ const PHONE = { viewport: { width: 390, height: 844 }, touch: true };
       await p.evaluate(() => { FORM.saved = true; }); errs.push(...s.errors); await s.ctx.close();
     }
   };
-  const fb323 = async () => {
-    sec('3.23: משוב לכתובת חדשה עובר דרך המנהל');
+  const fb325 = async () => {
+    sec('3.25: המשוב יוצא מהמייל של מי שצפה');
     const T5 = build(), S5 = srv(T5), who = 'tester@cyber.org.il';
     T5.wb.props.W_EDIT_ALL = '1';
-    const a = await open({ browser, T: T5, S: S5, email: who, ...PHONE }), p = a.page; await settle(p);
-    ok(await p.evaluate(() => !D.user.isAdmin && !D.cfg.mEmails), 'הדפדפן לא מקבל את הכתובות של המש"קיות');
-    const r = await p.evaluate(() => X.valid.filter(o => o.dn && o.fb !== 'כן')[0].r);
-    await p.evaluate(r => go('obs', { r: r }), r); await settle(p);
-    const mails = () => T5.wb.mail.filter(m => m.to === 'new.mash@gmail.com').length;
-    await p.locator('#thumb [data-act="obsMore"]').click(); await p.locator('.dlg [data-act="sendFb"]').click(); await p.waitForSelector('#sfTo'); await settle(p);
-    ok(/המנהל מאשר/.test(await txt(p, '#sfHint')), 'החלון מסביר שהכתובת תעבור אישור');
-    await p.screenshot({ path: OUT + '/shots/ux-sendfb.png' });
-    await p.fill('#sfTo', 'new.mash@gmail.com'); await p.click('[data-act="sendFbGo"]'); await p.waitForSelector('.dlg', { state: 'detached' });
-    ok(mails() === 0 && /לאישור המנהל/.test(await p.evaluate(() => $$('.toasts').map(t => t.textContent).join())), 'נאמר לשולח שזה מחכה לאישור, ולא נשלח כלום');
-    errs.push(...a.errors); await a.ctx.close();
     for (const [dev, o] of [['מחשב', { viewport: { width: 1366, height: 800 } }], ['טלפון', PHONE]]) {
-      if (dev === 'טלפון') S5.call(who, 'apiSendFeedback', [r, null, 'second@gmail.com', false]);
-      const s = await open({ browser, T: T5, S: S5, ...o }), q = s.page; await settle(q);
-      await q.locator('[data-act="fbpOpen"]').first().click(); await q.waitForSelector('[data-act="fbpDo"]'); await settle(q);
-      ok(/מחכים לאישור/.test(await txt(q, '#main')), dev + ': מהבית מגיעים ישר לבקשות');
-      ok(await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth), dev + ': בלי גלילה לצד');
-      await q.screenshot({ path: OUT + '/shots/ux-fbp-' + (dev === 'מחשב' ? 'desk' : 'phone') + '.png' });
-      await q.click(dev === 'מחשב' ? '[data-act="fbpDo"][data-yes]' : '[data-act="fbpDo"]:not([data-yes])');
-      await q.waitForSelector('[data-act="fbpDo"]', { state: 'detached' }); await settle(q);
-      if (dev === 'מחשב') ok(mails() === 1 && await q.evaluate(r => X.byRow[r].fb === 'כן', r), 'אישור שולח את המשוב ומסמן שהועבר');
-      else ok(!T5.wb.mail.some(m => m.to === 'second@gmail.com'), 'דחייה לא שולחת');
-      errs.push(...s.errors); await s.ctx.close();
+      const phone = dev === 'טלפון';
+      const a = await open({ browser, T: T5, S: S5, email: who, ...o }), p = a.page; await settle(p);
+      if (phone) await p.evaluate(() => { window.isPhone = () => true; });
+      const r = await p.evaluate(() => X.valid.filter(o => o.dn && o.fb !== 'כן')[0].r);
+      await p.evaluate(r => go('obs', { r: r }), r); await settle(p);
+      if (phone) { await p.locator('#thumb [data-act="obsMore"]').click(); await p.locator('.dlg [data-act="sendFb"]').click(); }
+      else await p.locator('[data-act="sendFb"]').first().click();
+      await p.waitForSelector('#sfTo'); await settle(p);
+      ok(/מהמייל שלך/.test(await txt(p, '.dlg')) && await p.locator('[data-act="fbOpen"]').count() === (phone ? 2 : 4), dev + ': מוסבר שזה יוצא מהמייל של המשתמש, עם הדרכים לפתוח');
+      ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), dev + ': בלי גלילה לצד');
+      await p.fill('#sfTo', 'new.mash@gmail.com');
+      await p.screenshot({ path: OUT + '/shots/ux-fb1-' + (phone ? 'phone' : 'desk') + '.png' });
+      const L = await p.evaluate(() => {
+        const short = { subject: 'נושא & עוד', text: 'שורה\nשנייה & כן' }, long = { subject: 'נ', text: 'א'.repeat(5000) }, me = D.user.email, out = {};
+        for (const k of ['gmail', 'outlook', 'app']) out[k] = [fbLink(k, 'a+b@x.co', short), fbLink(k, 'a+b@x.co', long)];
+        D.user.email = 'me@outlook.com'; out.live = fbLink('outlook', 'a@x.co', short).url; D.user.email = me;
+        return out;
+      });
+      ok(['gmail', 'outlook', 'app'].every(k => L[k][0].full && !L[k][1].full && L[k][1].url.length < 1900 && L[k][1].url.indexOf('body=') === -1), dev + ': טקסט קצר נכנס למייל, ארוך לא נחתך אלא מועתק');
+      ok(new URL(L.gmail[0].url).searchParams.get('body') === 'שורה\r\nשנייה & כן' && new URL(L.gmail[0].url).searchParams.get('to') === 'a+b@x.co' && /outlook\.live\.com/.test(L.live) && /^mailto:a%2Bb@x\.co\?/.test(L.app[0].url), dev + ': הקישורים תקינים, גם עם תווים מיוחדים');
+      await p.evaluate(() => { document.addEventListener('click', e => { if (e.target.closest('a[data-act="fbOpen"]')) e.preventDefault(); }); FBD.k.text += '\n' + 'טקסט ארוך '.repeat(1500); window.__cp = null; const real = cpWrite; window.cpWrite = (c, ok, bad) => { window.__cp = c; real(c, ok, bad); }; });
+      await p.click('[data-act="fbOpen"][data-k="app"]'); await p.waitForSelector('.fb-steps'); await settle(p);
+      ok(await p.evaluate(() => !!__cp && /<table/.test(__cp.html)) && /כבר הועתק/.test(await txt(p, '.fb-steps')), dev + ': משוב ארוך מועתק מעוצב, ומוסבר איך להדביק');
+      await p.screenshot({ path: OUT + '/shots/ux-fb2-' + (phone ? 'phone' : 'desk') + '.png' });
+      await p.click('.dlg [data-act="dlgClose"]'); await settle(p);
+      ok(await p.evaluate(r => X.byRow[r].fb !== 'כן', r), dev + ': "עוד לא שלחתי" לא מסמן');
+      await p.evaluate(() => fbStep2('copy', '', false, false)); await p.waitForSelector('#cpTxt');
+      ok((await p.inputValue('#cpTxt')).length > 1000, dev + ': כשההעתקה חסומה הטקסט מוצג להעתקה ידנית');
+      errs.push(...a.errors); await a.ctx.close();
     }
+    ok(!T5.wb.mail.length, 'שום משוב לא נשלח מהשרת');
   };
   const dev324 = async () => {
     sec('3.24: מחשב משותף, כניסה לזמן קצר וניתוק מכשיר');
     const T6 = build(), S6 = srv(T6), B = 'second@cyber.org.il';
     const s = await open({ browser, T: T6, S: S6, viewport: { width: 1366, height: 800 } }), p = s.page; await settle(p);
-    await p.addInitScript(() => { const w = sessionStorage.getItem('who'); if (w) window.__EMAIL = w; if (sessionStorage.getItem('slow')) window.__LAG = 3000; });
+    await p.addInitScript(() => { let base = window.__EMAIL; Object.defineProperty(window, '__EMAIL', { get: () => window.name || base, set: v => { base = v; } }); /* לא תלוי בסדר הסקריפטים */ if (window.name) window.__LAG = 3000; });
     const seenA = await p.evaluate(() => { go('form'); FORM.f.keep = 'טיוטה פרטית'; FORM.dirty = true; draftWrite(); return [DRAFT_KEY, !!lsGet(DRAFT_KEY)]; });
     ok(seenA[1], 'הטיוטה נשמרה במכשיר');
-    await p.evaluate(b => { window.onbeforeunload = null; FORM.saved = true; FORM = null; hereClear(); sessionStorage.setItem('who', b); sessionStorage.setItem('slow', '1'); }, B);
+    await p.evaluate(b => { window.onbeforeunload = null; FORM.saved = true; FORM = null; hereClear(); window.name = b; }, B);   // window.name שורד טעינה מחדש, גם תחת עומס
     await p.reload({ waitUntil: 'commit' }); await p.waitForTimeout(1800);
-    ok(await p.evaluate(() => !window.D && document.getElementById('app').hidden && !localStorage.getItem('niturSnap')), 'מי שנכנס אחרי לא רואה את הנתונים השמורים, והם נמחקים');
+    const st = await p.evaluate(() => [window.__EMAIL, window.D ? D.user.email + (D.fromSnap ? ' snap' : ' server') : '', document.getElementById('app').hidden, !!localStorage.getItem('niturSnap')]);
+    ok(!st[1] && st[2] && !st[3], (st[1] ? JSON.stringify(st) + ' ' : '') + 'מי שנכנס אחרי לא רואה את הנתונים השמורים, והם נמחקים');
     await p.waitForFunction(() => window.D && document.getElementById('gate').hidden, null, { timeout: 15000 }); await settle(p);
     ok(await p.evaluate(() => D.user.email.indexOf('second') === 0 && !draftLive() && !document.querySelector('.resume')), 'ולא רואה את הטיוטה של הקודם');
-    await p.evaluate(() => { go('form'); FORM.f.keep = 'טיוטה של השני'; FORM.dirty = true; draftWrite(); FORM.saved = true; FORM = null; hereClear(); sessionStorage.removeItem('who'); sessionStorage.removeItem('slow'); });
+    await p.evaluate(() => { go('form'); FORM.f.keep = 'טיוטה של השני'; FORM.dirty = true; draftWrite(); FORM.saved = true; FORM = null; hereClear(); window.name = ''; });
     await p.reload(); await p.waitForFunction(() => window.D && !D.fromSnap && document.getElementById('gate').hidden, null, { timeout: 15000 }); await settle(p);
     ok(await p.evaluate(() => (draftLive() || { f: {} }).f.keep === 'טיוטה פרטית' && !!document.querySelector('.resume')), 'הראשון חוזר, והטיוטה שלו מחכה לו');
     // טיוטה מגרסה קודמת, בלי סימן של משתמש
@@ -397,7 +406,7 @@ const PHONE = { viewport: { width: 390, height: 844 }, touch: true };
     ok(true, 'אחרי הניתוק המכשיר חוזר למסך הכניסה');
     errs.push(...g.errors, ...a.errors); for (const c of [s, g, a]) await c.ctx.close();
   };
-  const res = await Promise.allSettled([dev324(), fb323(),wide(), phone(), other(), rough(), prevRead(), who322()]);
+  const res = await Promise.allSettled([dev324(), fb325(), wide(), phone(), other(), rough(), prevRead(), who322()]);
   res.forEach(r => { if (r.status === 'rejected') ok(false, 'CRASHED: ' + r.reason.stack.split('\n').slice(0, 6).join('\n')); });
   await browser.close();
   ok(!errs.length, 'אין שגיאות JavaScript: ' + errs.slice(0, 3).join(' || '));

@@ -76,7 +76,7 @@
 const WEB = {
   // חייב להיות זהה ל-UI_VERSION ב-src/js/core.js. האתר מזהיר כשהם שונים
   // (למשל כשהודבק רק אחד משני הקבצים).
-  VERSION: '3.24',
+  VERSION: '3.25',
   TITLE: 'ניטור תצפיות',
 
   // אתר פתוח: כל מי שנכנס (גם בלי חשבון מזוהה) מקבל את OPEN_ROLE —
@@ -100,8 +100,6 @@ const WEB = {
   CODE_ALL_HOUR: 80,   // קודים בשעה לכל הכתובות החדשות יחד
   CODE_ALL_DAY: 250,   // וביום
   MAIL_RESERVE: 30,    // מיילים ביום ששמורים לתזכורות, לסיכומים ולמשתמשים מוכרים
-  FB_HOUR: 10,         // שליחות משוב למש"קיות, לכל משתמש בשעה
-  FB_DAY: 25,          // וביום
   LOGIN_HOURS_SHARED: 12, // במחשב משותף ("לא לזכור אותי")
   LOGIN_DAYS: 30,      // כמה זמן המכשיר זוכר את המשתמש
 
@@ -793,8 +791,8 @@ function wApiMap_() {
     apiInit: apiInit, apiRefresh: apiRefresh, apiObservation: apiObservation, apiSave: apiSave,
     apiSetFeedback: apiSetFeedback, apiDelete: apiDelete, apiDiscard: apiDiscard, apiLog: apiLog, apiUsers: apiUsers,
     apiUserSave: apiUserSave, apiUserDelete: apiUserDelete, apiSyncRoster: apiSyncRoster,
-    apiPresentation: apiPresentation, apiSendFeedback: apiSendFeedback,
-    apiMashEmail: apiMashEmail, apiFbPending: apiFbPending, apiFbDecide: apiFbDecide,
+    apiPresentation: apiPresentation,
+    apiFbDraft: apiFbDraft, apiFbOpened: apiFbOpened,
     apiAutoStatus: apiAutoStatus, apiAutoSet: apiAutoSet, apiAutoRun: apiAutoRun,
     apiRestore: apiRestore,
     apiUpdateCheck: apiUpdateCheck, apiUpdateApply: apiUpdateApply, apiUpdateRollback: apiUpdateRollback,
@@ -1489,7 +1487,6 @@ function apiInit() {
       feedback: WEB.FEEDBACK,
       follow: WEB.FOLLOW,
       editAll: wEditAll_(),
-      fbPending: u.isAdmin ? wFbPend_().length : 0,
       boostFn: WEB.BOOST_FN,
       noBoost: WEB.NO_BOOST,
       noBoostFn: WEB.NO_BOOST_FN,
@@ -2189,10 +2186,14 @@ function apiPresentation() {
 
 
 /* ============================================================================
-   שליחת המשוב למש"קית במייל, עם קובץ PDF
+   המשוב למש"קית במייל, מהתיבה של מי שצפה
    ----------------------------------------------------------------------------
-   בקובץ השיוך אין מיילים של מש"קיות. המייל מוקלד פעם אחת ונשמר
-   (מאפיין המסמך W_MEMAIL), כדי שבפעם הבאה הוא כבר ימולא.
+   האתר רץ בתור בעל הסקריפט, ולכן מייל שהשרת שולח יוצא תמיד מהכתובת שלו.
+   לכן השרת לא שולח את המשוב. הוא מכין נושא ותוכן, והדפדפן פותח מייל חדש
+   בתיבה של המשתמש. השליחה עצמה נעשית משם.
+
+   בקובץ השיוך אין מיילים של מש"קיות. כתובת שהמנהל הזין (W_MEMAIL) מוצעת
+   לכולם. כתובת שמשתמש אחר הזין נשמרת רק בשבילו (W_MTO_*).
    ============================================================================ */
 
 function wMashEmails_() {
@@ -2206,7 +2207,7 @@ function wEsc_(v) {
   });
 }
 
-/** מסמך המשוב: HTML שמשמש גם כגוף המייל וגם כבסיס ל-PDF. */
+/** המשוב המעוצב: מועתק ללוח ומודבק בגוף המייל. */
 function wFeedbackHtml_(o, x, C, tz) {
   const row = function (k, v) {
     return v ? '<tr><td style="padding:4px 10px;color:#465763;white-space:nowrap">' + wEsc_(k) +
@@ -2238,21 +2239,32 @@ function wFeedbackHtml_(o, x, C, tz) {
     '</div>';
 }
 
-/* בקשות שליחה לכתובת שעוד לא אושרה. */
-function wFbPend_() {
-  try { return JSON.parse(wProps_().getProperty('W_FBPEND') || '[]') || []; } catch (err) { return []; }
+/** אותו תוכן כטקסט פשוט, למייל שנפתח עם הטקסט כבר בפנים. */
+function wFeedbackText_(o, x, C, tz) {
+  const out = ['משוב תצפית — ' + o.m, ''];
+  const row = function (k, v) { if (v) out.push(k + ': ' + v); };
+  const block = function (t, v) { if (v && v !== '-') out.push('', t + ':', wS_(v)); };
+  row('תאריך', o.d ? Utilities.formatDate(wDate_(o.d, tz), tz, 'dd/MM/yyyy') : '');
+  row('בית ספר', [o.sc, o.ra].filter(Boolean).join(', '));
+  row('כיתה', o.k);
+  row('שיעור', [o.sh, o.le].filter(Boolean).join(' · '));
+  row('מתצפת', o.ob);
+  row('ציון', o.s === null ? '' : String(o.s));
+  out.push('', 'ציונים (1 עד 5):');
+  C.crit.forEach(function (c, i) {
+    const v = o.c[i], t = wS_(x.details[i]);
+    out.push('• ' + c.label + ': ' + (typeof v === 'number' ? v : 'לא נצפה') + (t && t !== '-' ? ' — ' + t : ''));
+  });
+  block('נקודות לשימור', x.keep);
+  block('נקודות לשיפור', x.improve);
+  block('יעדים שסוכמו', x.goals);
+  block('התייחסות אישית', x.personal);
+  return out.join('\n');
 }
 
-function wFbPendSet_(fn) {
-  const lock = LockService.getDocumentLock();
-  if (!lock.tryLock(15000)) throw new Error('המערכת עסוקה כרגע. נסה שוב בעוד רגע.');
-  try {
-    const l = fn(wFbPend_());
-    wProps_().setProperty('W_FBPEND', JSON.stringify(l));
-    return l;
-  } finally {
-    lock.releaseLock();
-  }
+function wMyTo_(u) {
+  try { return JSON.parse(wProps_().getProperty('W_MTO_' + wKnownKey_(u.email)) || '{}') || {}; }
+  catch (err) { return {}; }
 }
 
 /** התצפית, אחרי בדיקה שמותר למשתמש לשלוח את המשוב שלה. */
@@ -2274,110 +2286,32 @@ function wFbObs_(u, row, fp) {
   return { n: n, C: C, tz: tz, r: r, o: o };
 }
 
-/** המייל השמור של המש"קית. נמסר רק למי שמותר לו לשלוח את המשוב הזה. */
-function apiMashEmail(row, fp) {
+/** המשוב מוכן למייל, עם הכתובת השמורה. נמסר רק למי שמותר לו לשלוח אותו. */
+function apiFbDraft(row, fp) {
   const u = wNeed_();
-  const q = wFbObs_(u, row, fp);
-  const wait = wFbPend_().filter(function (p) { return p.r === q.n && p.m === q.o.m; })[0];
-  return { to: wS_(wMashEmails_()[q.o.m]), wait: wait ? wait.to : '' };
+  const q = wFbObs_(u, row, fp), o = q.o;
+  const x = wDetail_(q.r, q.C, o);
+  return {
+    to: wS_(wMyTo_(u)[o.m] || wMashEmails_()[o.m]),
+    subject: 'משוב תצפית — ' + o.m + (o.d ? ' — ' + Utilities.formatDate(wDate_(o.d, q.tz), q.tz, 'dd/MM/yyyy') : ''),
+    html: wFeedbackHtml_(o, x, q.C, q.tz),
+    text: wFeedbackText_(o, x, q.C, q.tz)
+  };
 }
 
-function apiSendFeedback(row, fp, to, markPassed) {
+/** המשוב נפתח בתיבה של המשתמש: שומרים את הכתובת לפעם הבאה ורושמים ביומן. */
+function apiFbOpened(row, fp, to) {
   const u = wNeed_();
-  if (!u.canWrite) throw new Error('אין לך הרשאה לשלוח משוב.');
   const email = wS_(to).toLowerCase();
   if (!wEmailOk_(email)) throw new Error('כתובת המייל של המש"קית לא תקינה.');
   const q = wFbObs_(u, row, fp);
-  if (MailApp.getRemainingDailyQuota() < (u.isAdmin ? 1 : WEB.MAIL_RESERVE)) throw new Error('מכסת המיילים היומית נגמרה. נסה שוב מחר.');
-  if (!u.isAdmin && !wRate_('fb_' + u.email, WEB.FB_HOUR, WEB.FB_DAY)) {
-    throw new Error('נשלחו הרבה משובים בזמן קצר. נסה שוב בעוד שעה.');
+  const map = u.isAdmin ? wMashEmails_() : wMyTo_(u);
+  if (map[q.o.m] !== email) {
+    map[q.o.m] = email;
+    try { wProps_().setProperty(u.isAdmin ? 'W_MEMAIL' : 'W_MTO_' + wKnownKey_(u.email), JSON.stringify(map)); } catch (err) {}
   }
-  if (u.isAdmin || wMashEmails_()[q.o.m] === email) return wFbSend_(u, q, fp, email, markPassed, u.email);
-
-  // כתובת שעוד לא אושרה: הבקשה מחכה למנהל, והמשוב יוצא רק אחרי האישור
-  const tz = q.tz;
-  wFbPendSet_(function (l) {
-    l = l.filter(function (p) { return !(p.r === q.n && p.m === q.o.m); });
-    // עד 20 בקשות: זה גם הגודל שנכנס בבטחה במאפיין אחד
-    if (l.length >= 20 || l.filter(function (p) { return p.by === u.email; }).length >= 5) {
-      throw new Error('יש כבר הרבה בקשות שמחכות לאישור. אפשר לנסות שוב אחרי שהמנהל יטפל בהן.');
-    }
-    l.push({ id: wRandHex_(12), r: q.n, fp: q.o.m + '|' + q.o.d, m: q.o.m, d: q.o.d, to: email, by: u.email,
-             mk: markPassed ? 1 : 0, t: Utilities.formatDate(new Date(), tz, 'dd/MM/yyyy HH:mm') });
-    return l;
-  });
-  wLog_(u, q.n, [{ a1: 'שורה ' + q.n, field: 'בקשה לשליחת משוב לכתובת חדשה', oldV: '', newV: email }]);
-  if (wRate_('fbAlert', 1, 6)) {
-    const url = wSiteUrl_();
-    try {
-      MailApp.sendEmail({
-        to: WEB.ADMINS.join(','), name: WEB.TITLE, subject: 'משוב מחכה לאישור שלך — ' + WEB.TITLE,
-        htmlBody: '<div dir="rtl" style="font-family:Arial,sans-serif;font-size:14px;color:#17252F;line-height:1.6">' +
-          'בקשה מ-' + wEsc_(u.email) + ': לשלוח משוב אל <b>' + wEsc_(q.o.m) + '</b>, לכתובת חדשה: <span dir="ltr">' + wEsc_(email) + '</span>.<br>' +
-          'המשוב יישלח רק אחרי שתאשר: ניהול ← פניות.' +
-          (url ? '<br><br><a href="' + wEsc_(url) + '" style="color:#1C5CAB">לאתר ניטור התצפיות</a>' : '') + '</div>'
-      });
-    } catch (err) {}
-  }
-  return { ok: true, pending: true, to: email };
-}
-
-function apiFbPending() {
-  wNeedAdmin_();
-  return wFbPend_();
-}
-
-/** החלטת המנהל: אישור שולח את המשוב ושומר את הכתובת, דחייה רק מסירה את הבקשה. */
-function apiFbDecide(id, yes) {
-  const u = wNeedAdmin_();
-  const p = wFbPend_().filter(function (x) { return x.id === wS_(id); })[0];
-  if (!p) throw new Error('הבקשה כבר טופלה.');
-  let res = null;
-  if (yes) {
-    const q = wFbObs_(u, p.r, p.fp);
-    if (MailApp.getRemainingDailyQuota() < 1) throw new Error('מכסת המיילים היומית נגמרה. נסה שוב מחר.');
-    res = wFbSend_(u, q, p.fp, p.to, !!p.mk, p.by);
-  }
-  const left = wFbPendSet_(function (l) { return l.filter(function (x) { return x.id !== p.id; }); });
-  if (!yes) wLog_(u, p.r, [{ a1: 'שורה ' + p.r, field: 'בקשה לשליחת משוב נדחתה', oldV: p.to, newV: '' }]);
-  return { ok: true, sent: !!res, r: p.r, fb: res ? res.fb : '', fd: res ? res.fd : '', items: left };
-}
-
-/** השליחה עצמה. from = מי ביקש לשלוח: אליו חוזרות התשובות. */
-function wFbSend_(u, q, fp, email, markPassed, from) {
-  const n = q.n, C = q.C, tz = q.tz, r = q.r, o = q.o;
-  const x = wDetail_(r, C, o);
-  const html = wFeedbackHtml_(o, x, C, tz);
-  const fname = 'משוב תצפית - ' + o.m + ' - ' + (o.d || '') + '.pdf';
-  const pdf = Utilities.newBlob('<html><body>' + html + '</body></html>', 'text/html', 'feedback.html')
-    .getAs('application/pdf').setName(fname);
-  MailApp.sendEmail({
-    to: email,
-    replyTo: from,
-    name: WEB.TITLE,
-    subject: 'משוב תצפית — ' + o.m + (o.d ? ' — ' + Utilities.formatDate(wDate_(o.d, tz), tz, 'dd/MM/yyyy') : ''),
-    htmlBody: html + '<p style="font-family:Arial,sans-serif;font-size:13px;color:#465763" dir="rtl">המשוב מצורף גם כקובץ PDF. נשלח על ידי ' + wEsc_(from) + '.</p>',
-    attachments: [pdf]
-  });
-
-  // המייל נשמר למש"קית, לפעם הבאה
-  const map = wMashEmails_();
-  if (map[o.m] !== email) {
-    map[o.m] = email;
-    try { wProps_().setProperty('W_MEMAIL', JSON.stringify(map)); } catch (err) {}
-  }
-  wLog_(u, n, [{ a1: 'שורה ' + n, field: 'משוב נשלח במייל', oldV: '', newV: email }]);
-
-  let fb = o.fb, fd = o.fd;
-  // סימון "הועבר" רק למי שמורשה לערוך את התצפית; המייל עצמו כבר נשלח
-  if (markPassed && o.fb !== 'כן' && (wCanEdit_(u, o) || (u.canWrite && !u.seesAll))) {
-    // המייל כבר יצא. כישלון בסימון לא מוצג ככישלון בשליחה, כדי שלא ישלחו פעמיים
-    try {
-      const res = apiSetFeedback(n, fp, 'כן');
-      fb = res.fb; fd = res.fd;
-    } catch (err) {}
-  }
-  return { ok: true, to: email, fb: fb, fd: fd };
+  wLog_(u, q.n, [{ a1: 'שורה ' + q.n, field: 'משוב נפתח לשליחה במייל', oldV: '', newV: email }]);
+  return { ok: true };
 }
 
 

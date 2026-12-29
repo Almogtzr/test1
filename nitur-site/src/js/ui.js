@@ -11,8 +11,6 @@ function greetHtml() {
   var dr = X.drafts, parts = [];
   if (fb) parts.push([fb === 1 ? 'משוב אחד לסמן' : fb + ' משובים לסמן', 'data-act="listFilter" data-st="mynofb"', fb > 1]);
   if (dr.length) parts.push([dr.length === 1 ? 'טיוטה אחת לסיים' : dr.length + ' טיוטות לסיים', dr.length === 1 ? 'data-act="editObs" data-r="' + dr[0].r + '"' : 'data-act="listFilter" data-st="draft"', dr.length > 1]);
-  var pn = D.user.isAdmin ? D.cfg.fbPending || 0 : 0;
-  if (pn) parts.push([pn === 1 ? 'משוב אחד לאישור' : pn + ' משובים לאישור', 'data-act="fbpOpen"', pn > 1]);
   if (parts.length) {
     return 'יש לך ' + parts.map(function (p, i) { return (i ? ' ו' + (p[2] ? '-' : '') : '') + '<button type="button" class="linkish" ' + p[1] + '>' + p[0] + '</button>'; }).join('') + '.';
   }

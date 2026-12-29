@@ -1325,3 +1325,10 @@ tr[data-pr="4"] td:first-child{border-inline-start-color:var(--blue-mark)}
 .li.who-li{border-inline-start:5px solid var(--prc)}
 @media(max-width:900px){.who-p{grid-template-columns:1fr 1fr;gap:8px}.who-pb{padding:10px 12px;gap:0 8px}.who-pb b{font-size:26px}.who-pb span{font-size:14px}.who-pb small{font-size:12px}}
 @media print{.who-pb,.who-c,tr[data-pr] td:first-child,.who-n{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+
+/* ---------- משוב מהמייל של מי שצפה ---------- */
+.dlg .opt.ico .x{display:block;min-width:0}
+.dlg .opt.ico .x>span{display:block}
+.fb-steps{margin:0;padding-inline-start:20px;line-height:1.6}
+.fb-steps li+li{margin-top:8px}
+.fb-steps+textarea{margin-top:12px}

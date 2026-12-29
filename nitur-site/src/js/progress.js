@@ -215,6 +215,6 @@ function fbPreview(f) {
     }).join('') + '</table>' + body + '</div>';
 }
 ACT.fPreview = function () {
-  openDlg({ title: 'כך המש"קית תראה את המשוב', cls: 'big', html: '<div class="db"><p class="sub">זה התוכן של המייל וה-PDF. הערות על המתגברת, ציטוטים והמעקב מהפעם הקודמת לא נשלחים אליה.</p>' + fbPreview(FORM.f) + '</div>' +
+  openDlg({ title: 'כך המש"קית תראה את המשוב', cls: 'big', html: '<div class="db"><p class="sub">זה התוכן של המייל. הערות על המתגברת, ציטוטים והמעקב מהפעם הקודמת לא נשלחים אליה.</p>' + fbPreview(FORM.f) + '</div>' +
     '<div class="df"><button type="button" class="btn pri" data-act="dlgClose">חזרה לטופס</button></div>' });
 };
