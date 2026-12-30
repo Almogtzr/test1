@@ -74,14 +74,15 @@ async function rateAll(p, vals) {
   sec('פתיחה מהירה מהביקור הקודם');
   {
     const q = p;
-    await q.addInitScript(() => { if (sessionStorage.getItem('slow')) window.__LAG = 4000; });
-    await q.evaluate(() => sessionStorage.setItem('slow', '1'));
+    await q.addInitScript(() => { if (window.name === 'slow') window.__LAG = 4000; });
+    await q.evaluate(() => { window.name = 'slow'; });   // שורד רענון גם בעומס, לא כמו sessionStorage
     await q.reload({ waitUntil: 'commit' });   // בלי לחכות לגופנים מהרשת: הם עלולים להתעכב מעבר ל-4 השניות של השרת
     await q.waitForFunction(() => { const a = document.getElementById('app'); return window.D && a && !a.hidden; }, null, { timeout: 3500 });
-    ok(await q.evaluate(() => D.fromSnap === true && document.body.classList.contains('stale')), 'בפתיחה חוזרת האתר מוצג מיד מהביקור הקודם, ומסומן שמתעדכן');
+    const sn = await q.evaluate(() => ({ snap: D.fromSnap, stale: document.body.classList.contains('stale'), lag: window.__LAG  }));
+    ok(sn.snap === true && sn.stale, 'בפתיחה חוזרת האתר מוצג מיד מהביקור הקודם, ומסומן שמתעדכן ' + JSON.stringify(sn));
     await q.waitForFunction(() => !document.body.classList.contains('stale'), null, { timeout: 15000 });
     ok(await q.evaluate(() => !D.fromSnap && D.user.isAdmin), 'אחרי שהשרת ענה — הנתונים העדכניים');
-    await q.evaluate(() => { localStorage.setItem('niturTok', 'a'.repeat(48)); sessionStorage.removeItem('slow'); });
+    await q.evaluate(() => { localStorage.setItem('niturTok', 'a'.repeat(48)); window.name = ''; });
     await q.reload();
     await q.waitForTimeout(600);
     ok(await q.evaluate(() => !D || !D.fromSnap), 'נתונים שמורים לא מוצגים לזהות אחרת (אסימון אחר)');
