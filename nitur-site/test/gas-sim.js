@@ -113,7 +113,8 @@ class Range {
 }
 
 class Workbook {
-  constructor() { this.sheets = {}; this.order = []; this.props = {}; this.cache = {}; this.mail = []; this.cacheExp = {}; this.driveCalls = 0; this.drive = { folders: [], copies: [] }; this.fetch = null; this.fetchLog = []; this.driveFails = ''; this.trigSeq = 0;
+  constructor() { this.sheets = {}; this.order = []; this.props = {}; this.cache = {}; this.mail = []; this.cacheExp = {}; this.driveCalls = 0; this.drive = { folders: [], copies: [] }; this.books = { '1DjKCO0gbsplARuqtQE6L8dHw1rF_NklHdtKoG6BQBbc': { getSheetByName: () => null, getSheets: () => [] } };   // קובץ השיוך: נפתח, ריק
+     this.copyHook = null; this.fetch = null; this.fetchLog = []; this.driveFails = ''; this.trigSeq = 0;
     this.triggers = [{ fn: 'dailyMaintenance', id: 'OWN1', spec: { hour: 5 } }, { fn: 'onEditInstalled', id: 'OWN2', spec: {} }]; this.mailFails = ''; this.mailQuota = 100; this.tz = ''; this.__proxy = chain(this); return this.__proxy; }
   add(sh) { this.sheets[sh.getName()] = sh; this.order.push(sh.getName()); return sh; }
   getSheetByName(n) { return this.sheets[n] || null; }
@@ -146,6 +147,21 @@ function parseDate(str, tz, f) {
     t += want - Date.UTC(+o.year, o.month - 1, +o.day, +o.hour, +o.minute);
   }
   return new Date(t);
+}
+
+/* גיבוי: עותק אמיתי של כל הגיליונות, שאפשר לפתוח ב-openById. wb.copyHook(עותק) משבש אותו בבדיקות */
+function copyBook(wb, name, folder) {
+  if (wb.driveFails) throw new Error(wb.driveFails);
+  const id = 'COPY' + wb.drive.copies.length, b = new Workbook();
+  const f = { id, name, folder: folder.name, url: 'https://docs.google.com/spreadsheets/d/' + id, made: Date.now(), trashed: false };
+  b.tz = wb.tz; b.getId = () => id; b.getUrl = () => f.url; b.getName = () => name;
+  wb.getSheets().forEach(s => { const c = new Sheet(s.getName(), s.cells, s.maxRows, s.maxCols); Object.assign(c.formulas, s.formulas); b.add(c); });
+  wb.books[id] = b; wb.drive.copies.push(f);
+  if (wb.copyHook) wb.copyHook(b);
+  return driveFile(wb, f);
+}
+function driveFile(wb, f) {
+  return { getId: () => f.id, getName: () => f.name, getUrl: () => f.url, isTrashed: () => f.trashed, getDateCreated: () => new Date(f.made), setTrashed: v => { f.trashed = v; } };
 }
 
 function makeEnv(wb, state) {
@@ -197,10 +213,9 @@ function makeEnv(wb, state) {
       getRemainingDailyQuota: () => wb.mailQuota
     },
     DriveApp: {
-      getFileById: () => { wb.driveCalls++; return { getLastUpdated: () => new Date(MTIME),
-        makeCopy: (name, folder) => { if (wb.driveFails) throw new Error(wb.driveFails); const f = { name, folder: folder.name, url: 'https://docs.google.com/spreadsheets/d/COPY' + wb.drive.copies.length }; wb.drive.copies.push(f); return { getUrl: () => f.url, getName: () => name }; } }; },
+      getFileById: id => { const cp = wb.drive.copies.find(f => f.id === id); if (cp) return driveFile(wb, cp); wb.driveCalls++; return { makeCopy: (name, folder) => copyBook(wb, name, folder), getLastUpdated: () => new Date(MTIME) }; },
       getFoldersByName: name => { const l = wb.drive.folders.filter(f => f.name === name); let i = 0; return { hasNext: () => i < l.length, next: () => l[i++] }; },
-      createFolder: name => { const f = { name }; wb.drive.folders.push(f); return f; }
+      createFolder: name => { const f = { name, getUrl: () => 'https://drive.google.com/drive/folders/F1', getFiles: () => { const c = wb.drive.copies.filter(x => x.folder === name); let i = 0; return { hasNext: () => i < c.length, next: () => driveFile(wb, c[i++]) }; } }; wb.drive.folders.push(f); return f; }
     },
     HtmlService: chain({ createHtmlOutputFromFile: anyChain, createHtmlOutput: anyChain, XFrameOptionsMode: { ALLOWALL: 1, DEFAULT: 0 } }),
     ScriptApp: {

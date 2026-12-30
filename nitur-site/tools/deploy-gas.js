@@ -15,6 +15,8 @@ const RC = process.env.CLASPRC_JSON || '';
 const SCRIPT_ID = (process.env.GAS_SCRIPT_ID || '').trim();
 const DEP_ID = (process.env.GAS_DEPLOYMENT_ID || '').trim();
 const DRY = process.argv.includes('--dry');
+const TEST = process.env.GAS_ENV === 'test';   // סביבת הניסיון: פרויקט נפרד, על עותק של הגיליון
+const PROD_ID = (process.env.GAS_PROD_SCRIPT_ID || '').trim();
 
 function die(msg) { console.error('✗ ' + msg); process.exit(1); }
 
@@ -58,14 +60,21 @@ async function api(tok, method, p, body) {
 
 module.exports = (async () => {
   if (!RC) { console.log('— פריסה אוטומטית לא מוגדרת (אין סוד CLASPRC_JSON). מדלגים.'); return; }
+  if (TEST && !SCRIPT_ID && !DEP_ID) { console.log('— סביבת ניסיון לא מוגדרת. מדלגים.'); return; }
   if (!SCRIPT_ID || !DEP_ID) die('חסר GAS_SCRIPT_ID או GAS_DEPLOYMENT_ID.');
+  if (TEST && (!PROD_ID || SCRIPT_ID === PROD_ID)) die('סביבת הניסיון מצביעה על הפרויקט של האתר החי. לא מעדכנים.');
 
-  const web = fs.readFileSync(path.join(ROOT, 'gas/WebApp.gs'), 'utf8');
+  let web = fs.readFileSync(path.join(ROOT, 'gas/WebApp.gs'), 'utf8');
   const ui = fs.readFileSync(path.join(ROOT, 'dist/WebAppUI.html'), 'utf8');
   const v1 = (web.match(/VERSION:\s*'([^']+)'/) || [])[1];
   const v2 = (ui.match(/UI_VERSION\s*=\s*'([^']+)'/) || [])[1];
   if (!v1 || v1 !== v2) die('הגרסאות לא תואמות: שרת ' + v1 + ', ממשק ' + v2 + '. לא מעדכנים.');
   if (/%%BUILD%%|%%LOGO%%/.test(ui)) die('הממשק לא נבנה (נמצא %%BUILD%%). לא מעדכנים.');
+
+  if (TEST) {
+    if (!web.includes("ENV: 'prod'")) die("לא נמצא ENV: 'prod' ב-WebApp.gs. לא מעדכנים.");
+    web = web.replace("ENV: 'prod'", "ENV: 'test'");
+  }
 
   const tok = await token(creds());
   const dep = await api(tok, 'GET', '/deployments/' + DEP_ID);
@@ -96,5 +105,11 @@ module.exports = (async () => {
   await api(tok, 'PUT', '/deployments/' + DEP_ID, {
     deploymentConfig: { scriptId: SCRIPT_ID, versionNumber: ver.versionNumber, manifestFileName: 'appsscript', description: desc }
   });
-  console.log('✓ האתר עודכן לגרסה ' + v1 + ' (גרסת Apps Script ' + ver.versionNumber + '). הכתובת לא השתנתה.');
+  // קוראים בחזרה מגוגל: הקוד שנשמר והגרסה שהפריסה מצביעה עליה
+  const back = (await api(tok, 'GET', '/content')).files || [];
+  const now = await api(tok, 'GET', '/deployments/' + DEP_ID);
+  const src = n => norm((back.find(f => f.name === n) || {}).source);
+  if (src('WebApp') !== norm(web) || src('WebAppUI') !== norm(ui)) die('הקוד שנשמר בגוגל לא זהה למה שנשלח.');
+  if (((now.deploymentConfig || {}).versionNumber) !== ver.versionNumber) die('הפריסה לא עברה לגרסה ' + ver.versionNumber + '.');
+  console.log('✓ ' + (TEST ? 'סביבת הניסיון עודכנה' : 'האתר עודכן') + ' לגרסה ' + v1 + ' (גרסת Apps Script ' + ver.versionNumber + '). הכתובת לא השתנתה.');
 })().catch(e => die(e && e.message || String(e)));

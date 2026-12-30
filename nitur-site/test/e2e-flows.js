@@ -596,7 +596,7 @@ async function rateAll(p, vals) {
     await p.waitForSelector('[data-act="autoSet"]');
     ok(/כבוי/.test(await txt(p, '#main')) && (await txt(p, '[data-act="autoSet"]')).trim() === 'הפעל אוטומציות', 'האוטומציות מוצגות ככבויות');
     await p.click('[data-act="autoSet"]'); await settle(p);
-    ok(T11.wb.triggers.filter(t => /^wJob/.test(t.fn)).length === 3 && (await p.locator('#main .chip.green').count()) === 3, 'הפעלה בלחיצה — 3 הרצות פעילות');
+    ok(T11.wb.triggers.filter(t => /^wJob/.test(t.fn)).length === 3 && (await p.locator('#auto .chip.green').count()) === 3, 'הפעלה בלחיצה — 3 הרצות פעילות');
     await p.click('[data-act="autoRun"][data-n="wJobWeekly"]'); await settle(p);
     await p.click('.dlg .btn.pri'); await settle(p);
     ok(/הסיכום נשלח והגיבוי נשמר/.test(await toastText(p)) && T11.wb.drive.copies.length === 1, '"שלח עכשיו" — סיכום וגיבוי');
@@ -706,10 +706,9 @@ async function rateAll(p, vals) {
     const hdr = map.cells[0][0] === 'מש"קית' ? 0 : 1;
     const row = map.cells[hdr + 1].slice(); row[0] = 'נועה חדשה'; row[1] = '8888888'; map.appendRow(row);
     S21.call('almogt@cyber.org.il', 'apiRefresh');
-    const seen = JSON.parse(T21.wb.props.W_SEEN);
     const t = new Date(Date.now() - 25 * 86400000);
-    seen['נועה חדשה'] = new Date(t.getTime() - t.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-    T21.wb.props.W_SEEN = JSON.stringify(seen);
+    T21.wb.getSheetByName('נתוני אתר').cells.filter(r => r[1] === 'נועה חדשה')[0][2] = new Date(t.getTime() - t.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    T21.wb.cache = {};
     S21.call('almogt@cyber.org.il', 'apiRefresh');
     const s21 = await open({ browser, T: T21, S: S21 }); const p = s21.page;
     const al = await p.evaluate(() => X.alerts.filter(a => a.kind === 'new').map(a => [a.m, a.sev]));

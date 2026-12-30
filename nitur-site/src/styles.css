@@ -1332,3 +1332,16 @@ tr[data-pr="4"] td:first-child{border-inline-start-color:var(--blue-mark)}
 .fb-steps{margin:0;padding-inline-start:20px;line-height:1.6}
 .fb-steps li+li{margin-top:8px}
 .fb-steps+textarea{margin-top:12px}
+
+/* 3.27: תקינות, גיבויים וסמסטרים */
+.semr{display:grid;grid-template-columns:minmax(120px,1fr) 170px 170px auto;gap:10px;align-items:end;margin-bottom:10px}
+.semr label{display:flex;flex-direction:column;gap:4px;font-size:13px;min-width:0}
+.semr input{width:100%;min-width:0}
+.semr .btn{min-height:42px}
+#sem .sub,#bk .sub{margin:10px 0}
+.bkl{margin:12px -16px 8px}
+.errl,.how{margin:8px 0 12px;padding-inline-start:20px;line-height:1.55}
+.errl li,.how li{margin-bottom:8px;overflow-wrap:anywhere}
+.envbar{background:var(--yellow-wash);border-bottom:1px solid #F1DDA0;padding:7px 16px;text-align:center;font-size:14px;font-weight:600}
+@media (max-width:640px){.semr{grid-template-columns:1fr 1fr;border-bottom:1px solid var(--rule);padding-bottom:12px}.semr label:first-child{grid-column:1/-1}.semr .btn{justify-self:start}}
+@media print{.envbar{display:none}}

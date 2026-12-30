@@ -73,6 +73,7 @@ VIEWS.home = function () {
   var cfg = D.cfg, nat = X.nat, h = '';
   var first = (D.user.name || (D.user.email ? D.user.email.split('@')[0] : '')).split(' ')[0];
   h += hero(first);
+  h += healthNote();
   h += resumeCardHtml();
   h += appTipHtml();
   if (D.obs.length && isWide()) h += insightsHtml();

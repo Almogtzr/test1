@@ -40,9 +40,18 @@ function buildChrome() {
     '<button type="button" data-nav="more" data-act="moreMenu">' + ic('more') + 'עוד<span class="dot" id="tabN" hidden></span></button>';
   $('#tabbar').innerHTML = tb;
 }
+/* סביבת ניסיון: פס קבוע מעל התוכן, כדי שאף אחד לא יטעה בינה לבין האתר */
+function envBar() {
+  if (!D || D.cfg.env !== 'test' || $('#envbar')) return;
+  var e = document.createElement('div');
+  e.id = 'envbar'; e.className = 'envbar'; e.setAttribute('role', 'note');
+  e.textContent = 'סביבת ניסיון. מה שמזינים כאן לא מגיע לאתר האמיתי.';
+  $('#main').parentNode.insertBefore(e, $('#main'));
+}
 function afterRender() {
   if (ST.view !== 'obs') ST.done = null;
   if (typeof fltPlace === 'function') { fltPlace(); cpPlace(); colPlace(); imgPlace(); thumbPlace(); }
+  envBar();
   chartsFit();
   twInit();
   printHead();

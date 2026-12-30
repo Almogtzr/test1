@@ -103,8 +103,11 @@ ADM.sys = function () {
     h += '<div class="callout bad"><div class="x"><b>השרת והממשק לא מאותה גרסה</b><br>בעורך Apps Script: WebApp בגרסה ' + esc(cfg.version) +
       ', WebAppUI בגרסה ' + esc(UI_VERSION) + '. הדבק את שני הקבצים מאותה מסירה, ואז פריסה ← נהל פריסות ← עריכה ← גרסה חדשה.</div></div>';
   }
-  h += updHtml();
+  h += healthHtml();
+  h += backupHtml();
   h += autoHtml();
+  h += semHtml();
+  h += updHtml();
   h += '<div class="sheet"><div class="hd"><h2>פעולות</h2></div><div class="bd"><div class="list two" style="margin:0 -16px">' +
     sysRow('סנכרון קובץ השיוך', 'מושך מחדש את המש"קיות, המפקדות והמנה"דים מקובץ "כא גשרים". להריץ אחרי כל שינוי בקובץ.', 'sysSync', 'סנכרן עכשיו') +
     sysRow('רענון הנתונים', 'האתר שומר את הנתונים כמה דקות כדי לעבוד מהר. אם ערכת משהו ישירות בגיליון ואינך רואה אותו — רענן.', 'refresh', 'רענן') +
@@ -119,7 +122,7 @@ ADM.sys = function () {
      ['משוב באיחור', 'אחרי ' + cfg.feedbackDays + ' ימים'], ['לא נצפתה זמן רב', 'אחרי ' + cfg.staleDays + ' ימים'], ['ירידה שמדליקה סיכון', cfg.riskDrop + ' נקודות ומעלה'],
      ['סמסטר נוכחי', X.sem]].map(function (p) { return '<dt>' + esc(p[0]) + '</dt><dd>' + esc(p[1]) + '</dd>'; }).join('') + '</dl></div></div>' +
     '<div class="sheet"><div class="hd"><h2>מצב המערכת</h2></div><div class="bd"><dl class="kv">' +
-    [['גרסת הממשק', UI_VERSION + ' · נבנה ' + BUILD], ['גרסת השרת', cfg.version], ['זיכרון מהיר', cfg.cacheErr ? 'תקלה ביממה האחרונה: ' + cfg.cacheErr : 'תקין'], ['תצפיות', D.obs.length], ['מש"קיות בשיוך', Object.keys(X.people).filter(function (n) { return !X.people[n].gone; }).length], ['רשויות', (D.rashuyot || []).length],
+    [['גרסת הממשק', UI_VERSION + ' · נבנה ' + BUILD], ['גרסת השרת', cfg.version], ['תצפיות', D.obs.length], ['מש"קיות בשיוך', Object.keys(X.people).filter(function (n) { return !X.people[n].gone; }).length], ['רשויות', (D.rashuyot || []).length],
      ['שיפטים', (D.lists.shifts || []).length], ['מחובר כ', D.user.email || 'אורח']].map(function (p) { return '<dt>' + esc(p[0]) + '</dt><dd>' + esc(p[1]) + '</dd>'; }).join('') + '</dl></div></div></div>';
   return h;
 };
@@ -142,13 +145,144 @@ ACT.sysPres = function (el) {
 };
 
 
+/* ---------- תקינות, גיבויים וסמסטרים (3.27) ---------- */
+/* נתון שנטען פעם אחת למסך המערכת: null = עוד לא, 'loading', { err }, או הנתון */
+function sysLoad(k, fn) {
+  if (ST[k]) return ST[k] !== 'loading' && !ST[k].err;
+  ST[k] = 'loading';
+  call(fn).then(function (r) { ST[k] = r; }).catch(function (e) { ST[k] = { err: cleanErr(e) }; })
+    .then(function () { if (ST.view === 'adm' && ST.tab.adm === 'sys') render(); });
+  return false;
+}
+function sysWait(title, v) {
+  return '<div class="sheet"><div class="hd"><h2>' + title + '</h2></div><div class="bd">' +
+    (v && v.err ? '<p>' + esc(v.err) + '</p>' : skel('para', 'טוען…')) + '</div></div>';
+}
+var HST = { ok: ['green', 'תקין'], warn: ['yellow', 'לשים לב'], bad: ['red', 'דורש טיפול'] };
+/* במסך הבית: רק למנהל, ורק כשמשהו לא תקין */
+function healthNote() {
+  var l = D.cfg.health || [];
+  if (!l.length) return '';
+  var bad = l.some(function (x) { return x.st === 'bad'; });
+  return '<div class="callout no-print ' + (bad ? 'bad' : 'warn') + '" id="hlt"><div class="x"><b>' + (bad ? 'משהו במערכת דורש טיפול' : 'כדאי לשים לב') + '</b>' +
+    l.map(function (x) { return '<br>' + esc(x.label) + ': ' + esc(x.text); }).join('') + '</div>' +
+    '<button type="button" class="btn sm" data-act="sysOpen">פתח</button></div>';
+}
+ACT.sysOpen = function () { ST.tab.adm = 'sys'; ST.health = ST.bk = null; go('adm'); };
+function healthHtml() {
+  if (!sysLoad('health', 'apiHealth')) return sysWait('תקינות', ST.health);
+  var H = ST.health;
+  return '<div class="sheet" id="health"><div class="hd"><h2>תקינות</h2><span class="sp"></span>' +
+    '<button type="button" class="btn sm" data-act="healthReload">' + ic('refresh') + 'בדוק שוב</button></div><div class="bd flush"><div class="list">' +
+    H.items.map(function (x) {
+      return '<div class="li"><span class="t">' + esc(x.label) + '</span><span class="e"><span class="chip ' + HST[x.st][0] + '">' + HST[x.st][1] + '</span></span><span class="m">' + esc(x.text) + '</span></div>';
+    }).join('') + '</div></div>' +
+    (H.errs.length ? '<div class="bd"><details><summary>פירוט התקלות (' + H.errs.length + ')</summary><ul class="errl">' + H.errs.map(function (x) {
+      return '<li><b>' + esc(x.w) + '</b> · ' + esc(x.t) + (x.n > 1 ? ' · ' + x.n + ' פעמים' : '') + '<br><span dir="auto">' + esc(x.m) + '</span></li>';
+    }).join('') + '</ul><button type="button" class="btn sm" data-act="errClear">טיפלתי, נקה את הרשימה</button></details></div>' : '') + '</div>';
+}
+ACT.healthReload = function () { ST.health = null; render(); };
+ACT.errClear = function (el) {
+  el.disabled = true;
+  call('apiErrClear').then(function (r) {
+    ST.health = r;
+    D.cfg.health = (D.cfg.health || []).filter(function (x) { return x.k !== 'errs'; });
+    render();
+  }).catch(function (e) { el.disabled = false; fail(e); });
+};
+
+function backupHtml() {
+  if (!sysLoad('bk', 'apiBackups')) return sysWait('גיבויים', ST.bk);
+  var B = ST.bk, old = B.list.filter(function (x) { return !x.keep; });
+  return '<div class="sheet" id="bk"><div class="hd"><h2>גיבויים</h2><span class="note">' + (B.last ? 'האחרון שנבדק: ' + esc(fmtD(B.last.d) + B.last.t.slice(10)) + ', ' + B.last.n + ' תצפיות' : 'עוד אין גיבוי שנבדק') + '</span><span class="sp"></span>' +
+    '<button type="button" class="btn sm" data-act="bkNow">גבה עכשיו</button></div><div class="bd">' +
+    '<p class="sub">גיבוי הוא עותק מלא של הגיליון בדרייב שלך. מיד אחרי ההעתקה האתר פותח אותו ומשווה למקור. שום גיבוי לא נמחק בלי אישור שלך.</p>' +
+    '<div class="row-btns"><button type="button" class="btn" data-act="restHow">איך משחזרים?</button>' +
+    (B.folder ? '<a class="btn" href="' + esc(B.folder) + '" target="_blank" rel="noopener">' + ic('ext') + 'התיקייה בדרייב</a>' : '') + '</div>' +
+    (old.length ? '<div class="callout" style="margin-top:12px"><div class="x"><b>' + (old.length === 1 ? 'גיבוי ישן אחד מיותר' : old.length + ' גיבויים ישנים מיותרים') + '</b><br>שומרים את 14 הימים האחרונים שבהם היה גיבוי, ואחד לכל שבוע ב-12 השבועות האחרונים.</div>' +
+      '<button type="button" class="btn sm" data-act="bkClean">העבר לאשפה</button></div>' : '') +
+    (B.list.length ? '<div class="list bkl">' + B.list.slice(0, ST.bkAll ? 999 : 5).map(function (x) {
+      return '<div class="li"><span class="t">' + fmtD(x.d) + '</span><span class="e"><button type="button" class="btn sm" data-act="bkCheck" data-id="' + esc(x.id) + '">מה יש בו?</button></span>' +
+        '<span class="m"><a href="' + esc(x.url) + '" target="_blank" rel="noopener">פתח בדרייב</a>' + (x.keep ? '' : ' · מיותר') + '</span></div>';
+    }).join('') + '</div>' + (B.list.length > 5 && !ST.bkAll ? '<button type="button" class="btn sm" data-act="bkMore">הצג את כל ' + B.list.length + '</button>' : '') : '') +
+    '</div></div>';
+}
+ACT.bkMore = function () { ST.bkAll = true; render(); };
+ACT.bkNow = function (el) {
+  el.disabled = true; el.textContent = 'מגבה ובודק…';
+  call('apiBackupNow').then(function (r) { ST.bk = r; ST.health = null; toast('הגיבוי נשמר ונבדק'); render(); })
+    .catch(function (e) { ST.bk = ST.health = null; render(); fail(e); });
+};
+ACT.bkClean = function () {
+  var old = ST.bk.list.filter(function (x) { return !x.keep; });
+  confirmBox({ title: 'להעביר גיבויים ישנים לאשפה?', ok: 'העבר לאשפה', danger: true,
+    text: 'התאריכים: ' + old.map(function (x) { return fmtD(x.d); }).join(', ') + '. הקבצים נשארים באשפה של הדרייב 30 יום, ואפשר להחזיר אותם משם.' }).then(function (y) {
+    if (!y) return;
+    call('apiBackupClean', old.map(function (x) { return x.id; })).then(function (r) { ST.bk = r; toast('הועברו לאשפה: ' + r.removed); render(); }).catch(fail);
+  });
+};
+ACT.bkCheck = function (el) {
+  var t = el.textContent; el.disabled = true; el.textContent = 'קורא…';
+  call('apiBackupCheck', el.dataset.id).then(function (r) { el.disabled = false; el.textContent = t; ST.bkc = r; bkDlg(); })
+    .catch(function (e) { el.disabled = false; el.textContent = t; fail(e); });
+};
+function bkDlg() {
+  var r = ST.bkc;
+  openDlg({ title: 'מה יש בגיבוי', html: '<div class="db"><p>בגיבוי ' + r.n + ' תצפיות. בגיליון עכשיו ' + r.now + '.</p>' +
+    (r.missing.length ? '<p><b>' + (r.missing.length === 1 ? 'תצפית אחת נמצאת בגיבוי ולא בגיליון' : r.missing.length + ' תצפיות נמצאות בגיבוי ולא בגיליון') + '</b></p><p class="sub">ייתכן שהן נמחקו בכוונה, או שהשם או התאריך שלהן תוקנו מאז.</p><div class="list">' + r.missing.map(function (x, i) {
+      return '<div class="li"><span class="t">' + esc(x.m) + '</span><span class="e"><button type="button" class="btn sm" data-act="bkBack" data-i="' + i + '">שחזר</button></span><span class="m">' + fmtD(x.d) + ' · ' + esc(x.ob || 'בלי שם מתצפת') + (x.dn ? '' : ' · טיוטה') + '</span></div>';
+    }).join('') + '</div>' : '<p><b>כל התצפיות שבגיבוי נמצאות גם בגיליון.</b> אין מה לשחזר.</p>') +
+    '</div><div class="df"><button type="button" class="btn" data-act="dlgClose">סגור</button></div>' });
+}
+ACT.bkBack = function (el) {
+  var r = ST.bkc, x = r.missing[+el.dataset.i];
+  confirmBox({ title: 'שחזור תצפית מגיבוי', text: 'להחזיר לגיליון את התצפית על ' + x.m + ' מתאריך ' + fmtD(x.d) + ', כפי שהייתה בגיבוי?', ok: 'שחזר' }).then(function (y) {
+    if (!y) return;
+    call('apiBackupRestore', r.id, x.r, x.m, x.d).then(function () { toast('התצפית שוחזרה'); ST.log = null; return reloadData(true); }).catch(fail);
+  });
+};
+ACT.restHow = function () {
+  openDlg({ title: 'איך משחזרים', html: '<div class="db"><ol class="how">' +
+    '<li><b>תצפית אחת נמחקה.</b> טיפול ← סל מחזור ← "שחזר".</li>' +
+    '<li><b>שדה אחד השתנה בטעות.</b> טיפול ← יומן שינויים ← "שחזר" ליד השורה.</li>' +
+    '<li><b>תצפיות נעלמו, ואינן בסל המחזור.</b> כאן, ליד הגיבוי האחרון לפני התקלה: "מה יש בו?". האתר מציג מה חסר, ומחזירים אחת אחת.</li>' +
+    '<li><b>הגיליון כולו נפגע.</b> לא מוחקים אותו ולא מחליפים אותו בעותק, כי האתר מחובר לקובץ המקורי. בגיליון: קובץ ← היסטוריית גרסאות ← הצגת היסטוריית הגרסאות, בוחרים שעה לפני התקלה ולוחצים "שחזור הגרסה הזו". אחר כך כאן: פעולות ← רענון הנתונים.</li>' +
+    '</ol><p class="sub">כדאי לתרגל פעם בתקופה: "מה יש בו?" רק קורא את הגיבוי ולא משנה כלום.</p></div>' +
+    '<div class="df"><button type="button" class="btn pri" data-act="dlgClose" data-focus>הבנתי</button></div>' });
+};
+
+function semIso(a) { return a[0] + '-' + ('0' + (a[1] + 1)).slice(-2) + '-' + ('0' + a[2]).slice(-2); }
+function semHtml() {
+  var l = ST.sem || (ST.sem = (D.cfg.semesters || []).map(function (s) { return { n: s[0], a: semIso(s[1]), b: semIso(s[2]) }; }));
+  return '<div class="sheet" id="sem"><div class="hd"><h2>סמסטרים</h2><span class="note">קובעים את יעדי הכיסוי באתר</span></div><div class="bd">' +
+    l.map(function (s, i) {
+      return '<div class="semr"><label>שם<input class="in" type="text" maxlength="40" data-sem="' + i + '" data-k="n" value="' + esc(s.n) + '"></label>' +
+        '<label>מתחיל<input class="in" type="date" data-sem="' + i + '" data-k="a" value="' + esc(s.a) + '"></label>' +
+        '<label>מסתיים<input class="in" type="date" data-sem="' + i + '" data-k="b" value="' + esc(s.b) + '"></label>' +
+        (l.length > 1 ? '<button type="button" class="btn sm" data-act="semDel" data-i="' + i + '" aria-label="הסר את ' + esc(s.n || 'הסמסטר') + '">הסר</button>' : '') + '</div>';
+    }).join('') +
+    '<div class="row-btns"><button type="button" class="btn" data-act="semAdd">הוסף סמסטר</button><button type="button" class="btn pri" data-act="semSave">שמור סמסטרים</button></div>' +
+    '<p class="sub">השינוי חל על האתר. גיליונות הניתוח בקובץ עצמו עובדים לפי התאריכים שבקוד הגיליון.</p></div></div>';
+}
+function semRead() {
+  document.querySelectorAll('[data-sem]').forEach(function (e) { ST.sem[+e.dataset.sem][e.dataset.k] = e.value; });
+}
+ACT.semAdd = function () { semRead(); ST.sem.push({ n: '', a: '', b: '' }); render(); };
+ACT.semDel = function (el) { semRead(); ST.sem.splice(+el.dataset.i, 1); render(); };
+ACT.semSave = function (el) {
+  semRead(); el.disabled = true;
+  call('apiSemSave', ST.sem).then(function () { ST.sem = ST.health = null; toast('הסמסטרים נשמרו'); return reloadData(true); })
+    .catch(function (e) { el.disabled = false; fail(e); });
+};
+
+
 /* ---------- אוטומציות ---------- */
 function autoHtml() {
   var A = ST.auto;
   if (!A) { loadAuto(); return '<div class="sheet"><div class="hd"><h2>אוטומציות</h2></div><div class="bd">' + skel('para', 'טוען…') + '</div></div>'; }
   if (A.err) return '<div class="sheet"><div class="hd"><h2>אוטומציות</h2></div><div class="bd"><div class="muted">' + esc(A.err) + '</div></div></div>';
   var on = A.jobs.every(function (j) { return j.on; }), some = A.jobs.some(function (j) { return j.on; });
-  var h = '<div class="sheet"><div class="hd"><h2>אוטומציות</h2><span class="note">רצות בחשבון שלך, גם כשהאתר סגור</span><span class="sp"></span>' +
+  var h = '<div class="sheet" id="auto"><div class="hd"><h2>אוטומציות</h2><span class="note">רצות בחשבון שלך, גם כשהאתר סגור</span><span class="sp"></span>' +
     '<button type="button" class="btn sm' + (on ? '' : ' pri') + '" data-act="autoSet" data-on="' + (on ? '0' : '1') + '">' + (on ? 'כבה אוטומציות' : (some ? 'הפעל את כולן' : 'הפעל אוטומציות')) + '</button></div>' +
     '<div class="bd flush"><div class="list">';
   A.jobs.forEach(function (j) {
@@ -160,7 +294,8 @@ function autoHtml() {
   h += '</div></div><div class="bd"><p class="sub">' +
     '<b>חימום נתונים</b> — טוען את הנתונים מראש, כדי שהאתר ייפתח מהר. ' +
     '<b>תזכורות</b> — מייל למי שהזין תצפית, 3 ימים אחריה ואז כל 3 ימים (עד יום 12), אם הטיוטה לא הסתיימה או שהמשוב לא סומן כהועבר. ' +
-    '<b>סיכום שבועי</b> — מייל אליך ביום ראשון, וגיבוי של הגיליון לתיקייה "גיבויים — ניטור תצפיות" בדרייב שלך. ' +
+    '<b>גיבוי יומי</b> — עותק של הגיליון בדרייב שלך, רק בימים שבהם נוסף או השתנה משהו. ' +
+    '<b>סיכום שבועי</b> — מייל אליך ביום ראשון. ' +
     'ההרצות המתוזמנות הקיימות של הגיליון לא מושפעות.</p></div></div>';
   return h;
 }
@@ -182,14 +317,14 @@ ACT.autoSet = function (el) {
 };
 ACT.autoRun = function (el) {
   var n = el.dataset.n;
-  var text = n === 'wJobDaily' ? 'יישלחו עכשיו מיילים של תזכורת לכל מי שיש לו תצפית שמחכה לפעולה.' : 'יישלח אליך עכשיו הסיכום השבועי, ויישמר גיבוי של הגיליון בדרייב.';
+  var text = n === 'wJobDaily' ? 'יישלחו עכשיו מיילים של תזכורת לכל מי שיש לו תצפית שמחכה לפעולה, ויישמר גיבוי אם משהו השתנה.' : 'יישלח אליך עכשיו הסיכום השבועי, ויישמר גיבוי של הגיליון בדרייב.';
   confirmBox({ title: 'הרצה עכשיו', text: text, ok: 'הרץ' }).then(function (y) {
     if (!y) return;
     el.disabled = true;
     call('apiAutoRun', n).then(function (r) {
       var x = r.result || {};
-      toast(n === 'wJobDaily' ? 'נשלחו ' + (x.sent || 0) + ' תזכורות' : (x.backup ? 'הסיכום נשלח והגיבוי נשמר' : 'הסיכום נשלח. הגיבוי נכשל: ' + (x.backupError || '')), x.backupError ? 'err' : '');
-      ST.auto = null; render();
+      toast(n === 'wJobDaily' ? 'נשלחו ' + (x.sent || 0) + ' תזכורות' + (x.backup && x.backup.ok ? '. יש גיבוי מעודכן' : '. הגיבוי נכשל') : (x.backup ? 'הסיכום נשלח והגיבוי נשמר' : 'הסיכום נשלח. הגיבוי נכשל: ' + (x.backupError || '')), x.backupError || (n === 'wJobDaily' && !(x.backup && x.backup.ok)) ? 'err' : '');
+      ST.auto = ST.health = ST.bk = null; render();
     }).catch(function (e) { el.disabled = false; fail(e); });
   });
 };

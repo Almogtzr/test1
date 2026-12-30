@@ -453,7 +453,55 @@ const PHONE = { viewport: { width: 390, height: 844 }, touch: true };
     await p.screenshot({ path: OUT + '/shots/ux-trash-desk.png' });
     errs.push(...a.errors); await a.ctx.close();
   };
-  const res = await Promise.allSettled([safe326(), dev324(), fb325(), wide(), phone(), other(), rough(), prevRead(), who322()]);
+  const ops327 = async () => {
+    sec('3.27: תקינות, גיבויים, שחזור וסמסטרים');
+    const TT = build({ obs: 25, edge: false }), SS = srv(TT), wb = TT.wb, a = await open({ browser, T: TT, S: SS }), p = a.page; await settle(p);
+    const main = wb.getSheetByName('ניטור תצפיות');
+    ok(await p.locator('#hlt').count() === 0 && await p.locator('#envbar').count() === 0, 'כשהכל תקין אין הודעות מיותרות');
+    const openSys = async () => { await p.evaluate(() => { ST.health = ST.bk = null; ST.tab.adm = 'sys'; go('adm'); render(); }); await p.waitForSelector('#health .li'); await p.waitForSelector('#bk [data-act="bkNow"]'); await settle(p); };
+    await openSys();
+    await p.locator('[data-act="bkNow"]').click(); await p.waitForSelector('[data-act="bkCheck"]'); await settle(p);
+    ok(wb.drive.copies.length === 1 && /האחרון שנבדק/.test(await txt(p, '#bk')), '"גבה עכשיו" שומר ובודק');
+    const o = await p.evaluate(() => ({ r: X.valid[0].r, m: X.valid[0].m }));
+    main.getRange(o.r, 1, 1, main.getLastColumn()).clearContent();
+    await p.locator('[data-act="bkCheck"]').first().click(); await p.waitForSelector('[data-act="bkBack"]');
+    ok(await p.locator('[data-act="bkBack"]').count() === 1 && (await txt(p, '.dlg')).includes(o.m), 'הבדיקה מראה בדיוק מה חסר');
+    await p.screenshot({ path: OUT + '/shots/ux-bk-dlg.png' });
+    await p.locator('[data-act="bkBack"]').click(); await p.locator('.dlg [data-act="dlgOk"]').click();
+    await p.waitForFunction(() => /שוחזרה/.test(document.body.innerText)); await settle(p);
+    ok(main.getRange(o.r, 1, 1, main.getLastColumn()).getValues()[0].includes(o.m), 'והתצפית חוזרת לגיליון');
+    await p.locator('[data-act="restHow"]').click(); await settle(p);
+    ok(/היסטוריית גרסאות/.test(await txt(p, '.dlg')), 'הסבר השחזור נפתח'); await p.screenshot({ path: OUT + '/shots/ux-restore.png' });
+    await p.keyboard.press('Escape');
+
+    await p.locator('[data-act="semAdd"]').click(); await settle(p);
+    await p.locator('[data-sem="2"][data-k="n"]').fill('סמסטר קיץ'); await p.locator('[data-sem="2"][data-k="a"]').fill('2027-07-01'); await p.locator('[data-sem="2"][data-k="b"]').fill('2027-08-20');
+    await p.locator('[data-act="semSave"]').click(); await p.waitForFunction(() => D.cfg.semesters.length === 3); await settle(p);
+    ok(await p.locator('[data-sem="2"][data-k="b"]').inputValue() === '2027-08-20', 'סמסטר חדש נשמר ומוצג');
+
+    for (let i = 20; i < 23; i++) wb.drive.copies.push({ id: 'OLD' + i, name: wb.getName() + ' — גיבוי 2025-0' + (i - 19) + '-0' + (i - 19), folder: 'גיבויים — ניטור תצפיות', url: 'u', made: i, trashed: false });
+    for (let i = 0; i < 14; i++) wb.drive.copies.push({ id: 'N' + i, name: wb.getName() + ' — גיבוי ' + new Date(Date.now() - (i * 7 + 1) * 86400000).toISOString().slice(0, 10), folder: 'גיבויים — ניטור תצפיות', url: 'u', made: i, trashed: false });
+    wb.props.W_ERR = JSON.stringify([{ t: Date.now(), w: 'תזכורות', m: 'Service invoked too many times for one day: email.', n: 3 }]);
+    await openSys();
+    await p.locator('#health summary').click();
+    for (const [n, w, h] of [['desk', 1366, 900], ['phone', 390, 844]]) {
+      await p.setViewportSize({ width: w, height: h }); await settle(p);
+      ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), n + ': בלי גלילה לצד');
+      await p.screenshot({ path: OUT + '/shots/ux-sys-' + n + '.png', fullPage: true });
+    }
+    await p.locator('[data-act="bkClean"]').click();
+    ok(wb.drive.copies.every(c => !c.trashed), 'לפני האישור שום גיבוי לא זז');
+    await p.locator('.dlg [data-act="dlgOk"]').click(); await p.waitForSelector('[data-act="bkClean"]', { state: 'detached' });
+    ok(wb.drive.copies.filter(c => c.trashed).length > 2 && !wb.drive.copies[0].trashed, 'אחרי האישור, רק הישנים באשפה');
+    await p.evaluate(() => { D.cfg.health = [{ k: 'errs', label: 'תקלות ב-7 ימים', st: 'bad', text: 'גיבוי — Drive' }]; D.cfg.env = 'test'; go('home'); }); await settle(p);
+    ok(await p.locator('#hlt').count() === 1 && await p.locator('#envbar').isVisible(), 'הודעת תקלה בבית, ופס של סביבת ניסיון');
+    await p.screenshot({ path: OUT + '/shots/ux-hlt-phone.png' });
+    await p.locator('#hlt [data-act="sysOpen"]').click(); await p.waitForSelector('#health summary');
+    await p.locator('#health summary').click(); await p.locator('[data-act="errClear"]').click(); await p.waitForSelector('#health summary', { state: 'detached' });
+    ok(!wb.props.W_ERR, '"טיפלתי" מנקה את התקלות');
+    errs.push(...a.errors); await a.ctx.close();
+  };
+  const res = await Promise.allSettled([ops327(), safe326(), dev324(), fb325(), wide(), phone(), other(), rough(), prevRead(), who322()]);
   res.forEach(r => { if (r.status === 'rejected') ok(false, 'CRASHED: ' + r.reason.stack.split('\n').slice(0, 6).join('\n')); });
   await browser.close();
   ok(!errs.length, 'אין שגיאות JavaScript: ' + errs.slice(0, 3).join(' || '));

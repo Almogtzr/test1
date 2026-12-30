@@ -41,11 +41,12 @@ const sizes = S.calls[S.calls.length - 1];
 console.log('  גודל תשובת הטעינה: ' + Math.round(sizes.bytes / 1024) + 'KB');
 
 section('מטמון');
-const keys0 = Object.keys(T.wb.cache).length;
-ok(keys0 > 0, 'נכתב מטמון');
+const obsKeys = () => Object.keys(T.wb.cache).filter(k => /^W2_(OBS|ROSTER|LISTS)/.test(k)).sort().join();
+const keys0 = obsKeys();
+ok(keys0.length > 0, 'נכתב מטמון');
 ok(Object.keys(T.wb.cache).every(k => T.wb.cache[k].length <= 100000), 'אף ערך לא חורג מ-100KB');
 a = S.call(ADMIN, 'apiInit');
-ok(Object.keys(T.wb.cache).length === keys0, 'טעינה שנייה משתמשת במטמון');
+ok(obsKeys() === keys0, 'טעינה שנייה משתמשת במטמון');
 
 section('זהות והרשאות');
 let r = S.call('', 'apiInit');
@@ -662,7 +663,7 @@ section('אוטומציות: הפעלה, תזכורות, סיכום שבועי �
   ok(toA.length && toA[0].htmlBody.indexOf(ro[1].name) !== -1 && toA[0].htmlBody.indexOf(ro[2].name) !== -1 && toA[0].htmlBody.indexOf(ro[3].name) === -1, 'תזכורת ביום 3 וביום 6, לא ביום 4');
   ok(!sent.some(m => m.to === 'rem.b@gmail.com'), 'אחרי יום 12 כבר לא מזכירים');
   ok(/משוב עוד לא סומן/.test((sent.filter(m => m.to === 'rem.c@gmail.com')[0] || {}).htmlBody || ''), 'תזכורת על משוב שלא סומן כהועבר');
-  ok(S10.call(ADMIN, 'apiAutoStatus').jobs.filter(j => j.name === 'wJobDaily')[0].last.info === '2 תזכורות', 'זמן ההרצה האחרונה ותוצאתה נשמרים');
+  ok(S10.call(ADMIN, 'apiAutoStatus').jobs.filter(j => j.name === 'wJobDaily')[0].last.info === '2 תזכורות · גיבוי נשמר', 'זמן ההרצה האחרונה ותוצאתה נשמרים');
 
   // סיכום שבועי וגיבוי
   const m1 = wb.mail.length;
@@ -671,7 +672,8 @@ section('אוטומציות: הפעלה, תזכורות, סיכום שבועי �
   ok(w1.backup && wb.drive.folders.length === 1 && wb.drive.copies.length === 1 && wb.drive.copies[0].folder === 'גיבויים — ניטור תצפיות', 'גיבוי נשמר בתיקייה ייעודית בדרייב');
   ok(dig && /סיכום שבועי/.test(dig.subject) && dig.htmlBody.indexOf('גיבוי השבוע נשמר') !== -1 && dig.htmlBody.indexOf('טיוטות פתוחות') !== -1, 'הסיכום השבועי נשלח למנהל, עם קישור לגיבוי');
   S10.call(ADMIN, 'apiAutoRun', ['wJobWeekly']);
-  ok(wb.drive.folders.length === 1 && wb.drive.copies.length === 2, 'בשבוע הבא — אותה תיקייה, גיבוי נוסף');
+  ok(wb.drive.folders.length === 1 && wb.drive.copies.length === 1, 'גיבוי אחד ביום: הסיכום השבועי משתמש בגיבוי היומי');
+  { const b = JSON.parse(wb.props.W_BK); b.d = back(8); wb.props.W_BK = JSON.stringify(b); }
   wb.driveFails = 'Drive quota';
   const m2 = wb.mail.length;
   const w3 = S10.call(ADMIN, 'apiAutoRun', ['wJobWeekly']).result;
@@ -855,12 +857,13 @@ section('מנה"דים: מיילים, התראה על ציון נמוך פעמי
   ok(dg && dg.htmlBody.indexOf('מש"קיות באחריותך') !== -1 && (!other || dg.htmlBody.indexOf(other.name) === -1 || other.name === target.name), 'הסיכום מכיל רק את המש"קיות שלו');
 }
 
+const kvOf = (T, k) => T.wb.getSheetByName('נתוני אתר').cells.filter(r => r[1] === k)[0];
 section('תצפית קליטה: מש"קיות חדשות בקובץ השיוך');
 {
   const T20 = build({ obs: 10, edge: false });
   const S20 = new Server(T20.wb, [MAIN, WEBGS]);
   let r20 = S20.call(ADMIN, 'apiInit');
-  ok(Object.keys(r20.newMash).length === 0 && JSON.parse(T20.wb.props.W_SEEN)[T20.roster[0].name] === 'base', 'בפעם הראשונה כל הקיימות מסומנות כוותיקות — בלי הצפה של התראות');
+  ok(Object.keys(r20.newMash).length === 0 && kvOf(T20, T20.roster[0].name)[2] === 'base', 'בפעם הראשונה כל הקיימות מסומנות כוותיקות — בלי הצפה של התראות');
   const map = T20.wb.getSheetByName('מיפוי');
   const hdr = map.cells[0][0] === 'מש"קית' ? 0 : 1;
   const row = map.cells[hdr + 1].slice(); row[0] = 'מש"קית חדשה לגמרי'; row[1] = '9999999';
@@ -869,7 +872,7 @@ section('תצפית קליטה: מש"קיות חדשות בקובץ השיוך')
   r20 = S20.call(ADMIN, 'apiInit');
   ok(r20.newMash['מש"קית חדשה לגמרי'] === r20.today, 'שם חדש בקובץ השיוך נרשם עם תאריך ההופעה');
   ok(r20.cfg.onboardDays === 21 && r20.cfg.onboardWarn === 7, 'ספי ההתראה מגיעים מהשרת');
-  const seen = JSON.parse(T20.wb.props.W_SEEN); seen['מש"קית חדשה לגמרי'] = '2020-01-01'; T20.wb.props.W_SEEN = JSON.stringify(seen);
+  kvOf(T20, 'מש"קית חדשה לגמרי')[2] = '2020-01-01'; T20.wb.cache = {};
   ok(!S20.call(ADMIN, 'apiInit').newMash['מש"קית חדשה לגמרי'], 'אחרי 90 יום כבר לא נחשבת חדשה');
 }
 
@@ -1205,7 +1208,7 @@ section('3.26: יומן, נעילות ומטמון');
   const a30 = S30.call(ADMIN, 'apiInit');
   const keys = Object.keys(T30.wb.cache).filter(k => /^W2_OBS_/.test(k));
   ok(keys.length > 2 && keys.every(k => Buffer.byteLength(T30.wb.cache[k]) <= 100000), 'גם הרבה תצפיות בעברית נכנסות למטמון, כל חלק מתחת ל-100KB');
-  ok(!a30.cfg.cacheErr && S30.call(U, 'apiInit').cfg.cacheErr === '', 'אין תקלת מטמון');
+  ok(!T30.wb.props.W_ERR && a30.cfg.health.every(x => x.k !== 'errs'), 'אין תקלת מטמון');
 }
 
 section('מהירות: מטמון ארוך, ובדיקה בדרייב פעם בדקה');
@@ -1220,6 +1223,7 @@ section('מהירות: מטמון ארוך, ובדיקה בדרייב פעם ב�
   const ttl = Object.keys(wb.cacheExp).filter(k => /^W2_OBS_/.test(k)).map(k => wb.cacheExp[k] - Date.now());
   ok(ttl.length && ttl.every(x => x > 5 * 3600000), 'התצפיות נשמרות במטמון עד 6 שעות');
   const row = r5.obs[0].r;
+  wb.props.W_SELF_T = '1';   // הרישום של מש"קיות חדשות בפתיחה הראשונה כבר מאחורינו
   m5.getRange(row, 3).setValue('שם שהשתנה בגיליון');
   ok(S5.call(ADMIN, 'apiInit').obs.filter(o => o.r === row)[0].m !== 'שם שהשתנה בגיליון', 'שינוי ידני בגיליון לא נראה מיד (עד דקה)');
   wb.cacheExp['W2_DRV'] = 0;
@@ -1227,6 +1231,142 @@ section('מהירות: מטמון ארוך, ובדיקה בדרייב פעם ב�
   ok(wb.driveCalls === d0 + 1, 'ופונים לדרייב פעם אחת');
   const sv = S5.call(ADMIN, 'apiSave', [{ f: { mashakit: T5.roster[3].name, date: r5.today } }]);
   ok(S5.call(ADMIN, 'apiInit').obs.some(o => o.r === sv.obs.r), 'כתיבה מהאתר נראית מיד');
+}
+
+
+section('3.27: גיבוי שנבדק, ניקוי באישור ושחזור');
+{
+  const T31 = build({ obs: 30, edge: false }), S31 = new Server(T31.wb, [MAIN, WEBGS]), wb = T31.wb;
+  const main = wb.getSheetByName('ניטור תצפיות');
+  const a = S31.call(ADMIN, 'apiInit'), daily = () => S31.call(ADMIN, 'apiAutoRun', ['wJobDaily']).result;
+  ['apiBackups', 'apiBackupNow', 'apiHealth', 'apiErrClear'].forEach(f => throws(() => S31.call(OBS, f), /מנהלי המערכת/, f + ': למנהל בלבד'));
+  [['apiBackupClean', [[]]], ['apiBackupCheck', ['x']], ['apiBackupRestore', ['x', 5, 'a', 'b']], ['apiSemSave', [[]]]].forEach(x => throws(() => S31.call(OBS, x[0], x[1]), /מנהלי המערכת/, x[0] + ': למנהל בלבד'));
+
+  let r = daily();
+  ok(r.backup.ok && r.backup.n === a.obs.length && wb.drive.copies.length === 1, 'הגיבוי היומי נפתח ונבדק: אותו מספר תצפיות');
+  r = daily();
+  ok(r.backup.skipped && wb.drive.copies.length === 1, 'בלי שינוי אין עותק מיותר');
+  const mk = (i, sc) => S31.call(ADMIN, 'apiSave', [{ id: 'bk' + i + 'abcdefghijkl', f: { mashakit: T31.roster[i].name, date: a.today, observer: 'צופה', keep: 'לשימור ' + i, scores: [3, 4, 3, sc, 3, 3] } }]).obs;
+  const o1 = mk(3, 5), o2 = mk(4, '-');
+  r = daily();
+  ok(!r.backup.skipped && r.backup.n === a.obs.length + 2 && wb.drive.copies.length === 2, 'אחרי שינוי נשמר גיבוי חדש');
+
+  // תרגול שחזור: שתי תצפיות נעלמות מהגיליון בלי שעברו בסל המחזור
+  const keepRow = main.getRange(o1.r, 1, 1, main.getLastColumn()).getValues()[0];
+  [o1.r, o2.r].forEach(n => main.getRange(n, 1, 1, main.getLastColumn()).clearContent()); S31.call(ADMIN, 'apiRefresh');
+  const id = S31.call(ADMIN, 'apiBackups').list[0].id, w0 = main.writes;
+  let c = S31.call(ADMIN, 'apiBackupCheck', [id]);
+  ok(c.missing.length === 2 && c.missing.some(x => x.m === o1.m) && c.n === a.obs.length + 2 && main.writes === w0, 'הבדיקה מוצאת בדיוק את מה שחסר, בלי לכתוב לגיליון');
+  c.missing.forEach(x => S31.call(ADMIN, 'apiBackupRestore', [id, x.r, x.m, x.d]));
+  const af = S31.call(ADMIN, 'apiInit'), b1 = af.obs.filter(o => o.m === o1.m && o.d === o1.d)[0];
+  const now = main.getRange(b1.r, 1, 1, main.getLastColumn()).getValues()[0];
+  ok(af.obs.length === a.obs.length + 2 && keepRow.every((v, i) => String(v) === String(now[i])), 'אחרי השחזור כל תא זהה למה שהיה');
+  ok(S31.call(ADMIN, 'apiBackupCheck', [id]).missing.length === 0, 'ואין יותר מה לשחזר');
+  throws(() => S31.call(ADMIN, 'apiBackupRestore', [id, c.missing[0].r, c.missing[0].m, c.missing[0].d]), /כבר נמצאת/, 'שחזור כפול נחסם');
+  ok(S31.call(ADMIN, 'apiLog').some(x => /שוחזרה מגיבוי/.test(x.field)), 'השחזור נרשם ביומן');
+  throws(() => S31.call(ADMIN, 'apiBackupCheck', ['FAKE_ID']), /לא נמצא בתיקייה/, 'אפשר לפתוח רק גיבוי מהתיקייה');
+
+  // עותק פגום
+  wb.copyHook = b => { const s = b.getSheetByName('ניטור תצפיות'); s.getRange(6, 1, 1, s.getLastColumn()).clearContent(); };
+  mk(5, 2);
+  const m0 = wb.mail.length;
+  r = daily();
+  ok(!r.backup.ok && wb.mail.slice(m0).some(m => /הגיבוי היומי נכשל/.test(m.subject)), 'עותק שלא זהה למקור: הגיבוי נחשב ככישלון והמנהל מקבל מייל');
+  ok(S31.call(ADMIN, 'apiInit').cfg.health.some(x => x.k === 'backup' && x.st === 'bad') && !S31.call(OBS, 'apiInit').cfg.health.length, 'הכישלון מוצג למנהל במסך הבית, ולא לאחרים');
+  ok(JSON.parse(wb.props.W_BK).ok, 'הרישום של הגיבוי התקין האחרון נשאר');
+  throws(() => S31.call(ADMIN, 'apiBackupNow'), /לא עבר את הבדיקה/, '"גבה עכשיו" לא מדווח הצלחה על עותק פגום');
+  wb.copyHook = null;
+  S31.call(ADMIN, 'apiBackupNow');
+  ok(S31.call(ADMIN, 'apiHealth').items.filter(x => x.k === 'backup')[0].st === 'ok', 'גיבוי תקין מנקה את האזהרה');
+
+  // שמירה: 14 ימים, 12 שבועות
+  wb.drive.copies.length = 0; wb.props.W_BK = '';
+  const day = n => new Date(Date.UTC(2026, 11, 26) - n * 86400000).toISOString().slice(0, 10);   // 26/12/2026 שבת
+  for (let i = 0; i < 200; i++) wb.drive.copies.push({ id: 'B' + i, name: wb.getName() + ' — גיבוי ' + day(i), folder: 'גיבויים — ניטור תצפיות', url: 'u' + i, made: 1000 - i, trashed: false });
+  wb.drive.copies.push({ id: 'MINE', name: 'עותק שלי', folder: 'גיבויים — ניטור תצפיות', url: 'm', made: 1, trashed: false });
+  const L = S31.call(ADMIN, 'apiBackups').list, kept = L.filter(x => x.keep).map(x => x.d);
+  ok(L.length === 200 && kept.length === 24 && kept.slice(0, 14).join() === Array.from({ length: 14 }, (_, i) => day(i)).join() && kept[14] === day(14), 'נשמרים 14 ימים ואחד לכל שבוע ב-12 שבועות');
+  ok(!L.some(x => x.id === 'MINE'), 'קובץ אחר בתיקייה לא נכנס לרשימה');
+  daily();
+  ok(wb.drive.copies.every(x => !x.trashed), 'שום הרצה אוטומטית לא מוחקת גיבוי');
+  const cl = S31.call(ADMIN, 'apiBackupClean', [['B0', 'B150', 'MINE', 'B151']]);
+  ok(cl.removed === 2 && wb.drive.copies.filter(x => x.trashed).map(x => x.id).join() === 'B150,B151', 'עוברים לאשפה רק גיבויים שאושרו ושהשרת מסמן כמיותרים');
+}
+
+section('3.27: תקלות שקטות ותקינות');
+{
+  const U = 'health.user@example.com';
+  const T32 = build({ obs: 20, edge: false }), S32 = new Server(T32.wb, [MAIN, WEBGS]), wb = T32.wb;
+  S32.call(ADMIN, 'apiInit');
+  S32.call(ADMIN, 'apiAutoSet', [true]);
+  ok(!S32.call(ADMIN, 'apiInit').cfg.health.length, 'כשהכל תקין אין הודעה במסך הבית');
+  const lg = wb.getSheetByName('יומן שינויים'); lg.failAt = 1;
+  const sv = S32.call(U, 'apiSave', [{ f: { mashakit: T32.roster[1].name, date: S32.call(U, 'apiInit').today, observer: 'צופה' } }]);
+  lg.failAt = 0;
+  let H = S32.call(ADMIN, 'apiHealth');
+  ok(sv.ok && H.errs.length === 1 && H.errs[0].w === 'יומן שינויים', 'כישלון ברישום ליומן לא עוצר את השמירה, ומוצג למנהל');
+  wb.mailFails = 'Service invoked too many times'; const d = S32.trigger('wJobDaily'); wb.mailFails = '';
+  ok(JSON.parse(wb.props.W_JOB_wJobDaily).info.indexOf('גיבוי נשמר') !== -1, 'תקלה במייל לא עוצרת את הגיבוי');
+  wb.mailQuota = 0; ok(S32.call(ADMIN, 'apiHealth').items.filter(x => x.k === 'mail')[0].st === 'bad', 'מכסת מיילים שנגמרה מוצגת'); wb.mailQuota = 100;
+  wb.props.W_JOB_wJobWarm = JSON.stringify({ t: '2026-01-01 07:00', info: '' });
+  ok(S32.call(ADMIN, 'apiHealth').items.filter(x => x.k === 'wJobWarm')[0].st === 'bad', 'הרצה שהפסיקה לרוץ מוצגת');
+  H = S32.call(ADMIN, 'apiErrClear');
+  ok(!H.errs.length && H.items.filter(x => x.k === 'errs')[0].st === 'ok', '"טיפלתי" מנקה את הרשימה');
+}
+
+section('3.27: נתוני אתר בגיליון במקום במאפיין אחד');
+{
+  const T33 = build({ obs: 5, edge: false }), wb = T33.wb, S33 = new Server(wb, [MAIN, WEBGS]);
+  const old = {}; T33.roster.forEach(r => { old[r.name] = 'base'; }); old[T33.roster[0].name] = S33.call(ADMIN, 'apiInit').today;
+  const T34 = build({ obs: 5, edge: false }), w4 = T34.wb, S34 = new Server(w4, [MAIN, WEBGS]);
+  delete old[T34.roster[1].name];
+  w4.props.W_SEEN = JSON.stringify(old);
+  const mn = T34.roster.filter(r => r.manhad)[0].manhad;
+  w4.props.W_MNEMAIL = JSON.stringify({ [mn]: 'old.mn@example.com' });
+  const nm = S34.call(ADMIN, 'apiInit').newMash;
+  ok(nm[T34.roster[0].name] && nm[T34.roster[1].name] && Object.keys(nm).length === 2, 'הרשימה הישנה עוברת לגיליון בלי לאבד תאריכים');
+  ok(w4.props.W_SEEN === JSON.stringify(old), 'המאפיין הישן נשאר במקומו');
+  ok(S34.call(ADMIN, 'apiManhadEmails').some(x => x.name === mn && x.email === 'old.mn@example.com'), 'מיילים ישנים נקראים גם לפני שינוי ראשון');
+  S34.call(ADMIN, 'apiManhadEmailsSave', [[{ name: mn, email: 'new.mn@example.com' }]]);
+  ok(S34.call(ADMIN, 'apiManhadEmails').some(x => x.name === mn && x.email === 'new.mn@example.com'), 'ואחרי שמירה נקרא הערך החדש');
+  S34.call(ADMIN, 'apiManhadEmailsSave', [[]]);
+  ok(S34.call(ADMIN, 'apiManhadEmails').every(x => !x.email), 'מייל שהוסר לא חוזר מהמאפיין הישן');
+  // 600 שמות: פי שלושה ממה שנכנס למאפיין
+  const map = w4.getSheetByName('מיפוי'), base = map.cells[(map.cells[0][0] === 'מש"קית' ? 0 : 1) + 1].slice();
+  for (let i = 0; i < 600; i++) { const r = base.slice(); r[0] = 'מש"קית בדיקה עם שם ארוך ' + i; r[1] = String(7000000 + i); map.appendRow(r); }
+  S34.call(ADMIN, 'apiRefresh');
+  const big = S34.call(ADMIN, 'apiInit').newMash;
+  ok(Object.keys(big).length === 602 && !w4.props.W_ERR, 'גם 600 שמות נשמרים');
+  ok(Object.keys(w4.props).every(k => k === 'W_SEEN' || Buffer.byteLength(w4.props[k]) < 9000), 'אף מאפיין לא מתקרב למגבלה');
+  ok(w4.getSheetByName('נתוני אתר').cells.filter(r => r[0] === 'seen').length === new Set(w4.getSheetByName('נתוני אתר').cells.filter(r => r[0] === 'seen').map(r => r[1])).size, 'שורה אחת לכל שם');
+}
+
+section('3.27: סמסטרים מהאתר, וסביבת ניסיון');
+{
+  const T35 = build({ obs: 20, edge: false }), wb = T35.wb, S35 = new Server(wb, [MAIN, WEBGS]);
+  const a = S35.call(ADMIN, 'apiInit'), iso = n => { const t = a.today.split('-').map(Number); return new Date(Date.UTC(t[0], t[1] - 1, t[2] + n)).toISOString().slice(0, 10); };
+  ok(a.cfg.semesters.length === 2, 'ברירת המחדל מקוד הגיליון');
+  const sv = l => S35.call(ADMIN, 'apiSemSave', [l]);
+  throws(() => sv([{ n: 'א', a: iso(0), b: iso(-1) }]), /אחרי ההתחלה/, 'סיום לפני התחלה');
+  throws(() => sv([{ n: 'א', a: iso(0), b: iso(20) }, { n: 'ב', a: iso(20), b: iso(40) }]), /חופפים/, 'חפיפה');
+  throws(() => sv([{ n: 'א', a: '2027-02-31', b: iso(400) }]), /תאריך תקין/, 'תאריך שלא קיים');
+  throws(() => sv([]), /סמסטר אחד/, 'רשימה ריקה');
+  sv([{ n: 'קיץ', a: iso(1), b: iso(20) }, { n: 'אביב', a: iso(-50), b: iso(0) }]);
+  const b = S35.call(ADMIN, 'apiInit');
+  ok(b.cfg.semesters.map(x => x[0]).join() === 'אביב,קיץ' && b.cfg.semesters[0][2][1] === +iso(0).slice(5, 7) - 1, 'הסמסטרים נשמרים לפי הסדר, באותו מבנה');
+  ok(b.cfg.health.some(x => x.k === 'sem' && x.st === 'warn'), 'חודש לפני הסוף המנהל מקבל התראה');
+  sv([{ n: 'עבר', a: iso(-50), b: iso(-1) }]);
+  ok(S35.call(ADMIN, 'apiInit').cfg.health.some(x => x.k === 'sem' && x.st === 'bad'), 'ואחרי הסוף, אזהרה');
+
+  const fs = require('fs'), os = require('os'), path = require('path'), f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'nitur-')), 'WebApp.gs');
+  fs.writeFileSync(f, fs.readFileSync(WEBGS, 'utf8').replace("ENV: 'prod'", "ENV: 'test'"));
+  const X = new Server(wb, [MAIN, f]), m0 = wb.mail.length;
+  ok(X.call(ADMIN, 'apiInit').cfg.env === 'test' && b.cfg.env === 'prod', 'הדפדפן יודע אם זו סביבת ניסיון');
+  X.call('', 'apiLoginStart', ['guest.trial@example.com']);
+  ok(wb.mail.length === m0 + 1 && /ניסיון/.test(wb.mail[m0].subject), 'קוד כניסה נשלח גם בניסיון, ומסומן');
+  X.call('trial.user@example.com', 'apiSave', [{ f: { mashakit: T35.roster[2].name, date: iso(-3), observer: 'צופה' } }]);
+  const m1 = wb.mail.length; X.call(ADMIN, 'apiAutoRun', ['wJobDaily']); X.call(ADMIN, 'apiAutoRun', ['wJobWeekly']);
+  ok(wb.mail.slice(m1).length > 0 && wb.mail.slice(m1).every(m => m.to === ADMIN), 'בניסיון רק המנהל מקבל תזכורות וסיכומים');
 }
 
 console.log('\n' + (fail ? '✗ ' : '✓ ') + pass + ' עברו, ' + fail + ' נכשלו');

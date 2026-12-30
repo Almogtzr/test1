@@ -40,9 +40,35 @@ jobs:
           path: nitur-site/shots/
           retention-days: 14
 
+  deploy-test:
+    # סביבת הניסיון: פרויקט נפרד על עותק של הגיליון. עד שמוגדרים GAS_TEST_* השלב מדלג
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/claude/affectionate-maxwell-lyf33a'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency: { group: nitur-site-deploy-test, cancel-in-progress: false }
+    defaults:
+      run:
+        working-directory: nitur-site
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Deploy to trial environment
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          GAS_ENV: test
+          GAS_SCRIPT_ID: ${{ vars.GAS_TEST_SCRIPT_ID }}
+          GAS_DEPLOYMENT_ID: ${{ vars.GAS_TEST_DEPLOYMENT_ID }}
+          GAS_PROD_SCRIPT_ID: ${{ vars.GAS_SCRIPT_ID || '1LlR9cVOSPlWnBZ3zYJ34Cb7rVPIaphVEI_b1bu-makx1EUBef4Xe5IEv' }}
+        run: node tools/deploy-gas.js
+
   deploy:
     # עדכון האתר החי: רק אחרי שכל הבדיקות עברו, רק בדחיפה לענף העבודה, ורק אם הוגדר הסוד CLASPRC_JSON
-    needs: test
+    # אישור ידני לפני האתר החי: Settings ← Environments ← production ← Required reviewers
+    needs: [test, deploy-test]
+    environment: production
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/claude/affectionate-maxwell-lyf33a'
     runs-on: ubuntu-latest
     timeout-minutes: 5
