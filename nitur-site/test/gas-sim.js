@@ -27,10 +27,13 @@ class Sheet {
     this.maxCols = Math.max(maxCols || 0, w, 1);
     this.maxRows = Math.max(maxRows || 0, this.cells.length, 1);
     this.onFlush = null;
+    this.failAt = 0;      // בדיקות: אחרי כמה פעולות כתיבה הגיליון "נופל" (0 = לא נופל)
+    this.writes = 0;
     this.__proxy = chain(this);
     return this.__proxy;
   }
   getName() { return this.name; }
+  _op() { this.writes++; if (this.failAt && --this.failAt === 0) { this.failAt = 1; throw new Error('sim: הכתיבה נקטעה'); } }
   getSheetId() { return 12345; }
   getMaxRows() { return this.maxRows; }
   getMaxColumns() { return this.maxCols; }
@@ -89,16 +92,19 @@ class Range {
   getFormulas() { const o = []; for (let i = 0; i < this.nr; i++) { const row = []; for (let j = 0; j < this.nc; j++) row.push(this.sh.formulas[(this.r + i) + ',' + (this.c + j)] || ''); o.push(row); } return o; }
   getFormula() { return this.sh.formulas[this.r + ',' + this.c] || ''; }
   setValues(v) {
+    this.sh._op();
     if (v.length !== this.nr || v.some(x => x.length !== this.nc)) throw new Error('מספר השורות/העמודות בנתונים אינו תואם לטווח');
     for (let i = 0; i < this.nr; i++) for (let j = 0; j < this.nc; j++) this.sh._set(this.r + i, this.c + j, v[i][j]);
     return this.__proxy;
   }
   setValue(v) {
+    this.sh._op();
     if (v !== null && typeof v === 'object' && !(v instanceof Date)) throw new Error('setValue: סוג לא נתמך');
     for (let i = 0; i < this.nr; i++) for (let j = 0; j < this.nc; j++) this.sh._set(this.r + i, this.c + j, v);
     return this.__proxy;
   }
   clearContent() {
+    this.sh._op();
     for (let i = 0; i < this.nr; i++) for (let j = 0; j < this.nc; j++) { delete this.sh.formulas[(this.r + i) + ',' + (this.c + j)]; const row = this.sh.cells[this.r + i - 1]; if (row && row.length >= this.c + j) row[this.c + j - 1] = ''; }
     touch(); return this.__proxy;
   }
@@ -155,9 +161,9 @@ function makeEnv(wb, state) {
   const exp = (k, ttl) => { if (ttl) wb.cacheExp[k] = Date.now() + ttl * 1000; else delete wb.cacheExp[k]; };
   const cache = {
     get: k => (alive(k) ? wb.cache[k] : null),
-    put: (k, v, ttl) => { if (String(v).length > 100000) throw new Error('Cache: ערך גדול מ-100KB'); wb.cache[k] = String(v); exp(k, ttl); },
+    put: (k, v, ttl) => { if (Buffer.byteLength(String(v)) > 100000) throw new Error('Cache: ערך גדול מ-100KB'); wb.cache[k] = String(v); exp(k, ttl); },
     getAll: keys => { const o = {}; keys.forEach(k => { if (alive(k)) o[k] = wb.cache[k]; }); return o; },
-    putAll: (obj, ttl) => { Object.keys(obj).forEach(k => { if (String(obj[k]).length > 100000) throw new Error('Cache: ערך גדול מ-100KB'); }); Object.keys(obj).forEach(k => { wb.cache[k] = String(obj[k]); exp(k, ttl); }); },
+    putAll: (obj, ttl) => { Object.keys(obj).forEach(k => { if (Buffer.byteLength(String(obj[k])) > 100000) throw new Error('Cache: ערך גדול מ-100KB'); }); Object.keys(obj).forEach(k => { wb.cache[k] = String(obj[k]); exp(k, ttl); }); },
     remove: k => { delete wb.cache[k]; delete wb.cacheExp[k]; }
   };
   const anyChain = () => chain({});

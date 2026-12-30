@@ -1379,7 +1379,7 @@ var ST = {
 };
 var ACT = {}, VIEWS = {}, CH = {}, INP = {};
 /* גרסת הממשק — חייבת להיות זהה ל-WEB.VERSION בשרת. BUILD נכתב בזמן הבנייה. */
-var UI_VERSION = '3.25', BUILD = '2026-12-29 (e293a50)';
+var UI_VERSION = '3.26', BUILD = '2026-12-30 (e28f929)';
 
 function $(s, el) { return (el || document).querySelector(s); }
 function $$(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }
@@ -2905,13 +2905,13 @@ ACT.fbSet = function (el) {
 };
 ACT.delObs = function (el) {
   var o = X.byRow[el.dataset.r]; if (!o) return;
-  confirmBox({ title: 'מחיקת תצפית', text: 'למחוק את התצפית על ' + o.m + ' מתאריך ' + fmtD(o.d) + '?\nאי אפשר לשחזר אותה אחרי המחיקה.', ok: 'מחק תצפית', danger: true })
+  confirmBox({ title: 'מחיקת תצפית', text: 'למחוק את התצפית על ' + o.m + ' מתאריך ' + fmtD(o.d) + '?\nאפשר יהיה לשחזר אותה מסל המחזור (טיפול ← סל מחזור).', ok: 'מחק תצפית', danger: true })
     .then(function (yes) {
       if (!yes) return;
       call('apiDelete', o.r, fpOf(o)).then(function () {
         D.obs = D.obs.filter(function (x) { return x.r !== o.r; });
         delete DETAIL[o.r];
-        recompute(); go('list'); toast('התצפית נמחקה');
+        ST.trash = null; recompute(); go('list'); toast('התצפית נמחקה');
       }).catch(fail);
     });
 };
@@ -3221,10 +3221,23 @@ function guessName() {
   var mine = D.user.email ? D.obs.filter(function (o) { return o.by === D.user.email && o.ob; })[0] : null;
   return mine ? mine.ob : '';
 }
+/* מזהה קבוע לתצפית, נוצר כשפותחים טופס ונשמר גם בטיוטה שבמכשיר. אם התשובה של השרת
+   אבדה בדרך, השמירה הבאה עם אותו מזהה ממשיכה את אותה שורה ולא פותחת חדשה. */
+function newId() {
+  var a = [], out = 'f';
+  try { a = Array.prototype.slice.call(crypto.getRandomValues(new Uint8Array(19))); } catch (e) { for (var i = 0; i < 19; i++) a.push(Math.floor(Math.random() * 256)); }
+  a.forEach(function (x) { out += (x % 36).toString(36); });
+  return out;
+}
+function savePayload(F, finish, force) {
+  F.sent = true;
+  if (FORM === F || !FORM) draftWrite(F);      // המזהה חייב להיות במכשיר לפני שהשמירה יוצאת
+  return { id: F.id, oid: F.oid || null, row: F.row, fp: F.fp, v: F.v, finish: finish, force: force, f: F.f };
+}
 function formInit() {
   var key = ST.p.r ? 'r' + ST.p.r : 'new' + (ST.p.n || '');
   if (FORM && FORM.key === key) return;
-  FORM = { key: key, row: null, fp: null, f: formBlank(), open: {}, miss: {}, dirty: false, loading: false, wasDone: false, saving: false };
+  FORM = { key: key, id: newId(), row: null, fp: null, f: formBlank(), open: {}, miss: {}, dirty: false, loading: false, wasDone: false, saving: false };
   if (ST.p.r) {
     var o = X.byRow[ST.p.r];
     if (!o) { FORM.gone = true; return; }
@@ -3235,7 +3248,7 @@ function formInit() {
     f.follow = o.fo || ''; f.fbDate = o.fd || '';
     f.scores = o.c.slice();
     var fillTexts = function (x) {
-      FORM.v = x.v || null;
+      FORM.v = x.v || null; FORM.oid = x.oid || null;
       f.details = (x.details || []).map(function (t) { return t === '-' ? '' : t; });
       f.keep = x.keep || ''; f.improve = x.improve || '';
       f.personal = x.personal === '-' ? '' : (x.personal || ''); f.boostNote = x.boostNote || '';
@@ -3246,7 +3259,9 @@ function formInit() {
     };
     // שינויים מהמכשיר הזה שעוד לא הגיעו לשרת (למשל: הדף התרענן באמצע) — חוזרים לטופס
     var loc = draftLive();
-    var restore = function () { if (loc && loc.row === o.r && loc.dirty) draftApply(loc); };
+    var restore = function () {
+      if (loc && loc.dirty && (loc.row === o.r || (FORM.oid && loc.id === FORM.oid))) { var id = FORM.oid; draftApply(loc); FORM.oid = id; }
+    };
     if (DETAIL[o.r] && !DETAIL[o.r].err) { fillTexts(DETAIL[o.r]); restore(); }
     else {
       FORM.loading = true;
@@ -3290,6 +3305,7 @@ function draftLive() {
 function draftApply(d) {
   var blank = formBlank();
   Object.keys(blank).forEach(function (k) { if (d.f[k] !== undefined) blank[k] = d.f[k]; });
+  if (d.id) { FORM.id = d.id; FORM.sent = !!d.sent; FORM.oid = d.oid || FORM.oid || null; }
   FORM.f = blank; FORM.offer = null; FORM.dirty = true; FORM.restored = true;
   FORM.ver = (FORM.ver || 0) + 1; FORM.dirtyAt = Date.now();
   blank.details.forEach(function (t, i) { if (t) FORM.open[i] = true; });
@@ -3330,7 +3346,7 @@ var SAVE_IDLE = window.__SAVE_IDLE_MS || 3000, SAVE_MAX = window.__SAVE_MAX_MS |
 function draftWrite(F) {
   F = F || FORM;
   if (!F || F.saved || F.loading || F.loadErr) return;   // בלי הטקסטים הקיימים אין מה לשמור
-  lsSet(DRAFT_KEY, { f: F.f, row: F.row, fp: F.fp, v: F.v, t: Date.now(), dirty: !!F.dirty, done: !!F.wasDone });
+  lsSet(DRAFT_KEY, { id: F.id, oid: F.oid || null, sent: !!F.sent, f: F.f, row: F.row, fp: F.fp, v: F.v, t: Date.now(), dirty: !!F.dirty, done: !!F.wasDone });
   if (F === FORM) hereSave();
 }
 function formTouch() {
@@ -3588,18 +3604,18 @@ ACT.fKeepExit = function () {
 ACT.fDiscard = function () {
   closeDlg(null);
   var F = FORM; if (!F) return;
-  confirmBox({ title: 'למחוק את התצפית?', text: 'כל מה שנכתב בתצפית' + (F.f.mashakit ? ' על ' + F.f.mashakit : '') + ' יימחק, ואי אפשר יהיה לשחזר אותו.', ok: 'כן, מחק', cancel: 'לא, חזור לטופס', danger: true })
+  confirmBox({ title: 'למחוק את התצפית?', text: 'כל מה שנכתב בתצפית' + (F.f.mashakit ? ' על ' + F.f.mashakit : '') + ' יימחק.' + (F.row || F.sent ? ' אם זו תהיה טעות, מנהל המערכת יוכל לשחזר מסל המחזור.' : ' אי אפשר יהיה לשחזר אותו.'), ok: 'כן, מחק', cancel: 'לא, חזור לטופס', danger: true })
     .then(function (yes) {
       if (!yes || FORM !== F) return;
       clearTimeout(_srvT);
       var done = function () {
-        lsDel(DRAFT_KEY); F.saved = true;
+        lsDel(DRAFT_KEY); F.saved = true; ST.trash = null;
         go('home'); toast('התצפית נמחקה');
       };
       var del = function () {
-        if (!F.row) return done();
+        if (!F.row && !F.sent) return done();
         F.saving = true;
-        call('apiDiscard', F.row, F.fp).then(function () {
+        call('apiDiscard', F.row, F.row ? F.fp : null, F.oid || F.id).then(function () {
           D.obs = D.obs.filter(function (x) { return x.r !== F.row; });
           delete DETAIL[F.row];
           recompute(); done();
@@ -3802,8 +3818,7 @@ function formSend(finish, force) {
   }
   FORM.saving = true;
   $$('.savebar .btn').forEach(function (b) { b.disabled = true; });
-  var payload = { row: FORM.row, fp: FORM.fp, v: FORM.v, finish: finish, force: force, f: FORM.f };
-  call('apiSave', payload).then(function (res) {
+  call('apiSave', savePayload(FORM, finish, force)).then(function (res) {
     if (res && res.dup) {
       FORM.saving = false; render();
       return confirmBox({ title: 'תצפית זהה כבר קיימת', text: 'כבר נשמרה תצפית על ' + FORM.f.mashakit + ' באותו תאריך, באותו שיעור ועל ידי אותו מתצפת.\nלשמור תצפית נוספת בכל זאת?', ok: 'שמור בכל זאת', cancel: 'פתח את הקיימת' })
@@ -4173,7 +4188,9 @@ function autoLine() {
   if (!F) return '';
   if (F.wasDone) return F.dirty ? 'יש שינויים שעוד לא נשמרו — הם שמורים במכשיר עד "שמור שינויים"' : '';
   if (F.autoBusy) return 'שומר…';
-  if (F.autoErr) return '⚠ אין חיבור לשרת — הכל שמור במכשיר, וננסה שוב בעוד רגע';
+  if (F.autoErr) return /[א-ת]/.test(F.autoErr) && !/^אין חיבור/.test(F.autoErr)
+    ? '⚠ עוד לא נשמר בגיליון (שמור במכשיר): ' + F.autoErr
+    : '⚠ אין חיבור לשרת — הכל שמור במכשיר, וננסה שוב בעוד רגע';
   if (!F.f.mashakit) return F.dirty ? 'נשמר במכשיר · ייכנס לגיליון כטיוטה מרגע שתבחר מש"קית' : 'בחר מש"קית, ומאותו רגע כל מה שתכתוב יישמר כטיוטה';
   if (F.noAuto) return 'נשמר במכשיר (תצפית דומה כבר קיימת — ההחלטה בהגשה)';
   if (F.dirty) return F.autoAt ? 'נשמר כטיוטה ב-' + F.autoAt + ' · שומר את השינויים האחרונים…' : 'שומר כטיוטה…';
@@ -4192,12 +4209,12 @@ function autoSave(Fx) {
   var ver = F.ver;
   F.autoBusy = true;
   autoStatus();
-  F.autoP = call('apiSave', { row: F.row, fp: F.fp, v: F.v, finish: false, force: false, auto: true, f: F.f }).then(function (res) {
+  F.autoP = call('apiSave', savePayload(F, false, false)).then(function (res) {
     F.autoBusy = false; F.autoP = null;
     if (res && res.dup) { F.noAuto = true; autoStatus(); return; }
     var o = res.obs;
     DETAIL[o.r] = o.x;
-    F.v = o.x && o.x.v || null; delete o.x;
+    F.v = o.x && o.x.v || null; F.oid = o.x && o.x.oid || null; delete o.x;
     var at = -1;
     D.obs.forEach(function (x, i) { if (x.r === o.r) at = i; });
     if (at >= 0) D.obs[at] = o; else D.obs.push(o);
@@ -4210,8 +4227,8 @@ function autoSave(Fx) {
     recompute();
     autoStatus();
     if (F.dirty && FORM === F) { clearTimeout(_srvT); _srvT = setTimeout(function () { autoSave(); }, SAVE_IDLE); }
-  }).catch(function () {
-    F.autoBusy = false; F.autoP = null; F.autoErr = true;
+  }).catch(function (e) {
+    F.autoBusy = false; F.autoP = null; F.autoErr = cleanErr(e);
     autoStatus();
   });
   return F.autoP;
@@ -4824,7 +4841,8 @@ CH.bestC = function (el) { ST.bestF.c = el.value; render(); };
 ACT.bestDel = function (el) {
   confirmBox({ title: 'מחיקה מהספרייה', text: 'להוציא את השיטה הזו מהספרייה?', ok: 'מחק', danger: true }).then(function (y) {
     if (!y) return;
-    call('apiBestDelete', +el.dataset.id).then(function (l) { ST.best = { list: l }; render(); toast('נמחק מהספרייה'); }).catch(fail);
+    var it = ((ST.best || {}).list || []).filter(function (x) { return x.id === +el.dataset.id; })[0];
+    call('apiBestDelete', +el.dataset.id, it ? it.t : null).then(function (l) { ST.best = { list: l }; render(); toast('נמחק מהספרייה'); }).catch(fail);
   });
 };
 
@@ -5390,7 +5408,7 @@ ACT.mapBy = function (el) { ST.rep.mapBy = el.dataset.val; render(); };
 VIEWS.care = function () {
   var crit = X.alerts.filter(function (a) { return a.sev === 1; }).length, q = quality();
   var T = [['alerts', 'התראות', crit || ''], ['reco', 'את מי לצפות'], ['risk', 'בסיכון'], ['quality', 'בקרת נתונים', q.total || '']];
-  if (D.user.isAdmin) T.push(['log', 'יומן שינויים']);
+  if (D.user.isAdmin) T.push(['log', 'יומן שינויים'], ['trash', 'סל מחזור']);
   if (!T.some(function (t) { return t[0] === ST.tab.care; })) ST.tab.care = 'alerts';
   return ph('טיפול', 'מה דורש פעולה עכשיו, לפי סדר דחיפות.') + tabs('care', T) + CARE[ST.tab.care]();
 };
@@ -5523,6 +5541,40 @@ CARE.log = function () {
       { k: 'lr', t: '', f: function (r) { return r.undo ? '<button type="button" class="btn sm" data-act="logUndo" data-lr="' + r.lr + '" title="החזר את התא לערך הקודם">שחזר</button>' : ''; } }
     ], ST.log, { empty: 'היומן ריק', row: function (r) { return X.byRow[r.row] ? 'data-act="go" data-v="obs" data-r="' + esc(r.row) + '" tabindex="0"' : ''; } }) + '</div>';
 };
+/* סל מחזור: כל תצפית שנמחקה, עם שחזור (מנהל בלבד) */
+CARE.trash = function () {
+  if (!ST.trash) {
+    ST.trash = 'loading';
+    call('apiTrash').then(function (rows) { ST.trash = { rows: rows }; if (ST.view === 'care') render(); })
+      .catch(function (e) { ST.trash = { err: cleanErr(e) }; if (ST.view === 'care') render(); });
+  }
+  if (ST.trash === 'loading') return '<div class="sheet">' + skel('list', 'טוען את סל המחזור…') + '</div>';
+  if (ST.trash.err) return '<div class="sheet"><div class="empty"><b>סל המחזור לא נטען</b>' + esc(ST.trash.err) + '</div></div>';
+  return '<div class="bar no-print"><button type="button" class="btn sm" data-act="trashReload">' + ic('refresh') + 'טען מחדש</button><span class="cnt">כל תצפית שנמחקת נשמרת כאן</span></div>' +
+    '<div class="sheet">' + table('trash', [
+      { k: 'm', t: 'מש"קית', f: function (r) { return '<b>' + esc(r.m || '(בלי שם)') + '</b>'; } },
+      { k: 'id', t: 'שחזור', f: function (r) { return r.back ? '<span class="chip plain">שוחזרה ' + esc(r.back) + '</span>' : '<button type="button" class="btn sm" data-act="trashBack" data-id="' + esc(r.id) + '">שחזר</button>'; } },
+      { k: 'd', t: 'תאריך התצפית', f: function (r) { return '<span class="num">' + fmtD(r.d) + '</span>'; } },
+      { k: 'ob', t: 'מתצפת' },
+      { k: 'what', t: 'מה קרה' },
+      { k: 't', t: 'נמחק', f: function (r) { return '<span class="num">' + esc(r.t) + '</span>'; } },
+      { k: 'who', t: 'מי מחק' }
+    ], ST.trash.rows, { empty: 'סל המחזור ריק' }) + '</div>';
+};
+ACT.trashReload = function () { ST.trash = null; render(); };
+ACT.trashBack = function (el) {
+  var r = ((ST.trash || {}).rows || []).filter(function (x) { return x.id === el.dataset.id; })[0];
+  if (!r) return;
+  confirmBox({ title: 'שחזור תצפית', text: 'להחזיר לגיליון את התצפית על ' + r.m + ' מתאריך ' + fmtD(r.d) + ', עם כל מה שהיה כתוב בה?', ok: 'שחזר' })
+    .then(function (y) {
+      if (!y) return;
+      call('apiTrashRestore', r.id).then(function () {
+        toast('התצפית שוחזרה');
+        ST.trash = null; ST.log = null;
+        return reloadData(true);
+      }).catch(fail);
+    });
+};
 ACT.logReload = function () { ST.log = null; render(); };
 
 ACT.logUndo = function (el, ev) {
@@ -5532,7 +5584,7 @@ ACT.logUndo = function (el, ev) {
   confirmBox({ title: 'שחזור שינוי', text: 'להחזיר את "' + r.field + '" בשורה ' + r.row + ' מ-"' + r.newV + '" ל-"' + r.oldV + '"?', ok: 'שחזר' })
     .then(function (y) {
       if (!y) return;
-      call('apiRestore', r.lr).then(function () {
+      call('apiRestore', r.lr, r.t + '|' + r.cell + '|' + r.field).then(function () {
         toast('השינוי שוחזר');
         ST.log = null;
         return reloadData(true);
@@ -5661,7 +5713,7 @@ ADM.sys = function () {
      ['משוב באיחור', 'אחרי ' + cfg.feedbackDays + ' ימים'], ['לא נצפתה זמן רב', 'אחרי ' + cfg.staleDays + ' ימים'], ['ירידה שמדליקה סיכון', cfg.riskDrop + ' נקודות ומעלה'],
      ['סמסטר נוכחי', X.sem]].map(function (p) { return '<dt>' + esc(p[0]) + '</dt><dd>' + esc(p[1]) + '</dd>'; }).join('') + '</dl></div></div>' +
     '<div class="sheet"><div class="hd"><h2>מצב המערכת</h2></div><div class="bd"><dl class="kv">' +
-    [['גרסת הממשק', UI_VERSION + ' · נבנה ' + BUILD], ['גרסת השרת', cfg.version], ['תצפיות', D.obs.length], ['מש"קיות בשיוך', Object.keys(X.people).filter(function (n) { return !X.people[n].gone; }).length], ['רשויות', (D.rashuyot || []).length],
+    [['גרסת הממשק', UI_VERSION + ' · נבנה ' + BUILD], ['גרסת השרת', cfg.version], ['זיכרון מהיר', cfg.cacheErr ? 'תקלה ביממה האחרונה: ' + cfg.cacheErr : 'תקין'], ['תצפיות', D.obs.length], ['מש"קיות בשיוך', Object.keys(X.people).filter(function (n) { return !X.people[n].gone; }).length], ['רשויות', (D.rashuyot || []).length],
      ['שיפטים', (D.lists.shifts || []).length], ['מחובר כ', D.user.email || 'אורח']].map(function (p) { return '<dt>' + esc(p[0]) + '</dt><dd>' + esc(p[1]) + '</dd>'; }).join('') + '</dl></div></div></div>';
   return h;
 };

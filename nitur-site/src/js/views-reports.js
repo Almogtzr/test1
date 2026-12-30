@@ -334,7 +334,8 @@ CH.bestC = function (el) { ST.bestF.c = el.value; render(); };
 ACT.bestDel = function (el) {
   confirmBox({ title: 'מחיקה מהספרייה', text: 'להוציא את השיטה הזו מהספרייה?', ok: 'מחק', danger: true }).then(function (y) {
     if (!y) return;
-    call('apiBestDelete', +el.dataset.id).then(function (l) { ST.best = { list: l }; render(); toast('נמחק מהספרייה'); }).catch(fail);
+    var it = ((ST.best || {}).list || []).filter(function (x) { return x.id === +el.dataset.id; })[0];
+    call('apiBestDelete', +el.dataset.id, it ? it.t : null).then(function (l) { ST.best = { list: l }; render(); toast('נמחק מהספרייה'); }).catch(fail);
   });
 };
 

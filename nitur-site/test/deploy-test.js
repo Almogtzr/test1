@@ -4,7 +4,7 @@ const ok = (c, m) => { if (c) pass++; else { fail++; console.log('  ✗ FAIL: ' 
 const calls = [];
 const project = { files: [
   { name: 'appsscript', type: 'JSON', source: '{}' },
-  { name: 'Code', type: 'SERVER_JS', source: '// קוד הגיליון' },
+  { name: 'Code', type: 'SERVER_JS', source: '// קוד הגיליון\nfunction onEditInstalled(e) {}' },
   { name: 'WebApp', type: 'SERVER_JS', source: "const WEB = { VERSION: '1.0' };" },
   { name: 'WebAppUI', type: 'HTML', source: '<old>' }
 ] };
@@ -26,12 +26,13 @@ require('../tools/deploy-gas.js').then(() => {
   const put = calls.find(c => c.method === 'PUT' && c.url.endsWith('/content'));
   const files = put && JSON.parse(put.body).files;
   ok(files && files.length === 4, 'הפרויקט נשלח עם כל הקבצים');
-  ok(files && files.find(f => f.name === 'Code').source === '// קוד הגיליון', 'קוד הגיליון לא נגע');
+  ok(files && files.find(f => f.name === 'Code').source === '// קוד הגיליון\nfunction onEditInstalled(e) {}', 'קוד הגיליון לא נגע');
   ok(files && /VERSION:\s*'\d/.test(files.find(f => f.name === 'WebApp').source) && files.find(f => f.name === 'WebApp').source.length > 1000, 'WebApp הוחלף בקובץ מהמאגר');
   ok(files && files.find(f => f.name === 'WebAppUI').source.includes('UI_VERSION'), 'WebAppUI הוחלף בממשק הבנוי');
   const dep = calls.find(c => c.method === 'PUT' && c.url.includes('/deployments/DEP'));
   ok(dep && JSON.parse(dep.body).deploymentConfig.versionNumber === 42, 'הפריסה הקיימת עברה לגרסה החדשה (הכתובת לא משתנה)');
   ok(calls.filter(c => c.url.includes('/projects/SID')).length >= 4 && out.some(l => /עודכן לגרסה/.test(l)), 'סדר הפעולות: קריאה, כתיבה, גרסה, פריסה');
+  ok(out.some(l => /קוד הגיליון: שונה מהמאגר \(2 שורות/.test(l)), 'מדווח אם קוד הגיליון בפרויקט שונה מהמאגר');
   console.log((fail ? '✗ ' : '✓ ') + pass + ' עברו, ' + fail + ' נכשלו (פריסה אוטומטית)');
   process.exit(fail ? 1 : 0);
 });

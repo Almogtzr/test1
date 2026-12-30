@@ -76,7 +76,7 @@
 const WEB = {
   // חייב להיות זהה ל-UI_VERSION ב-src/js/core.js. האתר מזהיר כשהם שונים
   // (למשל כשהודבק רק אחד משני הקבצים).
-  VERSION: '3.25',
+  VERSION: '3.26',
   TITLE: 'ניטור תצפיות',
 
   // אתר פתוח: כל מי שנכנס (גם בלי חשבון מזוהה) מקבל את OPEN_ROLE —
@@ -117,7 +117,8 @@ const WEB = {
   // הקידומת "אתר:" מונעת התנגשות עם כותרות קיימות בחיפוש לפי שם.
   SITE_COLS: ['הוזן באתר', 'אתר: מעקב שיפור', 'אתר: הערת מעקב',
               'אתר: תאריך שיחת משוב', 'אתר: יעדים למש"קית',
-              'אתר: מתגברות נוספות', 'אתר: ציטוטים מהשיעור'],
+              'אתר: מתגברות נוספות', 'אתר: ציטוטים מהשיעור',
+              'אתר: מזהה תצפית'],
 
   // אייקון האתר (גם האייקון במסך הבית בטלפון). קובץ PNG ציבורי במאגר.
   ICON_URL: 'https://raw.githubusercontent.com/Almogtzr/test1/claude/affectionate-maxwell-lyf33a/nitur-site/src/assets/icon-512.png',
@@ -309,7 +310,8 @@ const W_FIELDS = [
   ['fbDate',    'אתר: תאריך שיחת משוב'],
   ['goals',     'אתר: יעדים למש"קית'],
   ['boosts',    'אתר: מתגברות נוספות'],
-  ['quotes',    'אתר: ציטוטים מהשיעור']
+  ['quotes',    'אתר: ציטוטים מהשיעור'],
+  ['oid',       'אתר: מזהה תצפית']
 ];
 
 /* שמות השדות כפי שהם מוצגים למשתמש בהודעות */
@@ -406,7 +408,9 @@ function wDate_(iso, tz) {
   let d = null;
   try { d = Utilities.parseDate(m[0] + ' 00:00', tz || wTz_(), 'yyyy-MM-dd HH:mm'); }
   catch (err) { d = new Date(Number(m[1]), mo - 1, da); }
-  return (d && !isNaN(d.getTime())) ? d : null;
+  if (!d || isNaN(d.getTime())) return null;
+  // 31/02 "מתגלגל" לחודש הבא. תאריך שלא קיים בלוח נדחה
+  return Utilities.formatDate(d, tz || wTz_(), 'yyyy-MM-dd') === m[0] ? d : null;
 }
 
 /**
@@ -530,7 +534,7 @@ function wObsChanged_(patch) {
   wProps_().setProperty('WEB_OSTAMP', String(Date.now()) + 'o');
   try { clearObsCache_(); } catch (err) {}
   if (list) {
-    try { wCachePut_('W2_OBS_' + wFresh_() + '_' + wObsStamp_(), patch(list)); } catch (err) {}
+    wCachePut_('W2_OBS_' + wFresh_() + '_' + wObsStamp_(), patch(list));
   }
 }
 function wObsPut_(o) {
@@ -562,54 +566,39 @@ function wCacheGet_(key) {
   } catch (err) {}
   return null;
 }
+/* החלוקה לפי תווים, והמגבלה של Google היא 100KB לערך. אות עברית היא 2 בתים ותו
+   מיוחד עד 3, ולכן 30,000 תווים הם לכל היותר 90KB. */
+const W_CHUNK = 30000, W_CHUNKS = 120;
 function wCachePut_(key, val) {
-  const SIZE = 90000;
-  const txt = JSON.stringify(val);
-  const parts = {};
-  let n = 0;
-  for (let i = 0; i < txt.length; i += SIZE) { parts[key + '_' + n] = txt.substr(i, SIZE); n++; }
-  if (n <= 40) {
-    parts[key + '_n'] = String(n);
-    wCache_().putAll(parts, WEB.CACHE_MIN * 60);
-  }
-}
-
-function wCached_(name, fn) {
-  const cache = wCache_();
-  const key = 'W2_' + name + '_' + wFresh_() + (name === 'OBS' ? '_' + wObsStamp_() : '');
-  const SIZE = 90000;
-
-  try {
-    const n = Number(cache.get(key + '_n') || 0);
-    if (n > 0) {
-      const keys = [];
-      for (let i = 0; i < n; i++) keys.push(key + '_' + i);
-      const got = cache.getAll(keys);
-      let txt = '', whole = true;
-      for (let i = 0; i < n; i++) {
-        if (got[keys[i]] === undefined || got[keys[i]] === null) { whole = false; break; }
-        txt += got[keys[i]];
-      }
-      if (whole) return JSON.parse(txt);
-    }
-  } catch (err) {}
-
-  const val = fn();
-
   try {
     const txt = JSON.stringify(val);
     const parts = {};
     let n = 0;
-    for (let i = 0; i < txt.length; i += SIZE) {
-      parts[key + '_' + n] = txt.substr(i, SIZE);
-      n++;
-    }
-    if (n <= 40) {
-      parts[key + '_n'] = String(n);
-      cache.putAll(parts, WEB.CACHE_MIN * 60);
-    }
-  } catch (err) {}
+    for (let i = 0; i < txt.length; i += W_CHUNK) { parts[key + '_' + n] = txt.substr(i, W_CHUNK); n++; }
+    if (n > W_CHUNKS) throw new Error('הנתונים גדולים מדי למטמון (' + txt.length + ')');
+    parts[key + '_n'] = String(n);
+    wCache_().putAll(parts, WEB.CACHE_MIN * 60);
+    return true;
+  } catch (err) {
+    // בלי מטמון האתר עובד, רק לאט יותר. נרשם כדי שיופיע במסך המערכת
+    try { wProps_().setProperty('W_CACHE_ERR', JSON.stringify({ t: Date.now(), m: String(err && err.message || err).slice(0, 150) })); } catch (e2) {}
+    return false;
+  }
+}
+/** תקלה במטמון ב-24 השעות האחרונות, למסך המערכת. */
+function wCacheErr_() {
+  try {
+    const x = JSON.parse(wProps_().getProperty('W_CACHE_ERR') || 'null');
+    return (x && Date.now() - x.t < 86400000) ? x.m : '';
+  } catch (err) { return ''; }
+}
 
+function wCached_(name, fn) {
+  const key = 'W2_' + name + '_' + wFresh_() + (name === 'OBS' ? '_' + wObsStamp_() : '');
+  const hit = wCacheGet_(key);
+  if (hit !== null) return hit;
+  const val = fn();
+  wCachePut_(key, val);
   return val;
 }
 
@@ -789,7 +778,8 @@ const W_AUTH = { email: '' };
 function wApiMap_() {
   return {
     apiInit: apiInit, apiRefresh: apiRefresh, apiObservation: apiObservation, apiSave: apiSave,
-    apiSetFeedback: apiSetFeedback, apiDelete: apiDelete, apiDiscard: apiDiscard, apiLog: apiLog, apiUsers: apiUsers,
+    apiSetFeedback: apiSetFeedback, apiDelete: apiDelete, apiDiscard: apiDiscard, apiLog: apiLog,
+    apiTrash: apiTrash, apiTrashRestore: apiTrashRestore, apiUsers: apiUsers,
     apiUserSave: apiUserSave, apiUserDelete: apiUserDelete, apiSyncRoster: apiSyncRoster,
     apiPresentation: apiPresentation,
     apiFbDraft: apiFbDraft, apiFbOpened: apiFbOpened,
@@ -1461,6 +1451,7 @@ function apiInit() {
     cfg: {
       title: WEB.TITLE,
       version: WEB.VERSION,
+      cacheErr: u.isAdmin ? wCacheErr_() : '',
       criteria: C.crit.map(function (x) {
         return { key: x.key, label: x.label, weight: x.weight, title: x.title,
                  rubric: (WEB.RUBRIC || {})[x.label] || null,
@@ -1577,7 +1568,8 @@ function wDetail_(r, C, o) {
     followNote: t('followNote'),
     goals: t('goals'),
     boosts: wBoostsParse_(F.boosts >= 0 ? r[F.boosts] : ''),
-    quotes: wQuotesParse_(F.quotes >= 0 ? r[F.quotes] : '')
+    quotes: wQuotesParse_(F.quotes >= 0 ? r[F.quotes] : ''),
+    oid: t('oid')
   };
 }
 
@@ -1661,9 +1653,136 @@ function wLog_(u, row, entries) {
     });
     sh.getRange(sh.getLastRow() + 1, 1, rows.length, LOG_HEAD.length).setValues(rows);
 
+    // קודם מהסף של קוד הגיליון, כדי שהשורות הישנות יעברו לארכיון ולא יימחקו
     const n = sh.getLastRow() - 1;
-    if (n > CFG.LOG_MAX + (CFG.LOG_SLACK || 0)) sh.deleteRows(2, n - CFG.LOG_MAX);
+    if (n > CFG.LOG_MAX + Math.floor((CFG.LOG_SLACK || 0) / 2)) wLogArchive_(sh, n - CFG.LOG_MAX);
   } catch (err) {}
+}
+
+const W_LOGARC = 'יומן שינויים - ארכיון';
+/** מעביר את k הרשומות הישנות לגיליון הארכיון. נמחקות מהיומן רק אחרי שהועתקו. */
+function wLogArchive_(sh, k) {
+  const ss = SpreadsheetApp.getActive();
+  let arc = ss.getSheetByName(W_LOGARC);
+  if (!arc) {
+    arc = ss.insertSheet(W_LOGARC);
+    arc.getRange(1, 1, 1, LOG_HEAD.length).setValues([LOG_HEAD]);
+    try { arc.setRightToLeft(true); arc.setFrozenRows(1); arc.hideSheet(); } catch (err) {}
+  }
+  const old = sh.getRange(2, 1, k, LOG_HEAD.length).getValues().map(function (r) {
+    return r.map(function (v) { return typeof v === 'string' ? wText_(v) : v; });
+  });
+  const at = arc.getLastRow() + 1;
+  if (at + k - 1 > arc.getMaxRows()) arc.insertRowsAfter(arc.getMaxRows(), at + k - 1 - arc.getMaxRows());
+  arc.getRange(at, 1, k, LOG_HEAD.length).setValues(old);
+  SpreadsheetApp.flush();
+  sh.deleteRows(2, k);
+}
+
+
+/* ============================================================================
+   כלי הכתיבה
+   ============================================================================ */
+
+/** כל כתיבה: נעילה, ואז קריאה מחדש, בדיקת הרשאה, כתיבה ויומן — הכל בתוך fn. */
+function wWrite_(fn) {
+  const lock = LockService.getDocumentLock();
+  if (!lock.tryLock(25000)) throw new Error('המערכת עסוקה כרגע. נסה שוב בעוד רגע.');
+  try { return fn(); }
+  finally {
+    // גם אחרי שגיאה: מה שכבר נכתב נרשם לפני שמשתמש אחר נכנס
+    try { SpreadsheetApp.flush(); } catch (err) {}
+    lock.releaseLock();
+  }
+}
+
+/** מזהה תקין (מהדפדפן או מהגיליון), או מחרוזת ריקה. */
+function wId_(v) { const x = wS_(v); return /^[a-z][a-z0-9]{9,39}$/.test(x) ? x : ''; }
+
+/** השורה של תצפית לפי המזהה הקבוע שלה, או 0. */
+function wFindId_(sh, C, id) {
+  if (!id || C.F.oid < 0) return 0;
+  const n = sh.getLastRow() - CFG.FIRST_ROW + 1;
+  if (n < 1) return 0;
+  const col = sh.getRange(CFG.FIRST_ROW, C.F.oid + 1, n, 1).getValues();
+  for (let i = 0; i < n; i++) {
+    if (wS_(col[i][0]) !== id) continue;
+    const row = CFG.FIRST_ROW + i;
+    if (wRowToObs_(wReadRow_(sh, C, row), C, row, wTz_())) return row;
+  }
+  return 0;
+}
+
+/** השורה הפנויה הבאה. מרחיב את המאגר אם נגמר. */
+function wFreeRow_(sh, C) {
+  const row = Math.max(wLastUsed_(sh, C) + 1, CFG.FIRST_ROW);
+  if (row > sh.getMaxRows()) {
+    try { wTrusted_(topUpRowPool); } catch (err) {}
+    if (row > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), 50);
+  }
+  return row;
+}
+
+/**
+ * כותב תאים בשורה: קודם המזהה ומי הזין, אחר כך כל השאר, ו"סיום תצפית" אחרון.
+ * תאים צמודים נכתבים בפעולה אחת. תא שלא ברשימה (ובו אולי נוסחה) לא נוגעים בו.
+ */
+function wPutCells_(sh, C, row, cells) {
+  const F = C.F;
+  const val = function (v) { return typeof v === 'string' ? wText_(v) : v; };
+  const pick = function (i) { return cells.filter(function (c) { return c.idx === i; }); };
+  const rest = cells.filter(function (c) { return c.idx !== F.oid && c.idx !== F.by && c.idx !== F.done; })
+    .sort(function (a, b) { return a.idx - b.idx; });
+  const runs = [];
+  pick(F.oid).concat(pick(F.by)).forEach(function (c) { runs.push([c]); });
+  let run = null;
+  rest.forEach(function (c) {
+    if (run && run[run.length - 1].idx === c.idx - 1) run.push(c);
+    else { run = [c]; runs.push(run); }
+  });
+  pick(F.done).forEach(function (c) { runs.push([c]); });
+
+  runs.forEach(function (g) {
+    sh.getRange(row, g[0].idx + 1, 1, g.length).setValues([g.map(function (c) { return val(c.value); })]);
+  });
+}
+
+/* מי שמר אחרון בשורה, מאיזו גרסה ולאיזו גרסה. כך שמירה חוזרת אחרי תשובה שאבדה
+   מזוהה כהמשך של אותה שמירה, ולא כשינוי של מישהו אחר. */
+function wMark_(oid) {
+  try { return JSON.parse(wCache_().get('W2_SV_' + oid) || 'null'); } catch (err) { return null; }
+}
+function wMarkSet_(oid, sid, from, to) {
+  try { wCache_().put('W2_SV_' + oid, JSON.stringify({ s: sid, b: from || '', a: to || '' }), 21600); } catch (err) {}
+}
+
+const W_TXT_SHORT = 300, W_TXT_LONG = 20000, W_DATE_MIN = '2020-01-01';
+/** בדיקת הנתונים לפני כל כתיבה. ערך שכבר כתוב בתצפית (old) תמיד מותר. */
+function wCheckInput_(f, old, tz) {
+  const iso = wIso_(wDate_(f.date, tz), tz);
+  if (!(old && old.d === iso)) {
+    const max = (new Date().getFullYear() + 1) + '-12-31';
+    if (iso < W_DATE_MIN || iso > max) throw new Error('התאריך ' + iso.split('-').reverse().join('/') + ' לא הגיוני. בדוק את השנה.');
+  }
+  [['mashakit', 'מש"קית'], ['rashut', 'רשות'], ['school', 'בית ספר'], ['klass', 'כיתה'], ['shift', 'שיפט'],
+   ['lesson', 'שיעור'], ['role', 'תפקיד המתצפת'], ['observer', 'שם המתצפת'], ['boost', 'מש"קית מתגברת']].forEach(function (x) {
+    if (wS_(f[x[0]]).length > W_TXT_SHORT) throw new Error('הטקסט ב"' + x[1] + '" ארוך מדי (עד ' + W_TXT_SHORT + ' תווים).');
+  });
+  const long = [['keep', 'נקודות לשימור'], ['improve', 'נקודות לשיפור'], ['personal', 'התייחסות אישית'],
+    ['boostNote', 'הערות מתגברת'], ['followNote', 'הערת מעקב'], ['goals', 'יעדים למש"קית']]
+    .map(function (x) { return [f[x[0]], x[1]]; });
+  CFG.CRITERIA.forEach(function (c, i) { long.push([(f.details || [])[i], 'פירוט ' + c[2]]); });
+  long.forEach(function (x) {
+    if (wS_(x[0]).length > W_TXT_LONG) throw new Error('הטקסט ב"' + x[1] + '" ארוך מדי (עד 20,000 תווים).');
+  });
+  const inList = function (v, list, was, label) {
+    const x = wS_(v);
+    if (!x || x === was || !list || !list.length || list.indexOf(x) !== -1) return;
+    throw new Error('הערך "' + x.slice(0, 60) + '" ב"' + label + '" לא נמצא ברשימה.');
+  };
+  inList(f.shift, wLists_().shifts, old && old.sh, 'שיפט');
+  inList(f.feedback, WEB.FEEDBACK, old && old.fb, 'הועבר משוב');
+  inList(f.boostFn, WEB.BOOST_FN, old && old.bf, 'תפקוד המתגברת');
 }
 
 
@@ -1694,8 +1813,9 @@ function apiSave(p) {
     if (v === '-' ) scores.push('-');
     else if (v === null || v === undefined || v === '') scores.push(null);
     else {
-      const n = Math.round(Number(v));
-      scores.push((n >= 1 && n <= 5) ? n : null);
+      const n = Number(v);
+      if (!(n >= 1 && n <= 5) || n !== Math.round(n)) throw new Error('ציון לא תקין: "' + wS_(v).slice(0, 20) + '". אפשר 1 עד 5.');
+      scores.push(n);
     }
   }
 
@@ -1715,24 +1835,33 @@ function apiSave(p) {
     }
   }
 
-  const lock = LockService.getDocumentLock();
-  if (!lock.tryLock(25000)) {
-    throw new Error('המערכת עסוקה כרגע. נסה שוב בעוד רגע.');
-  }
+  const sid = wId_(p.id);
 
-  try {
+  return wWrite_(function () {
     const sh = wSheet_();
     let C = wCols_(sh);
     const tz = wTz_();
-    const isNew = !(Number(p.row) >= CFG.FIRST_ROW);
 
     // העמודות של האתר — נוצרות פעם אחת, בסוף הגיליון
     if (wEnsureSiteCols_(sh, C)) C = wCols_(sh);
     const F = C.F;
 
-    let row, before = null, old = null;
+    // ---- איזו שורה: לפי המזהה הקבוע של התצפית, ואם אין — לפי מספר השורה ----
+    let row = Number(p.row) >= CFG.FIRST_ROW ? Number(p.row) : 0;
+    const poid = wId_(p.oid);
+    let byId = false;
+    if (poid && !(row && wS_(sh.getRange(row, F.oid + 1).getValue()) === poid)) {
+      const at = wFindId_(sh, C, poid);
+      if (!at && row) throw new Error('התצפית לא נמצאה. ייתכן שנמחקה.');
+      row = at;
+    }
+    if (!row && sid) { row = wFindId_(sh, C, sid); byId = row > 0; }   // נשמרה כבר, והתשובה לא הגיעה לדפדפן
+    const isNew = !row;
+
+    let before = null, old = null, oid = '';
 
     if (isNew) {
+      wCheckInput_(f, null, tz);
       // אותה תצפית בדיוק כבר קיימת? עוצרים לפני כפילות
       if (!p.force) {
         const iso = wIso_(date, tz);
@@ -1743,27 +1872,29 @@ function apiSave(p) {
         })[0];
         if (dup) return { ok: false, dup: dup.r };
       }
-      row = wLastUsed_(sh, C) + 1;
-      if (row < CFG.FIRST_ROW) row = CFG.FIRST_ROW;
-      if (row > sh.getMaxRows()) {
-        try { wTrusted_(topUpRowPool); } catch (err) {}
-        if (row > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), 50);
-      }
+      row = wFreeRow_(sh, C);
       before = wReadRow_(sh, C, row);
+      oid = sid || wNewId_();
     } else {
-      row = Number(p.row);
       before = wReadRow_(sh, C, row);
       old = wRowToObs_(before, C, row, tz);
       if (!old) throw new Error('התצפית לא נמצאה. ייתכן שנמחקה.');
-      wCheckFp_(old, p.fp);
+      oid = wId_(before[F.oid]) || wNewId_();
+      const mark = wMark_(oid), now = wRowVer_(sh, C, row, before);
+      // המשך של אותה שמירה: מאותו טופס, מאותה גרסה, ואף אחד לא כתב מאז
+      const again = !!(sid && mark && mark.s === sid && mark.b === String(p.v || '') && (!mark.a || mark.a === now));
+      if (!again && !byId && !poid) wCheckFp_(old, p.fp);
       if (!wCanEdit_(u, old)) throw new Error('אין לך הרשאה לערוך את התצפית הזו.');
       // full: טפסים שנפתחו לפני גרסה 3.18
-      if (p.v && wRowVer_(sh, C, row, before) !== String(p.v) &&
-          wRowVer_(sh, C, row, before, true) !== String(p.v)) {
+      const other = p.v
+        ? now !== String(p.v) && wRowVer_(sh, C, row, before, true) !== String(p.v)
+        : byId && !!mark;
+      if (other && !again) {
         throw new Error('מישהו אחר שמר שינויים בתצפית הזו בזמן שערכת אותה. ' +
                         'כדי לא לדרוס אותם, השמירה נעצרה. מה שמילאת נשאר בטופס — ' +
                         'העתק את השינויים שלך, רענן את האתר ונסה שוב.');
       }
+      wCheckInput_(f, old, tz);
     }
 
     const formulas = sh.getRange(row, 1, 1, C.width).getFormulas()[0];
@@ -1841,9 +1972,10 @@ function apiSave(p) {
     }
     put(F.done, done, 'סיום תצפית');
     if (isNew) put(F.by, wWho_(u), WEB.BY_COL);
+    put(F.oid, oid, 'מזהה');
 
     // ---- כתיבת ההבדלים בלבד ----
-    const log = [];
+    const log = [], cells = [];
     want.forEach(function (w) {
       const cur = before[w.idx];
       let same;
@@ -1858,11 +1990,8 @@ function apiSave(p) {
       }
       if (same) return;
 
-      const cell = sh.getRange(row, w.idx + 1);
-      if (w.value === '' && typeof w.value === 'string') cell.clearContent();
-      else cell.setValue(typeof w.value === 'string' ? wText_(w.value) : w.value);
-
-      if (!isNew && w.label !== 'תחילת תצפית') {
+      cells.push(w);
+      if (!isNew && w.idx !== F.started && w.idx !== F.oid) {
         log.push({ a1: colLetter_(w.idx) + row, field: w.label,
                    oldV: wShow_(cur, tz), newV: wShow_(w.value, tz) });
       }
@@ -1873,20 +2002,22 @@ function apiSave(p) {
       const calc = wCalcScore_(scores);
       const sv = (scores.indexOf('-') !== -1) ? 'חסר ציון' : (calc === null ? '' : calc);
       if (wS_(before[F.score]) !== String(sv)) {
-        const cell = sh.getRange(row, F.score + 1);
-        if (sv === '') cell.clearContent(); else cell.setValue(sv);
+        cells.push({ idx: F.score, value: sv });
       }
     }
 
-    SpreadsheetApp.flush();
-
-    if (isNew) {
-      wLog_(u, row, [{ a1: 'שורה ' + row, field: 'תצפית חדשה',
-                       oldV: '', newV: name + ' — ' + wShow_(date, tz) }]);
-    } else {
-      wLog_(u, row, log);
+    if (cells.length) {
+      wMarkSet_(oid, sid, p.v, '');
+      wPutCells_(sh, C, row, cells);
+      SpreadsheetApp.flush();
     }
 
+    // טיוטה של מי שכותב אותה נשמרת כל כמה שניות, ולכן ביומן רק היצירה וההגשה שלה.
+    // כל שינוי בתצפית שהוגשה, או בטיוטה של מישהו אחר, נרשם.
+    const what = name + ' — ' + wShow_(date, tz);
+    if (isNew) wLog_(u, row, [{ a1: 'שורה ' + row, field: 'תצפית חדשה', oldV: '', newV: what }]);
+    else if (wasDone || !wIsOwn_(u, old)) wLog_(u, row, log);
+    if (done && !wasDone) wLog_(u, row, [{ a1: 'שורה ' + row, field: 'תצפית הוגשה', oldV: '', newV: what }]);
 
     const after = wReadRow_(sh, C, row);
     const o = wRowToObs_(after, C, row, tz);
@@ -1895,12 +2026,12 @@ function apiSave(p) {
     wObsChanged_(wObsPut_(o));
     try { wLowTwiceAlert_(o); } catch (err) {}
     o.x.v = wRowVer_(sh, C, row, after);
+    wMarkSet_(oid, sid, p.v, o.x.v);
     return { ok: true, isNew: isNew, obs: o, stamp: wStampAll_() };
-
-  } finally {
-    lock.releaseLock();
-  }
+  });
 }
+
+function wNewId_() { return 'o' + wRandHex_(17); }
 
 
 /** סימון "הועבר משוב" בלחיצה אחת. */
@@ -1909,25 +2040,23 @@ function apiSetFeedback(row, fp, value) {
   const v = wS_(value);
   if (WEB.FEEDBACK.indexOf(v) === -1) throw new Error('ערך משוב לא תקין.');
 
-  const n = Number(row);
-  const sh = wSheet_();
-  const C = wCols_(sh);
-  const tz = wTz_();
-  const r = wReadRow_(sh, C, n);
-  const o = wRowToObs_(r, C, n, tz);
-  if (!o) throw new Error('התצפית לא נמצאה.');
-  wCheckFp_(o, fp);
+  return wWrite_(function () {
+    const n = Number(row);
+    const sh = wSheet_();
+    const C = wCols_(sh);
+    const tz = wTz_();
+    const r = wReadRow_(sh, C, n);
+    const o = wRowToObs_(r, C, n, tz);
+    if (!o) throw new Error('התצפית לא נמצאה.');
+    wCheckFp_(o, fp);
 
-  const mine = wMineSet_(u, wRoster_());
-  const allowed = wCanEdit_(u, o) ||
-    (u.canWrite && !u.seesAll && wCanSee_(u, o, mine));
-  if (!allowed) throw new Error('אין לך הרשאה לעדכן את התצפית הזו.');
-  if (C.F.feedback < 0) throw new Error('לא נמצאה עמודת המשוב בגיליון.');
+    const mine = wMineSet_(u, wRoster_());
+    const allowed = wCanEdit_(u, o) ||
+      (u.canWrite && !u.seesAll && wCanSee_(u, o, mine));
+    if (!allowed) throw new Error('אין לך הרשאה לעדכן את התצפית הזו.');
+    if (C.F.feedback < 0) throw new Error('לא נמצאה עמודת המשוב בגיליון.');
 
-  const lock = LockService.getDocumentLock();
-  if (!lock.tryLock(25000)) throw new Error('המערכת עסוקה כרגע. נסה שוב בעוד רגע.');
-  let fd = o.fd;
-  try {
+    let fd = o.fd;
     let C2 = C;
     if (wEnsureSiteCols_(sh, C)) C2 = wCols_(sh);
     sh.getRange(n, C2.F.feedback + 1).setValue(v);
@@ -1941,10 +2070,8 @@ function apiSetFeedback(row, fp, value) {
     SpreadsheetApp.flush();
     wLog_(u, n, log);
     wObsChanged_(function (list) { list.forEach(function (x) { if (x.r === n) { x.fb = v; if (fd) x.fd = fd; } }); return list; });
-  } finally {
-    lock.releaseLock();
-  }
-  return { ok: true, row: n, fb: v, fd: fd, stamp: wStampAll_() };
+    return { ok: true, row: n, fb: v, fd: fd, stamp: wStampAll_() };
+  });
 }
 
 
@@ -1961,51 +2088,42 @@ function apiDelete(row, fp) {
  * ביטול טיוטה מהטופס ("ביטול" ← "מחק את הטיוטה").
  * מותר רק על טיוטה (תצפית שלא הוגשה), ורק למי שהזין אותה או למנהל.
  */
-function apiDiscard(row, fp) {
+function apiDiscard(row, fp, id) {
   const u = wNeed_();
   if (!u.canWrite) throw new Error('לתפקיד "' + u.role + '" אין הרשאת הזנה.');
   return wClearObs_(u, row, fp, 'טיוטה בוטלה', function (o) {
     if (o.dn) throw new Error('התצפית כבר הוגשה, ולכן אי אפשר למחוק אותה מכאן. אפשר לפנות למנהל המערכת.');
     if (!u.isAdmin && !wIsOwn_(u, o)) throw new Error('אפשר לבטל רק טיוטה שהזנת בעצמך.');
-  });
+  }, id);
 }
 
 /** מרוקן את התאים שהאתר כותב אליהם בשורה. check(o) זורק שגיאה אם אסור. */
-function wClearObs_(u, row, fp, what, check) {
-  const n = Number(row);
-  if (!(n >= CFG.FIRST_ROW)) throw new Error('שורה לא תקינה.');
-
-  const lock = LockService.getDocumentLock();
-  if (!lock.tryLock(25000)) throw new Error('המערכת עסוקה כרגע. נסה שוב בעוד רגע.');
-
-  try {
+function wClearObs_(u, row, fp, what, check, id) {
+  return wWrite_(function () {
     const sh = wSheet_();
     const C = wCols_(sh);
     const tz = wTz_();
+    let n = Number(row);
+    if (!(n >= CFG.FIRST_ROW)) {
+      if (!wId_(id)) throw new Error('שורה לא תקינה.');
+      n = wFindId_(sh, C, wId_(id));
+      if (!n) return { ok: true, row: null, stamp: wStampAll_() };   // מעולם לא הגיעה לגיליון
+    }
     const r = wReadRow_(sh, C, n);
     const o = wRowToObs_(r, C, n, tz);
     if (!o) throw new Error('התצפית לא נמצאה.');
-    wCheckFp_(o, fp);
+    if (fp !== null || !wId_(id)) wCheckFp_(o, fp);
     if (check) check(o);
 
     const formulas = sh.getRange(n, 1, 1, C.width).getFormulas()[0];
     const F = C.F;
-    const idxs = [];
-    ['mashakit', 'pid', 'mahoz', 'machzor', 'plugah', 'manhad', 'mefakedet',
-     'mefPid', 'boost', 'rashut', 'school', 'klass', 'shift', 'lesson', 'role',
-     'observer', 'date', 'keep', 'improve', 'personal', 'boostFn', 'boostNote',
-     'feedback', 'by', 'follow', 'followNote', 'fbDate', 'goals', 'boosts', 'quotes'
-    ].forEach(function (k) { if (F[k] >= 0) idxs.push(F[k]); });
-    C.crit.forEach(function (x) {
-      if (x.k >= 0) idxs.push(x.k);
-      if (x.d >= 0) idxs.push(x.d);
+    const own = wOwnCells_(C).filter(function (c) {
+      return !formulas[c.idx] && wS_(r[c.idx]) !== '';             // נוסחה נשארת
     });
 
-    idxs.forEach(function (i) {
-      if (formulas[i]) return;                       // נוסחה נשארת
-      if (wS_(r[i]) === '' ) return;
-      sh.getRange(n, i + 1).clearContent();
-    });
+    wTrashPut_(u, what, o, own, r, tz);                            // קודם גיבוי, ורק אז מרוקנים
+
+    own.forEach(function (c) { sh.getRange(n, c.idx + 1).clearContent(); });
     if (F.score >= 0 && !formulas[F.score]) sh.getRange(n, F.score + 1).clearContent();
     if (F.started >= 0) sh.getRange(n, F.started + 1).setValue(false);
     if (F.done >= 0) sh.getRange(n, F.done + 1).setValue(false);
@@ -2015,10 +2133,123 @@ function wClearObs_(u, row, fp, what, check) {
                    oldV: o.m + ' — ' + o.d + ' — ' + o.ob, newV: '' }]);
     wObsChanged_(function (list) { return list.filter(function (x) { return x.r !== n; }); });
     return { ok: true, row: n, stamp: wStampAll_() };
+  });
+}
 
-  } finally {
-    lock.releaseLock();
+/** התאים שהאתר כותב אליהם בתצפית, עם שם קבוע לכל אחד (בלי ציון, תחילה וסיום). */
+function wOwnCells_(C) {
+  const out = [];
+  ['mashakit', 'pid', 'mahoz', 'machzor', 'plugah', 'manhad', 'mefakedet',
+   'mefPid', 'boost', 'rashut', 'school', 'klass', 'shift', 'lesson', 'role',
+   'observer', 'date', 'keep', 'improve', 'personal', 'boostFn', 'boostNote',
+   'feedback', 'by', 'follow', 'followNote', 'fbDate', 'goals', 'boosts', 'quotes', 'oid'
+  ].forEach(function (k) { if (C.F[k] >= 0) out.push({ key: k, idx: C.F[k] }); });
+  C.crit.forEach(function (x, i) {
+    if (x.k >= 0) out.push({ key: 'k' + i, idx: x.k });
+    if (x.d >= 0) out.push({ key: 'd' + i, idx: x.d });
+  });
+  return out;
+}
+
+
+/* ============================================================================
+   סל מחזור
+   ============================================================================
+   כל תצפית שנמחקת נשמרת קודם בגיליון "סל מחזור", ומנהל יכול לשחזר אותה.
+   הגיבוי הוא JSON לפי שמות השדות, מחולק לתאים (תא מכיל עד 50,000 תווים).
+   ============================================================================ */
+const W_TRASH = { SHEET: 'סל מחזור', PART: 40000, VIEW: 200,
+  HEAD: ['מזהה', 'נמחק', 'מי מחק', 'פעולה', 'מש"קית', 'תאריך התצפית', 'מתצפת', 'שורה', 'שוחזר', 'גיבוי'] };
+
+function wTrashPut_(u, what, o, own, r, tz) {
+  const ss = SpreadsheetApp.getActive();
+  let sh = ss.getSheetByName(W_TRASH.SHEET);
+  if (!sh) {
+    sh = ss.insertSheet(W_TRASH.SHEET);
+    sh.getRange(1, 1, 1, W_TRASH.HEAD.length).setValues([W_TRASH.HEAD]);
+    try { sh.setRightToLeft(true); sh.setFrozenRows(1); sh.getRange(1, 1, 1, W_TRASH.HEAD.length).setFontWeight('bold'); } catch (err) {}
   }
+  const data = {};
+  own.forEach(function (c) {
+    const v = r[c.idx];
+    data[c.key] = v instanceof Date ? { d: wIso_(v, tz) } : v;
+  });
+  const txt = JSON.stringify({ done: o.dn, f: data });
+  const line = [wNewId_(), new Date(), wWho_(u), what, wText_(o.m), o.d ? wDate_(o.d, tz) || o.d : '', wText_(o.ob), o.r, ''];
+  for (let i = 0; i < txt.length; i += W_TRASH.PART) line.push('|' + txt.substr(i, W_TRASH.PART));
+  const at = sh.getLastRow() + 1;
+  if (at > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), 100);
+  if (line.length > sh.getMaxColumns()) sh.insertColumnsAfter(sh.getMaxColumns(), line.length - sh.getMaxColumns());
+  sh.getRange(at, 1, 1, line.length).setValues([line]);
+  SpreadsheetApp.flush();
+}
+
+function apiTrash() {
+  wNeedAdmin_();
+  const sh = SpreadsheetApp.getActive().getSheetByName(W_TRASH.SHEET);
+  if (!sh || sh.getLastRow() < 2) return [];
+  const tz = wTz_(), last = sh.getLastRow(), from = Math.max(2, last - W_TRASH.VIEW + 1);
+  return sh.getRange(from, 1, last - from + 1, 9).getValues()
+    .filter(function (r) { return wId_(r[0]); })
+    .map(function (r) {
+      return { id: wS_(r[0]), t: r[1] instanceof Date ? Utilities.formatDate(r[1], tz, 'dd/MM/yyyy HH:mm') : wS_(r[1]),
+               who: wS_(r[2]), what: wS_(r[3]), m: wS_(r[4]), d: wIso_(r[5], tz), ob: wS_(r[6]),
+               r: Number(r[7]) || null, back: wS_(r[8]) };
+    }).reverse();
+}
+
+function apiTrashRestore(id) {
+  const u = wNeedAdmin_();
+  const key = wId_(id);
+  return wWrite_(function () {
+    const bin = SpreadsheetApp.getActive().getSheetByName(W_TRASH.SHEET);
+    const last = bin ? bin.getLastRow() : 0;
+    let at = 0;
+    if (key && last >= 2) {
+      bin.getRange(2, 1, last - 1, 1).getValues().forEach(function (r, i) { if (wS_(r[0]) === key) at = i + 2; });
+    }
+    if (!at) throw new Error('הרשומה לא נמצאה בסל המחזור.');
+    const line = bin.getRange(at, 1, 1, bin.getLastColumn()).getValues()[0];
+    if (wS_(line[8])) throw new Error('התצפית הזו כבר שוחזרה.');
+    let data = null;
+    try { data = JSON.parse(line.slice(9).filter(function (x) { return wS_(x); }).map(function (x) { return String(x).slice(1); }).join('')); } catch (err) {}
+    if (!data || !data.f) throw new Error('הגיבוי של התצפית הזו לא תקין.');
+
+    const sh = wSheet_();
+    let C = wCols_(sh);
+    if (wEnsureSiteCols_(sh, C)) C = wCols_(sh);
+    const tz = wTz_(), F = C.F;
+    if (wId_(data.f.oid) && wFindId_(sh, C, data.f.oid)) throw new Error('התצפית הזו כבר נמצאת בגיליון.');
+
+    // השורה המקורית אם היא עדיין פנויה, אחרת השורה הפנויה הבאה
+    let row = Number(line[7]);
+    const free = row >= CFG.FIRST_ROW && row <= sh.getMaxRows() &&
+      !wRowToObs_(wReadRow_(sh, C, row), C, row, tz) && sh.getRange(row, F.started + 1).getValue() !== true;
+    if (!free) row = wFreeRow_(sh, C);
+
+    const cells = [];
+    const scores = C.crit.map(function (x, i) { const v = data.f['k' + i]; return v === undefined || v === '' ? null : v; });
+    wOwnCells_(C).forEach(function (c) {
+      const v = data.f[c.key];
+      if (v === undefined) return;
+      cells.push({ idx: c.idx, value: v && typeof v === 'object' ? wDate_(v.d, tz) || '' : v });
+    });
+    if (F.oid >= 0 && !wId_(data.f.oid)) cells.push({ idx: F.oid, value: wNewId_() });
+    if (F.score >= 0 && !sh.getRange(row, F.score + 1).getFormula()) {
+      const calc = wCalcScore_(scores);
+      cells.push({ idx: F.score, value: scores.indexOf('-') !== -1 ? 'חסר ציון' : (calc === null ? '' : calc) });
+    }
+    cells.push({ idx: F.started, value: true });
+    if (F.done >= 0) cells.push({ idx: F.done, value: data.done === true });
+    wPutCells_(sh, C, row, cells);
+    SpreadsheetApp.flush();
+
+    const o = wRowToObs_(wReadRow_(sh, C, row), C, row, tz);
+    bin.getRange(at, 9).setValue(Utilities.formatDate(new Date(), tz, 'dd/MM/yyyy HH:mm') + ' · שורה ' + row);
+    wLog_(u, row, [{ a1: 'שורה ' + row, field: 'תצפית שוחזרה מסל המחזור', oldV: '', newV: o.m + ' — ' + o.d + ' — ' + o.ob }]);
+    wObsChanged_(wObsPut_(o));
+    return { ok: true, row: row, stamp: wStampAll_() };
+  });
 }
 
 
@@ -2112,37 +2343,41 @@ function apiUserSave(rec) {
     throw new Error('למנה"ד מחוזי חובה לבחור מחוז.');
   }
 
-  const sh = wUsersSheet_();
-  const last = sh.getLastRow();
-  const line = [wText_(email), wText_(rec.name), role,
-                role === 'מנה"ד מחוזי' ? wText_(rec.scope) : '', new Date()];
-  let at = -1;
-  if (last >= 2) {
-    const col = sh.getRange(2, 1, last - 1, 1).getValues();
-    for (let i = 0; i < col.length; i++) {
-      if (wS_(col[i][0]).toLowerCase() === email) { at = i + 2; break; }
+  return wWrite_(function () {
+    const sh = wUsersSheet_();
+    const last = sh.getLastRow();
+    const line = [wText_(email), wText_(rec.name), role,
+                  role === 'מנה"ד מחוזי' ? wText_(rec.scope) : '', new Date()];
+    let at = -1;
+    if (last >= 2) {
+      const col = sh.getRange(2, 1, last - 1, 1).getValues();
+      for (let i = 0; i < col.length; i++) {
+        if (wS_(col[i][0]).toLowerCase() === email) { at = i + 2; break; }
+      }
     }
-  }
-  if (at < 0) at = last + 1;
-  sh.getRange(at, 1, 1, line.length).setValues([line]);
-  SpreadsheetApp.flush();
-  wBump_();
-  return apiUsers();
+    if (at < 0) at = last + 1;
+    sh.getRange(at, 1, 1, line.length).setValues([line]);
+    SpreadsheetApp.flush();
+    wBump_();
+    return apiUsers();
+  });
 }
 
 function apiUserDelete(email) {
   wNeedAdmin_();
   const e = wS_(email).toLowerCase();
-  const sh = SpreadsheetApp.getActive().getSheetByName(WEB.USERS_SHEET);
-  if (sh && sh.getLastRow() >= 2) {
-    const col = sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues();
-    for (let i = col.length - 1; i >= 0; i--) {
-      if (wS_(col[i][0]).toLowerCase() === e) sh.deleteRow(i + 2);
+  return wWrite_(function () {
+    const sh = SpreadsheetApp.getActive().getSheetByName(WEB.USERS_SHEET);
+    if (sh && sh.getLastRow() >= 2) {
+      const col = sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues();
+      for (let i = col.length - 1; i >= 0; i--) {
+        if (wS_(col[i][0]).toLowerCase() === e) sh.deleteRow(i + 2);
+      }
+      SpreadsheetApp.flush();
     }
-    SpreadsheetApp.flush();
-  }
-  wBump_();
-  return apiUsers();
+    wBump_();
+    return apiUsers();
+  });
 }
 
 
@@ -2549,21 +2784,23 @@ function wColIndex_(letters) {
   return n;
 }
 
-function apiRestore(logRow) {
+function apiRestore(logRow, sig) {
   const u = wNeedAdmin_();
-  const lr = Number(logRow);
-  const log = SpreadsheetApp.getActive().getSheetByName(CFG.LOG_SHEET);
-  if (!log || !(lr >= 2) || lr > log.getLastRow()) throw new Error('הרשומה לא נמצאה ביומן.');
-  const e = log.getRange(lr, 1, 1, LOG_HEAD.length).getValues()[0];
-  const a1 = wS_(e[3]);
-  const m = a1.match(/^([A-Z]{1,3})(\d+)$/);
-  if (wS_(e[2]) !== CFG.SRC || !m) throw new Error('את הרשומה הזו אי אפשר לשחזר אוטומטית.');
-  const col = wColIndex_(m[1]), row = Number(m[2]);
-  if (row < CFG.FIRST_ROW) throw new Error('את הרשומה הזו אי אפשר לשחזר אוטומטית.');
+  return wWrite_(function () {
+    const lr = Number(logRow);
+    const log = SpreadsheetApp.getActive().getSheetByName(CFG.LOG_SHEET);
+    if (!log || !(lr >= 2) || lr > log.getLastRow()) throw new Error('הרשומה לא נמצאה ביומן.');
+    const e = log.getRange(lr, 1, 1, LOG_HEAD.length).getValues()[0];
+    const a1 = wS_(e[3]);
+    // היומן זז כשרשומות ישנות עוברות לארכיון: מוודאים שזו אותה רשומה
+    if (sig !== undefined && sig !== null && String(sig) !== wLogSig_(e, wTz_())) {
+      throw new Error('היומן התעדכן בינתיים. טען אותו מחדש ונסה שוב.');
+    }
+    const m = a1.match(/^([A-Z]{1,3})(\d+)$/);
+    if (wS_(e[2]) !== CFG.SRC || !m) throw new Error('את הרשומה הזו אי אפשר לשחזר אוטומטית.');
+    const col = wColIndex_(m[1]), row = Number(m[2]);
+    if (row < CFG.FIRST_ROW) throw new Error('את הרשומה הזו אי אפשר לשחזר אוטומטית.');
 
-  const lock = LockService.getDocumentLock();
-  if (!lock.tryLock(25000)) throw new Error('המערכת עסוקה כרגע. נסה שוב בעוד רגע.');
-  try {
     const sh = wSheet_();
     const tz = wTz_();
     const cell = sh.getRange(row, col);
@@ -2578,10 +2815,12 @@ function apiRestore(logRow) {
     SpreadsheetApp.flush();
     wLog_(u, row, [{ a1: a1, field: 'שחזור: ' + wS_(e[5]), oldV: cur, newV: old }]);
     wBump_();
-  } finally {
-    lock.releaseLock();
-  }
-  return { ok: true, row: row };
+    return { ok: true, row: row };
+  });
+}
+/** סימן של רשומה ביומן, כמו שהדפדפן מרכיב אותו (מתי | תא | שדה). */
+function wLogSig_(e, tz) {
+  return (e[0] instanceof Date ? Utilities.formatDate(e[0], tz, 'dd/MM/yyyy HH:mm') : '') + '|' + wS_(e[3]) + '|' + wS_(e[5]);
 }
 
 
@@ -2983,13 +3222,17 @@ function apiBestAdd(row, fp, text, crit) {
   return apiBestList();
 }
 
-function apiBestDelete(id) {
+function apiBestDelete(id, text) {
   wNeedAdmin_();
-  const sh = wBestSheet_(false);
-  const n = Number(id);
-  if (!sh || !(n >= 2) || n > sh.getLastRow()) throw new Error('הרשומה לא נמצאה.');
-  sh.deleteRow(n);
-  return apiBestList();
+  return wWrite_(function () {
+    const sh = wBestSheet_(false);
+    const n = Number(id);
+    if (!sh || !(n >= 2) || n > sh.getLastRow()) throw new Error('הרשומה לא נמצאה.');
+    // השורות זזות אחרי כל מחיקה: מוודאים שזו אותה שיטה
+    if (text !== undefined && text !== null && wS_(sh.getRange(n, 5).getValue()) !== wS_(text)) throw new Error('הספרייה התעדכנה בינתיים. רענן ונסה שוב.');
+    sh.deleteRow(n);
+    return apiBestList();
+  });
 }
 
 
@@ -3024,28 +3267,26 @@ function apiPersonFile(name) {
 /* ===================== שיחת משוב: יעדים + סימון שהועבר ===================== */
 function apiSaveTalk(row, fp, goals, mark) {
   const u = wNeed_();
-  const n = Number(row);
-  const sh = wSheet_();
-  const C = wCols_(sh);
-  const tz = wTz_();
-  const r = wReadRow_(sh, C, n);
-  const o = wRowToObs_(r, C, n, tz);
-  if (!o) throw new Error('התצפית לא נמצאה.');
-  wCheckFp_(o, fp);
-  const mine = wMineSet_(u, wRoster_());
-  const allowed = wCanEdit_(u, o) || (u.canWrite && wCanSee_(u, o, mine));
-  if (!allowed) throw new Error('אין לך הרשאה לעדכן את התצפית הזו.');
-  const g = wS_(goals).slice(0, 2000);
-  const lock = LockService.getDocumentLock();
-  if (!lock.tryLock(25000)) throw new Error('המערכת עסוקה כרגע. נסה שוב בעוד רגע.');
-  let fb = o.fb, fd = o.fd;
-  try {
+  return wWrite_(function () {
+    const n = Number(row);
+    const sh = wSheet_();
+    const C = wCols_(sh);
+    const tz = wTz_();
+    const r = wReadRow_(sh, C, n);
+    const o = wRowToObs_(r, C, n, tz);
+    if (!o) throw new Error('התצפית לא נמצאה.');
+    wCheckFp_(o, fp);
+    const mine = wMineSet_(u, wRoster_());
+    const allowed = wCanEdit_(u, o) || (u.canWrite && wCanSee_(u, o, mine));
+    if (!allowed) throw new Error('אין לך הרשאה לעדכן את התצפית הזו.');
+    const g = wS_(goals).slice(0, 2000);
+    let fb = o.fb, fd = o.fd;
     wEnsureSiteCols_(sh, C);
     const C2 = wCols_(sh);
     const log = [];
     const old = C2.F.goals >= 0 ? wS_(sh.getRange(n, C2.F.goals + 1).getValue()) : '';
     if (C2.F.goals >= 0 && old !== g) {
-      sh.getRange(n, C2.F.goals + 1).setValue(g);
+      sh.getRange(n, C2.F.goals + 1).setValue(wText_(g));
       log.push({ a1: colLetter_(C2.F.goals) + n, field: 'יעדים למש"קית', oldV: old, newV: g });
     }
     if (mark === true && o.fb !== 'כן' && C2.F.feedback >= 0) {
@@ -3060,10 +3301,8 @@ function apiSaveTalk(row, fp, goals, mark) {
     }
     SpreadsheetApp.flush();
     if (log.length) { wLog_(u, n, log); wObsChanged_(function (list) { list.forEach(function (x) { if (x.r === n) { x.fb = fb; if (fd) x.fd = fd; } }); return list; }); }
-  } finally {
-    lock.releaseLock();
-  }
-  return { ok: true, row: n, goals: g, fb: fb, fd: fd, stamp: wStampAll_() };
+    return { ok: true, row: n, goals: g, fb: fb, fd: fd, stamp: wStampAll_() };
+  });
 }
 
 
@@ -3409,12 +3648,14 @@ function apiReportSet(row, st, note) {
   const n = Number(row);
   const s = wS_(st);
   if (W_REP.STATUS.indexOf(s) < 0) throw new Error('סטטוס לא מוכר.');
-  const sh = wRepSheet_(false);
-  if (!sh || !(n >= 2) || n > sh.getLastRow()) throw new Error('הפנייה לא נמצאה.');
-  sh.getRange(n, 9).setValue(s);
-  if (note !== undefined && note !== null) sh.getRange(n, 10).setValue(wText_(wS_(note).slice(0, 1000)));
-  SpreadsheetApp.flush();
-  return apiReports();
+  return wWrite_(function () {
+    const sh = wRepSheet_(false);
+    if (!sh || !(n >= 2) || n > sh.getLastRow()) throw new Error('הפנייה לא נמצאה.');
+    sh.getRange(n, 9).setValue(s);
+    if (note !== undefined && note !== null) sh.getRange(n, 10).setValue(wText_(wS_(note).slice(0, 1000)));
+    SpreadsheetApp.flush();
+    return apiReports();
+  });
 }
 /* מייל יומי למנהל — רק אם נוספו פניות ב-24 השעות האחרונות */
 function wReportsDigest_() {

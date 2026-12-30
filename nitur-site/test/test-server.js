@@ -73,7 +73,7 @@ ok(sv.obs.mz === ro.mahoz, 'מחוז נגזר מהפלוגה');
 ok(sv.obs.st === true && sv.obs.dn === false, 'טיוטה: התחילה, לא הסתיימה');
 ok(sv.obs.by === OBS, 'נרשם מי הזין');
 const hdr = main.getRange(4, 1, 1, main.getLastColumn()).getValues()[0];
-ok(hdr[99] === 'הוזן באתר' && hdr[100] === 'אתר: מעקב שיפור' && hdr[103] === 'אתר: יעדים למש"קית' && hdr[104] === 'אתר: מתגברות נוספות' && hdr[105] === 'אתר: ציטוטים מהשיעור' && main.getMaxColumns() === 106, 'עמודות האתר נוספו בסוף, בסדר קבוע');
+ok(hdr[99] === 'הוזן באתר' && hdr[100] === 'אתר: מעקב שיפור' && hdr[103] === 'אתר: יעדים למש"קית' && hdr[104] === 'אתר: מתגברות נוספות' && hdr[105] === 'אתר: ציטוטים מהשיעור' && hdr[106] === 'אתר: מזהה תצפית' && main.getMaxColumns() === 107, 'עמודות האתר נוספו בסוף, בסדר קבוע');
 ok(main.getRange(4, 1, 1, 99).getValues()[0].every((h, i) => h === hdr[i]), 'הכותרות הקיימות לא זזו');
 ok(main.formulas[sv.obs.r + ',32'] === '=SCORE', 'נוסחת הציון לא נדרסה');
 ok(String(main.getRange(sv.obs.r, 4).getValue()) === ro.pid, 'מספר אישי נכתב לגיליון');
@@ -1021,6 +1021,191 @@ section('תיק אישי למש"קית');
   ok(S25.call(OBS, 'apiPersonFile', ['אין מש"קית כזו']).items.length === 0, 'שם לא קיים — תיק ריק');
   T25.wb.props.W_OPEN = '0';
   ok(S25.call(OTHER, 'apiPersonFile', [name]).items.length === 0, 'במצב סגור — מתצפת לא רואה תיק של מי שלא צפה בה');
+}
+
+section('3.26: שמירה שנקטעת באמצע, ותשובה שאבדה');
+{
+  const T26 = build({ obs: 12, edge: false });
+  const S26 = new Server(T26.wb, [MAIN, WEBGS]);
+  const m26 = T26.wb.getSheetByName('ניטור תצפיות');
+  const g = S26.call(ADMIN, 'apiInit');
+  const U = 'someone@gmail.com', n0 = g.obs.length;
+  const F = Object.assign({}, { mashakit: T26.roster[4].name, date: g.today, rashut: T26.roster[4].rashut, school: 'בית ספר א', klass: 'ז', shift: g.lists.shifts[0],
+    lesson: 'שיעור 1', role: 'מ"מ', observer: 'צופה לבדיקה', scores: [4, 4, 3, 5, 4, 4], keep: 'פתיחה טובה מאוד', improve: 'לחדד את הסיכום', details: ['א', 'ב', 'ג', 'ד', 'ה', 'ו'], personal: 'אישי' });
+  const count = () => { T26.wb.cache = {}; return S26.call(ADMIN, 'apiInit').obs.length; };
+
+  // כמה פעולות כתיבה יש בשמירה מלאה, וניתוק בכל אחת מהן
+  S26.call(U, 'apiSave', [{ f: { mashakit: T26.roster[7].name, date: '2026-09-02' } }]);   // יוצר את עמודות האתר
+  m26.writes = 0;
+  const base = S26.call(U, 'apiSave', [{ id: 'fbase000000', finish: true, f: F, force: true }]);
+  const W = m26.writes, want = JSON.stringify([base.obs.c, base.obs.s, base.obs.dn, base.obs.ob, base.obs.x.keep, base.obs.x.details, base.obs.by]);
+  ok(W > 3 && W <= 10, 'שמירה מלאה בעד 10 פעולות כתיבה (התקבל ' + W + ')');
+  let dupes = 0, broken = 0, early = 0, lastR = base.obs.r;
+  for (let i = 1; i <= W; i++) {
+    const id = 'fcut' + String(i).padStart(8, '0'), before = count();
+    m26.failAt = i;
+    let cut = false;
+    try { S26.call(U, 'apiSave', [{ id, finish: true, f: F, force: true }]); } catch (e) { cut = true; }
+    m26.failAt = 0;
+    T26.wb.cache = {};
+    if (S26.call(ADMIN, 'apiInit').obs.some(o => o.r > lastR && o.dn)) early++;
+    const again = S26.call(U, 'apiSave', [{ id, finish: true, f: F, force: true }]);
+    if (!cut || JSON.stringify([again.obs.c, again.obs.s, again.obs.dn, again.obs.ob, again.obs.x.keep, again.obs.x.details, again.obs.by]) !== want) broken++;
+    lastR = again.obs.r;
+    if (count() !== before + 1) dupes++;
+  }
+  ok(broken === 0, 'ניתוק בכל אחת מ-' + W + ' הכתיבות: ניסיון חוזר משלים את התצפית בדיוק (' + broken + ' לא הושלמו)');
+  ok(dupes === 0, 'ואף פעם לא נוצרת כפילות (' + dupes + ')');
+  ok(early === 0, 'תצפית שנקטעה לא מסומנת כמוגשת');
+
+  // התשובה אבדה: הדפדפן שולח שוב בלי מספר שורה
+  const id = 'flost0000001', n1 = count();
+  const one = S26.call(U, 'apiSave', [{ id, f: { mashakit: F.mashakit, date: g.today, keep: 'גרסה 1' } }]);
+  const two = S26.call(U, 'apiSave', [{ id, f: { mashakit: F.mashakit, date: g.today, keep: 'גרסה 2' } }]);
+  ok(two.obs.r === one.obs.r && !two.isNew && two.obs.x.keep === 'גרסה 2' && count() === n1 + 1, 'תשובה שאבדה: השמירה הבאה מעדכנת את אותה שורה, גם בלי שם מתצפת');
+  ok(two.obs.x.oid === id, 'המזהה נשמר עם התצפית וחוזר לדפדפן');
+  // עדכון שהתשובה עליו אבדה: הגרסה בדפדפן ישנה, אבל זו אותה שמירה
+  const fp = two.obs.m + '|' + two.obs.d, P = { id, oid: id, row: two.obs.r, fp, v: two.obs.x.v };
+  S26.call(U, 'apiSave', [Object.assign({}, P, { f: { mashakit: F.mashakit, date: g.today, keep: 'גרסה 3' } })]);
+  const four = S26.call(U, 'apiSave', [Object.assign({}, P, { f: { mashakit: F.mashakit, date: '2026-09-15', keep: 'גרסה 4' } })]);
+  ok(four.obs.x.keep === 'גרסה 4', 'עדכון שהתשובה עליו אבדה לא נחשב "מישהו אחר שמר"');
+  // אבל שינוי של מישהו אחר באמצע כן נעצר
+  const adm = S26.call(ADMIN, 'apiSave', [{ id: 'fadmin00001', row: four.obs.r, fp: four.obs.m + '|' + four.obs.d, v: four.obs.x.v, f: { mashakit: F.mashakit, date: '2026-09-15', keep: 'המנהל' } }]);
+  throws(() => S26.call(U, 'apiSave', [Object.assign({}, P, { v: four.obs.x.v, f: { mashakit: F.mashakit, date: g.today, keep: 'דורס' } })]), /מישהו אחר שמר/, 'שינוי של מישהו אחר עדיין לא נדרס');
+  throws(() => S26.call(U, 'apiSave', [{ id, f: { mashakit: F.mashakit, date: g.today, keep: 'דורס' } }]), /מישהו אחר שמר/, 'גם כשהדפדפן לא יודע את מספר השורה');
+  throws(() => S26.call('other@gmail.com', 'apiSave', [{ id, f: { mashakit: F.mashakit, date: g.today, keep: 'זר' } }]), /הרשאה/, 'מזהה של תצפית של מישהו אחר לא נותן לערוך אותה');
+  // שורה שזזה בגיליון
+  m26.cells.splice(9, 0, []); m26.maxRows++;
+  const moved = S26.call(ADMIN, 'apiSave', [{ id: 'fadmin00002', oid: id, row: adm.obs.r, fp: 'x|y', v: adm.obs.x.v, f: { mashakit: F.mashakit, date: '2026-09-15', keep: 'אחרי הזזה' } }]);
+  ok(moved.obs.r === adm.obs.r + 1 && moved.obs.x.oid === id, 'השורה זזה בגיליון: התצפית נמצאת לפי המזהה');
+  // תצפית ישנה בלי מזהה
+  const old = g.obs.filter(o => o.dn)[0];
+  const sOld = S26.call(ADMIN, 'apiSave', [{ row: old.r, fp: old.m + '|' + old.d, f: { mashakit: old.m, date: old.d, keep: 'עדכון לתצפית ישנה' } }]);
+  ok(/^o[a-f0-9]{17}$/.test(sOld.obs.x.oid), 'תצפית ישנה מקבלת מזהה בעריכה הראשונה');
+  // ביטול טיוטה שהתשובה עליה אבדה
+  const l2 = S26.call(U, 'apiSave', [{ id: 'flost0000002', f: { mashakit: T26.roster[5].name, date: g.today } }]);
+  ok(S26.call(U, 'apiDiscard', [null, null, 'flost0000002']).row === l2.obs.r, 'ביטול לפי מזהה מוצא את הטיוטה בגיליון');
+  ok(S26.call(U, 'apiDiscard', [null, null, 'fnever000001']).row === null, 'ביטול של טיוטה שלא הגיעה לגיליון — בלי שגיאה');
+  throws(() => S26.call('other@gmail.com', 'apiDiscard', [null, null, id]), /רק טיוטה שהזנת/, 'ביטול לפי מזהה: רק מי שהזין');
+}
+
+section('3.26: בדיקת נתונים לפני כתיבה');
+{
+  const T27 = build({ obs: 5, edge: false });
+  const S27 = new Server(T27.wb, [MAIN, WEBGS]);
+  const m27 = T27.wb.getSheetByName('ניטור תצפיות');
+  const g = S27.call(ADMIN, 'apiInit'), nm = T27.roster[2].name;
+  S27.call(ADMIN, 'apiSave', [{ f: { mashakit: nm, date: '2026-09-01' } }]);
+  m27.writes = 0;
+  const bad = (f, re, msg) => throws(() => S27.call(ADMIN, 'apiSave', [{ f: Object.assign({ mashakit: nm, date: g.today }, f) }]), re, msg);
+  bad({ date: '2026-02-31' }, /תאריך/, '31/02 נדחה, ולא הופך ל-3/3');
+  bad({ date: '1999-05-05' }, /לא הגיוני/, 'שנת 1999 נדחית');
+  bad({ date: '2099-05-05' }, /לא הגיוני/, 'שנת 2099 נדחית');
+  bad({ scores: [7, 1, 1, 1, 1, 1] }, /ציון לא תקין/, 'ציון 7 נדחה');
+  bad({ scores: [3.5, 1, 1, 1, 1, 1] }, /ציון לא תקין/, 'ציון 3.5 נדחה');
+  bad({ shift: 'שיפט שלא קיים' }, /לא נמצא ברשימה/, 'שיפט שלא ברשימה נדחה');
+  bad({ feedback: 'אולי' }, /לא נמצא ברשימה/, 'מצב משוב לא מוכר נדחה');
+  bad({ keep: 'א'.repeat(20001) }, /נקודות לשימור.*ארוך מדי/, 'טקסט ארוך מהתא נדחה עם שם השדה');
+  bad({ school: 'א'.repeat(301) }, /בית ספר.*ארוך מדי/, 'גם שדה קצר');
+  ok(m27.writes === 0, 'כל הבדיקות לפני הכתיבה: לא נכתב אף תא');
+  ok(S27.call(ADMIN, 'apiSave', [{ f: { mashakit: nm, date: g.today, role: 'תפקיד חדש', observer: 'שם חדש', lesson: 'שיעור מחוץ לרשימה', keep: 'א'.repeat(20000) } }]).ok, 'תפקיד, שם ושיעור חדשים עדיין מותרים');
+  // ערך ישן שכבר כתוב בגיליון
+  const o = g.obs[0];
+  const head = m27.getRange(4, 1, 1, m27.getLastColumn()).getValues()[0];
+  m27.getRange(o.r, head.indexOf('שם השיפט') + 1).setValue('שיפט ישן');
+  T27.wb.cache = {};
+  ok(S27.call(ADMIN, 'apiSave', [{ row: o.r, fp: o.m + '|' + o.d, f: { mashakit: o.m, date: o.d, shift: 'שיפט ישן', keep: 'x' } }]).obs.sh === 'שיפט ישן', 'ערך ישן שכבר כתוב בתצפית לא חוסם עריכה');
+}
+
+section('3.26: סל מחזור');
+{
+  const T28 = build({ obs: 10, edge: false });
+  const S28 = new Server(T28.wb, [MAIN, WEBGS]);
+  const m28 = T28.wb.getSheetByName('ניטור תצפיות'), U = 'someone@gmail.com';
+  const g = S28.call(ADMIN, 'apiInit');
+  ok(S28.call(ADMIN, 'apiTrash').length === 0, 'בהתחלה הסל ריק');
+  const f = { mashakit: T28.roster[4].name, rashut: T28.roster[4].rashut, date: g.today, school: 'בית ספר א', klass: '7/2', shift: g.lists.shifts[1], lesson: '=1+1', role: 'מ"מ', observer: 'צופה', scores: [4, 4, 3, 5, 4, 4],
+    keep: 'ב'.repeat(19990), improve: 'ג'.repeat(19990), personal: 'ד'.repeat(19990), goals: 'יעד', fbDate: g.today, feedback: 'כן', quotes: [{ t: 'ציטוט', s: true }], details: ['=a', "'b", '', '-', 'ה', 'ו'] };
+  const sv = S28.call(U, 'apiSave', [{ id: 'fbin00000001', finish: true, f }]);
+  const full = S28.call(ADMIN, 'apiObservation', [sv.obs.r]), fp = sv.obs.m + '|' + sv.obs.d;
+  // גיבוי שנכשל עוצר את המחיקה
+  S28.call(ADMIN, 'apiDelete', [g.obs[0].r, g.obs[0].m + '|' + g.obs[0].d]);
+  const bin = T28.wb.getSheetByName('סל מחזור');
+  bin.failAt = 1;
+  throws(() => S28.call(ADMIN, 'apiDelete', [sv.obs.r, fp]), /נקטעה/, 'אם הגיבוי נכשל — לא מוחקים');
+  bin.failAt = 0;
+  ok(S28.call(ADMIN, 'apiObservation', [sv.obs.r]).x.keep === full.x.keep, 'והתצפית נשארה שלמה');
+  S28.call(ADMIN, 'apiDelete', [sv.obs.r, fp]);
+  let l = S28.call(ADMIN, 'apiTrash');
+  ok(l.length === 2 && l[0].m === sv.obs.m && l[0].d === sv.obs.d && l[0].who === ADMIN && !l[0].back, 'התצפית שנמחקה בסל, החדשה ראשונה');
+  ok(bin.cells[bin.cells.length - 1].every(c => String(c).length <= 50000), 'הגיבוי מחולק כך שאף תא לא עובר 50,000 תווים');
+  ok(S28.call(ADMIN, 'apiInit').obs.every(o => o.r !== sv.obs.r), 'והיא לא באתר');
+  throws(() => S28.call(U, 'apiTrash'), /מנהלי המערכת/, 'רק מנהל רואה את הסל');
+  throws(() => S28.call(U, 'apiTrashRestore', [l[0].id]), /מנהלי המערכת/, 'רק מנהל משחזר');
+  const back = S28.call(ADMIN, 'apiTrashRestore', [l[0].id]);
+  const again = S28.call(ADMIN, 'apiObservation', [back.row]);
+  const strip = o => { const c = JSON.parse(JSON.stringify(o)); delete c.x.v; return JSON.stringify(c); };
+  ok(back.row === sv.obs.r && strip(again) === strip(full), 'שוחזרה לאותה שורה, זהה לחלוטין למה שהיה');
+  ok(m28.formulas[back.row + ',32'] === '=SCORE' && !m28.formulas[back.row + ',16'], 'נוסחת הציון נשארה, וטקסט לא הפך לנוסחה');
+  throws(() => S28.call(ADMIN, 'apiTrashRestore', [l[0].id]), /כבר שוחזרה/, 'אי אפשר לשחזר פעמיים');
+  ok(S28.call(ADMIN, 'apiInit').obs.filter(o => o.r === back.row)[0].by === U, 'מי שהזין נשאר הבעלים');
+  // השורה נתפסה בינתיים
+  S28.call(ADMIN, 'apiDelete', [back.row, fp]);
+  const taken = S28.call(U, 'apiSave', [{ id: 'fbin00000002', f: { mashakit: T28.roster[6].name, date: g.today } }]);
+  l = S28.call(ADMIN, 'apiTrash');
+  const b2 = S28.call(ADMIN, 'apiTrashRestore', [l[0].id]);
+  ok(taken.obs.r === back.row && b2.row !== taken.obs.r && S28.call(ADMIN, 'apiObservation', [taken.obs.r]).m === taken.obs.m, 'אם השורה נתפסה — שוחזרה לשורה פנויה, בלי לדרוס');
+  S28.call(U, 'apiDiscard', [taken.obs.r, taken.obs.m + '|' + taken.obs.d]);
+  ok(S28.call(ADMIN, 'apiTrash')[0].what === 'טיוטה בוטלה', 'גם טיוטה שבוטלה נשמרת בסל');
+}
+
+section('3.26: יומן, נעילות ומטמון');
+{
+  const T29 = build({ obs: 8, edge: false });
+  const S29 = new Server(T29.wb, [MAIN, WEBGS]);
+  const log = T29.wb.getSheetByName('יומן שינויים'), U = 'someone@gmail.com';
+  const g = S29.call(ADMIN, 'apiInit');
+  const f = { mashakit: T29.roster[4].name, rashut: T29.roster[4].rashut, date: g.today, school: 'בית ספר א', klass: 'ז', shift: g.lists.shifts[0], lesson: 'שיעור', role: 'מ"מ', observer: 'צופה', scores: [4, 4, 3, 5, 4, 4], improve: 'לחדד' };
+  const n0 = log.getLastRow();
+  let sv = null;
+  for (let i = 0; i < 25; i++) sv = S29.call(U, 'apiSave', [{ id: 'flog00000001', row: sv && sv.obs.r, fp: sv && sv.obs.m + '|' + sv.obs.d, v: sv && sv.obs.x.v, f: Object.assign({}, f, { keep: 'טקסט ' + i }) }]);
+  ok(log.getLastRow() === n0 + 1, '25 שמירות אוטומטיות של טיוטה = שורה אחת ביומן');
+  sv = S29.call(U, 'apiSave', [{ id: 'flog00000001', row: sv.obs.r, fp: sv.obs.m + '|' + sv.obs.d, v: sv.obs.x.v, finish: true, f: Object.assign({}, f, { keep: 'סופי' }) }]);
+  ok(log.getLastRow() === n0 + 2 && S29.call(ADMIN, 'apiLog')[0].field === 'תצפית הוגשה', 'וההגשה נרשמת');
+  S29.call(U, 'apiSave', [{ row: sv.obs.r, fp: sv.obs.m + '|' + sv.obs.d, v: sv.obs.x.v, f: Object.assign({}, f, { keep: 'שונה אחרי הגשה' }) }]);
+  const top = S29.call(ADMIN, 'apiLog')[0];
+  ok(top.field === 'נקודות לשימור' && top.oldV === 'סופי', 'כל שינוי אחרי ההגשה נרשם');
+  // ארכיון
+  for (let i = 0; i < 2300; i++) log.cells.splice(1, 0, [new Date(), 'ישן ' + i, 'ניטור תצפיות', 'A1', 5, 'שדה', '=x', 'b']);
+  log.maxRows = Math.max(log.maxRows, log.cells.length);
+  const total = log.getLastRow() - 1;
+  const row1 = S29.call(ADMIN, 'apiLog')[0];
+  S29.call(ADMIN, 'apiSetFeedback', [sv.obs.r, sv.obs.m + '|' + sv.obs.d, 'בהמשך']);
+  const arc = T29.wb.getSheetByName('יומן שינויים - ארכיון');
+  ok(arc && log.getLastRow() - 1 === 2000 && (arc.getLastRow() - 1) + 2000 === total + 1, 'הרשומות הישנות עברו לארכיון, ואף אחת לא נמחקה');
+  ok(Object.keys(arc.formulas).length === 0, 'בארכיון אין נוסחאות');
+  throws(() => S29.call(ADMIN, 'apiRestore', [500, row1.t + '|' + row1.cell + '|' + row1.field]), /היומן התעדכן/, 'שחזור לפי מספר שורה ישן ביומן נעצר');
+
+  // הרשאה וקריאה בתוך הנעילה: כל פונקציית כתיבה עוברת דרך wWrite_ או נועלת בעצמה
+  const src = require('fs').readFileSync(WEBGS, 'utf8');
+  ['apiSave', 'apiSetFeedback', 'apiSaveTalk', 'apiReportSet', 'apiBestDelete', 'apiUserSave', 'apiUserDelete', 'apiRestore', 'apiTrashRestore', 'wClearObs_'].forEach(fn => {
+    const i = src.indexOf('\nfunction ' + fn + '('), b = src.slice(i, src.indexOf('\n}\n', i)), k = b.indexOf('wWrite_(');
+    ok(k > 0 && !/getRange|wReadRow_/.test(b.slice(0, k)), fn + ': הקריאה מהגיליון רק בתוך הנעילה');
+  });
+  const best = S29.call(U, 'apiBestAdd', [sv.obs.r, sv.obs.m + '|' + sv.obs.d, 'פתיחה עם חידה שמעוררת סקרנות', '']);
+  throws(() => S29.call(ADMIN, 'apiBestDelete', [best[0].id, 'טקסט של שיטה אחרת']), /התעדכנה/, 'מחיקה מהספרייה רק אם זו אותה שיטה');
+  S29.call(ADMIN, 'apiSaveTalk', [sv.obs.r, sv.obs.m + '|' + sv.obs.d, '=יעד שנראה כמו נוסחה', false]);
+  ok(S29.call(ADMIN, 'apiObservation', [sv.obs.r]).x.goals === '=יעד שנראה כמו נוסחה', 'יעד שמתחיל ב-= נשמר כטקסט');
+
+  // מטמון: אותיות עבריות נספרות כשני בתים, וקובץ גדול עדיין נכנס
+  const T30 = build({ obs: 360, edge: false });
+  const S30 = new Server(T30.wb, [MAIN, WEBGS]);
+  const m30 = T30.wb.getSheetByName('ניטור תצפיות'), h30 = m30.getRange(4, 1, 1, m30.getLastColumn()).getValues()[0];
+  for (let r = 5; r < 360; r++) m30.getRange(r, h30.indexOf('בית ספר') + 1).setValue('ש'.repeat(250));
+  const a30 = S30.call(ADMIN, 'apiInit');
+  const keys = Object.keys(T30.wb.cache).filter(k => /^W2_OBS_/.test(k));
+  ok(keys.length > 2 && keys.every(k => Buffer.byteLength(T30.wb.cache[k]) <= 100000), 'גם הרבה תצפיות בעברית נכנסות למטמון, כל חלק מתחת ל-100KB');
+  ok(!a30.cfg.cacheErr && S30.call(U, 'apiInit').cfg.cacheErr === '', 'אין תקלת מטמון');
 }
 
 section('מהירות: מטמון ארוך, ובדיקה בדרייב פעם בדקה');

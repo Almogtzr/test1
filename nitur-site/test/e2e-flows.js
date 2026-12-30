@@ -240,7 +240,7 @@ async function rateAll(p, vals) {
   ok(/חיבור מיומנויות/.test(logTxt) && /תצפית חדשה/.test(logTxt) && /הועבר משוב/.test(logTxt), 'יומן השינויים מציג עריכה, יצירה ומשוב');
   await p.evaluate(r => go('obs', { r }), draftRow); await settle(p);
   await p.click('[data-act="delObs"]');
-  ok(/אי אפשר לשחזר/.test(await txt(p, '.dlg')), 'מחיקה מבקשת אישור');
+  ok(/לשחזר אותה מסל המחזור/.test(await txt(p, '.dlg')), 'מחיקה מבקשת אישור');
   await p.click('.dlg [data-act="dlgClose"]');
   ok(main.getRange(draftRow, 3).getValue() === ro2.name, 'ביטול — לא נמחק');
   await p.click('[data-act="delObs"]'); await p.click('.dlg [data-act="dlgOk"]'); await settle(p);
@@ -1063,7 +1063,7 @@ async function rateAll(p, vals) {
     await p.tap('.savebar [data-act="fCancel"]'); await settle(p);
     ok(await p.isVisible('.dlg [data-act="fKeepExit"]') && await p.isVisible('.dlg [data-act="fDiscard"]'), 'ביטול: אפשר לשמור כטיוטה ולצאת, או למחוק');
     await p.tap('.dlg [data-act="fDiscard"]'); await settle(p);
-    ok(/אי אפשר יהיה לשחזר/.test(await txt(p, '.dlg')), 'מחיקה מבקשת אישור נוסף');
+    ok(/יימחק/.test(await txt(p, '.dlg')), 'מחיקה מבקשת אישור נוסף');
     await p.tap('.dlg [data-act="dlgOk"]'); await settle(p); await p.waitForTimeout(200);
     ok(await p.evaluate(r => ST.view === 'home' && !X.byRow[r], row) && S41.call('almogt@cyber.org.il', 'apiInit').obs.every(o => o.r !== row), 'הטיוטה נמחקה מהמסך ומהגיליון');
     ok(!(await p.isVisible('.resume')) && await p.evaluate(() => !localStorage.getItem(DRAFT_KEY)), 'ואין יותר "תצפית באמצע"');

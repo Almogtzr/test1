@@ -75,6 +75,11 @@ module.exports = (async () => {
   const cur = (files.find(f => f.name === 'WebApp') || {}).source || '';
   const curV = (cur.match(/VERSION:\s*'([^']+)'/) || [])[1] || '?';
   const curUi = (files.find(f => f.name === 'WebAppUI') || {}).source || '';
+  // קוד הגיליון מודבק ידנית ולא מתעדכן מכאן. רק מדווחים אם הוא זהה לזה שבמאגר
+  const norm = t => String(t || '').replace(/\r/g, '').split('\n').map(l => l.trimEnd()).join('\n').trim();
+  const sheet = files.find(f => f.type === 'SERVER_JS' && f.name !== 'WebApp' && /function onEditInstalled\b/.test(f.source || ''));
+  const mine = fs.readFileSync(path.join(ROOT, 'gas/SheetCode.gs'), 'utf8');
+  console.log('קוד הגיליון: ' + (!sheet ? 'לא נמצא בפרויקט' : norm(sheet.source) === norm(mine) ? 'זהה למאגר' : 'שונה מהמאגר (' + norm(sheet.source).split('\n').length + ' שורות, במאגר ' + norm(mine).split('\n').length + ')'));
   if (cur === web && curUi === ui) { console.log('✓ באתר כבר רצה גרסה ' + v1 + ', אין מה לעדכן.'); return; }
 
   [['WebApp', 'SERVER_JS', web], ['WebAppUI', 'HTML', ui]].forEach(([name, type, source]) => {

@@ -418,13 +418,13 @@ ACT.fbSet = function (el) {
 };
 ACT.delObs = function (el) {
   var o = X.byRow[el.dataset.r]; if (!o) return;
-  confirmBox({ title: 'מחיקת תצפית', text: 'למחוק את התצפית על ' + o.m + ' מתאריך ' + fmtD(o.d) + '?\nאי אפשר לשחזר אותה אחרי המחיקה.', ok: 'מחק תצפית', danger: true })
+  confirmBox({ title: 'מחיקת תצפית', text: 'למחוק את התצפית על ' + o.m + ' מתאריך ' + fmtD(o.d) + '?\nאפשר יהיה לשחזר אותה מסל המחזור (טיפול ← סל מחזור).', ok: 'מחק תצפית', danger: true })
     .then(function (yes) {
       if (!yes) return;
       call('apiDelete', o.r, fpOf(o)).then(function () {
         D.obs = D.obs.filter(function (x) { return x.r !== o.r; });
         delete DETAIL[o.r];
-        recompute(); go('list'); toast('התצפית נמחקה');
+        ST.trash = null; recompute(); go('list'); toast('התצפית נמחקה');
       }).catch(fail);
     });
 };

@@ -4,7 +4,7 @@
 VIEWS.care = function () {
   var crit = X.alerts.filter(function (a) { return a.sev === 1; }).length, q = quality();
   var T = [['alerts', 'התראות', crit || ''], ['reco', 'את מי לצפות'], ['risk', 'בסיכון'], ['quality', 'בקרת נתונים', q.total || '']];
-  if (D.user.isAdmin) T.push(['log', 'יומן שינויים']);
+  if (D.user.isAdmin) T.push(['log', 'יומן שינויים'], ['trash', 'סל מחזור']);
   if (!T.some(function (t) { return t[0] === ST.tab.care; })) ST.tab.care = 'alerts';
   return ph('טיפול', 'מה דורש פעולה עכשיו, לפי סדר דחיפות.') + tabs('care', T) + CARE[ST.tab.care]();
 };
@@ -137,6 +137,40 @@ CARE.log = function () {
       { k: 'lr', t: '', f: function (r) { return r.undo ? '<button type="button" class="btn sm" data-act="logUndo" data-lr="' + r.lr + '" title="החזר את התא לערך הקודם">שחזר</button>' : ''; } }
     ], ST.log, { empty: 'היומן ריק', row: function (r) { return X.byRow[r.row] ? 'data-act="go" data-v="obs" data-r="' + esc(r.row) + '" tabindex="0"' : ''; } }) + '</div>';
 };
+/* סל מחזור: כל תצפית שנמחקה, עם שחזור (מנהל בלבד) */
+CARE.trash = function () {
+  if (!ST.trash) {
+    ST.trash = 'loading';
+    call('apiTrash').then(function (rows) { ST.trash = { rows: rows }; if (ST.view === 'care') render(); })
+      .catch(function (e) { ST.trash = { err: cleanErr(e) }; if (ST.view === 'care') render(); });
+  }
+  if (ST.trash === 'loading') return '<div class="sheet">' + skel('list', 'טוען את סל המחזור…') + '</div>';
+  if (ST.trash.err) return '<div class="sheet"><div class="empty"><b>סל המחזור לא נטען</b>' + esc(ST.trash.err) + '</div></div>';
+  return '<div class="bar no-print"><button type="button" class="btn sm" data-act="trashReload">' + ic('refresh') + 'טען מחדש</button><span class="cnt">כל תצפית שנמחקת נשמרת כאן</span></div>' +
+    '<div class="sheet">' + table('trash', [
+      { k: 'm', t: 'מש"קית', f: function (r) { return '<b>' + esc(r.m || '(בלי שם)') + '</b>'; } },
+      { k: 'id', t: 'שחזור', f: function (r) { return r.back ? '<span class="chip plain">שוחזרה ' + esc(r.back) + '</span>' : '<button type="button" class="btn sm" data-act="trashBack" data-id="' + esc(r.id) + '">שחזר</button>'; } },
+      { k: 'd', t: 'תאריך התצפית', f: function (r) { return '<span class="num">' + fmtD(r.d) + '</span>'; } },
+      { k: 'ob', t: 'מתצפת' },
+      { k: 'what', t: 'מה קרה' },
+      { k: 't', t: 'נמחק', f: function (r) { return '<span class="num">' + esc(r.t) + '</span>'; } },
+      { k: 'who', t: 'מי מחק' }
+    ], ST.trash.rows, { empty: 'סל המחזור ריק' }) + '</div>';
+};
+ACT.trashReload = function () { ST.trash = null; render(); };
+ACT.trashBack = function (el) {
+  var r = ((ST.trash || {}).rows || []).filter(function (x) { return x.id === el.dataset.id; })[0];
+  if (!r) return;
+  confirmBox({ title: 'שחזור תצפית', text: 'להחזיר לגיליון את התצפית על ' + r.m + ' מתאריך ' + fmtD(r.d) + ', עם כל מה שהיה כתוב בה?', ok: 'שחזר' })
+    .then(function (y) {
+      if (!y) return;
+      call('apiTrashRestore', r.id).then(function () {
+        toast('התצפית שוחזרה');
+        ST.trash = null; ST.log = null;
+        return reloadData(true);
+      }).catch(fail);
+    });
+};
 ACT.logReload = function () { ST.log = null; render(); };
 
 ACT.logUndo = function (el, ev) {
@@ -146,7 +180,7 @@ ACT.logUndo = function (el, ev) {
   confirmBox({ title: 'שחזור שינוי', text: 'להחזיר את "' + r.field + '" בשורה ' + r.row + ' מ-"' + r.newV + '" ל-"' + r.oldV + '"?', ok: 'שחזר' })
     .then(function (y) {
       if (!y) return;
-      call('apiRestore', r.lr).then(function () {
+      call('apiRestore', r.lr, r.t + '|' + r.cell + '|' + r.field).then(function () {
         toast('השינוי שוחזר');
         ST.log = null;
         return reloadData(true);
