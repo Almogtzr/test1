@@ -1420,7 +1420,7 @@ var ST = {
 };
 var ACT = {}, VIEWS = {}, CH = {}, INP = {};
 /* גרסת הממשק — חייבת להיות זהה ל-WEB.VERSION בשרת. BUILD נכתב בזמן הבנייה. */
-var UI_VERSION = '3.28', BUILD = '2026-12-31 (9fbac95)';
+var UI_VERSION = '3.29', BUILD = '2026-12-31 (b966e2a)';
 
 function $(s, el) { return (el || document).querySelector(s); }
 function $$(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }
@@ -2052,15 +2052,6 @@ function mashStats(name) {
     cls: level >= 5 ? 'red' : (level >= 3 ? 'orange' : 'yellow')
   } : null;
 
-  /* המלצה — כמו "המלצות למנה"ד" */
-  var gap = cfg.target - st.semN, pri = 0, why = '';
-  if (!last) { pri = 1; why = 'מעולם לא נצפתה — אין עליה שום מידע. זו התצפית שתיתן הכי הרבה ערך.'; }
-  else if (gap > 0 && st.lastScore !== null && st.lastScore < cfg.low) {
-    pri = 2; why = 'הציון האחרון ' + f1(st.lastScore) + ' מתחת לסף, וחסרות ' + gap + ' תצפיות להשלמת היעד. צריכה ליווי צמוד.';
-  } else if (gap > 0) { pri = 3; why = 'חסרות ' + gap + ' תצפיות מתוך ' + cfg.target + ' ב' + X.sem + '.'; }
-  else if (st.age !== null && st.age > cfg.staleDays) { pri = 4; why = 'עמדה ביעד, אבל עברו ' + st.age + ' ימים מהתצפית האחרונה. רענון.'; }
-  st.reco = pri ? { pri: pri, why: why, gap: Math.max(gap, 0), label: ['דחוף', 'גבוה', 'רגיל', 'רענון'][pri - 1], cls: ['red', 'orange', 'plain', 'blue'][pri - 1] } : null;
-
   st.status = !last ? 'never' : (st.risk && st.risk.level >= 3 ? 'risk' : (st.semN < cfg.target ? 'below' : 'ok'));
   return st;
 }
@@ -2119,7 +2110,6 @@ function recompute() {
   X.seenUni = X.universe.filter(function (n) { return X.ms[n].total > 0; }).length;
 
   X.alerts = buildAlerts();
-  X.reco = buildReco();
   X.risk = Object.keys(X.byMash).map(function (n) { return X.ms[n]; })
     .filter(function (s) { return s.risk && !person(s.n).gone; })
     .sort(function (a, b) { return (b.risk.level - a.risk.level) || ((a.lastScore === null ? 999 : a.lastScore) - (b.lastScore === null ? 999 : b.lastScore)); });
@@ -2154,24 +2144,8 @@ function buildAlerts() {
       o: { r: null, ra: p.ra.join(' / '), ob: '', d: NEW[n], s: null, t: 0 }, info: 'נכנסה לקובץ השיוך ב-' + fmtD(NEW[n]),
       todo: 'לתאם תצפית קליטה' });
   });
-  out.sort(function (a, b) { return (a.sev - b.sev) || (a.o.t - b.o.t); });
-  return out;
-}
-
-/* ---------- המלצות ---------- */
-function buildReco() {
-  var out = [];
-  X.universe.forEach(function (n) {
-    var st = X.ms[n];
-    if (st.reco) out.push(st);
-  });
-  out.sort(function (a, b) {
-    if (a.reco.pri !== b.reco.pri) return a.reco.pri - b.reco.pri;
-    var x = a.lastScore, y = b.lastScore;
-    if (x === null && y === null) return a.n.localeCompare(b.n, 'he');
-    if (x === null) return -1; if (y === null) return 1;
-    return x - y;
-  });
+  var KO = { low2: 0, 'new': 1, fb: 2 };
+  out.sort(function (a, b) { return (a.sev - b.sev) || (KO[a.kind] - KO[b.kind]) || (a.o.t - b.o.t); });
   return out;
 }
 
@@ -2670,12 +2644,12 @@ VIEWS.home = function () {
 
   // מה דורש תשומת לב
   var crit = X.alerts.filter(function (a) { return a.sev === 1; });
-  var dr = X.drafts;
+  var dr = X.drafts, W = whoNext().list, urg = W.filter(function (r) { return r.pr === 1; }).length;
   h += '<h2 class="sec-t">מה דורש תשומת לב</h2><div class="acts">' +
     actCard('crit', 'red', 'care', crit.length, 'קריטי לטיפול',
       crit.length ? esc(crit[0].m) + ': ' + esc(crit[0].title) : 'אין כרגע התראות קריטיות', 'data-act="careTab" data-t="alerts"') +
-    actCard('reco', 'cyan', 'people', X.reco.length, 'את מי לצפות',
-      X.reco.length ? 'ראשונה בתור: ' + esc(X.reco[0].n) : 'כולן נצפו לאחרונה', 'data-act="careTab" data-t="reco"') +
+    actCard('reco', 'cyan', 'people', W.length, 'את מי לצפות',
+      W.length ? (urg ? urg + ' בעדיפות דחופה. ' : '') + 'ראשונה בתור: ' + esc(W[0].n) : 'כולן נצפו לאחרונה', 'data-act="careTab" data-t="reco"') +
     actCard('drafts', 'yellow', 'list', dr.length, 'טיוטות שלא הסתיימו',
       dr.length ? 'עד הסיום דוח המשוב לא מופק' : 'כל התצפיות שלך הסתיימו',
       dr.length === 1 ? 'data-act="editObs" data-r="' + dr[0].r + '"' : 'data-act="listFilter" data-st="draft"') +
@@ -2798,12 +2772,6 @@ function alertLi(a) {
   return '<button type="button" class="li" data-act="go" ' + (a.o.r ? 'data-v="obs" data-r="' + a.o.r + '"' : 'data-v="card" data-n="' + esc(a.m) + '"') + '>' +
     '<span class="t">' + esc(a.m) + '</span><span class="e"><span class="chip ' + (a.sev === 1 ? 'red' : 'orange') + '">' + (a.sev === 1 ? 'קריטי' : 'לטיפול') + '</span></span>' +
     '<span class="m"><span>' + esc(a.title) + '</span>' + (a.info ? '<span>' + esc(a.info) + '</span>' : '') + '</span></button>';
-}
-function recoLi(st) {
-  var p = person(st.n);
-  return '<button type="button" class="li" data-act="go" data-v="card" data-n="' + esc(st.n) + '">' +
-    '<span class="t">' + esc(st.n) + '</span><span class="e"><span class="chip ' + st.reco.cls + '">' + st.reco.label + '</span></span>' +
-    '<span class="m"><span>' + esc(p.ra.join(' / ') || '—') + '</span><span>' + (st.last ? 'נצפתה ' + ago(st.last.d) : 'טרם נצפתה') + '</span></span></button>';
 }
 ACT.newObs = function () { go('form', {}); };
 ACT.editObs = function (el) { go('form', { r: el.dataset.r }); };
@@ -4562,7 +4530,7 @@ VIEWS.card = function () {
   var st = X.ms[name] || (X.people[name] ? mashStats(name) : null);
   var back = '<button type="button" class="back no-print" data-act="go" data-v="mash">' + ic('back') + 'לכל המש"קיות</button>';
   if (!st) return back + '<div class="sheet"><div class="empty"><b>לא נמצאה מש"קית בשם הזה</b>ייתכן שאינה בתחום ההרשאה שלך.</div></div>';
-  var p = person(name), list = st.list;
+  var p = person(name), list = st.list, rec = whoNext().list.filter(function (r) { return r.n === name; })[0];
 
   var h = back + '<div class="ph"><div><h1 class="name">' + esc(name) + '</h1><div class="sub" style="margin-top:4px">' +
     esc(p.ra.join(' / ') || 'רשות לא ידועה') + (p.mc ? ' · מחזור ' + esc(p.mc) : '') + '</div></div>' +
@@ -4584,8 +4552,8 @@ VIEWS.card = function () {
   if (!p.gone && st.risk && st.risk.level >= 3) {
     h += '<div class="callout ' + (st.risk.level >= 5 ? 'bad' : 'warn') + '"><div class="x"><b>סיכון ' + esc(st.risk.label) + '</b><ul class="reasons">' +
       st.risk.reasons.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('') + '</ul></div></div>';
-  } else if (st.reco && !p.gone) {
-    h += '<div class="callout"><div class="x"><b>כדאי לצפות בה</b><br>' + esc(st.reco.why) + '</div></div>';
+  } else if (rec) {
+    h += '<div class="callout"><div class="x"><b>כדאי לצפות בה</b> ' + whoChip(rec) + '<br>' + esc(rec.why.join('. ')) + '.</div></div>';
   }
 
   var info = '<div class="sheet"><div class="hd"><h2>שיוך</h2></div><div class="bd"><dl class="kv">' +
@@ -5577,14 +5545,16 @@ VIEWS.care = function () {
   if (!T.some(function (t) { return t[0] === ST.tab.care; })) ST.tab.care = 'alerts';
   return ph('טיפול', 'מה דורש פעולה עכשיו, לפי סדר דחיפות.') + tabs('care', T) + CARE[ST.tab.care]();
 };
-var CARE = {};
+var CARE = {}, TOP5 = 5;
+ACT.alAll = function () { ST.alAll = !ST.alAll; render(); };
 
 CARE.alerts = function () {
-  var rows = X.alerts;
+  var all = X.alerts, top = all.length > TOP5 && !ST.alAll, rows = top ? all.slice(0, TOP5) : all;
+  var head = all.length > TOP5 ? '<div class="bar no-print"><h2 class="sec-t" style="margin:0">' + (top ? 'חמש הדחופות ביותר' : 'כל ההתראות') + '</h2><button type="button" class="btn sm" data-act="alAll">' + (top ? 'הצג את כל ' + all.length : 'רק חמש הדחופות') + '</button></div>' : '';
   if (!rows.length) return '<div class="sheet"><div class="empty"><b>אין התראות פתוחות</b>אין ציונים נמוכים ברצף, וכל המשובים הועברו בזמן.</div></div>';
   var note = '<p class="sub" style="max-width:75ch">קריטי = ציון מתחת ל-' + D.cfg.low + ' בשתי תצפיות רצופות, או משוב שלא הועבר יותר משלושה שבועות. לטיפול = משוב שלא הועבר יותר מ-' + D.cfg.feedbackDays + ' ימים. מש"קית חדשה בקובץ השיוך: לטיפול אחרי שבוע בלי תצפית, קריטי אחרי 3 שבועות.</p>';
-  if (!isWide()) return '<div class="sheet"><div class="list">' + rows.map(alertLi).join('') + '</div></div>' + note;
-  return '<div class="sheet">' + table('alerts', [
+  if (!isWide()) return head + '<div class="sheet"><div class="list">' + rows.map(alertLi).join('') + '</div></div>' + note;
+  return head + '<div class="sheet">' + table('alerts', [
     { k: 'sev', t: 'דחיפות', f: function (a) { return '<span class="chip ' + (a.sev === 1 ? 'red' : 'orange') + '">' + (a.sev === 1 ? 'קריטי' : 'לטיפול') + '</span>'; } },
     { k: 'title', t: 'מה קרה' },
     { k: 'm', t: 'מש"קית', f: function (a) { return '<b>' + esc(a.m) + '</b>'; } },
@@ -5605,27 +5575,30 @@ ACT.rowObs = function (el, ev) {
   else go('obs', { r: el.dataset.r });
 };
 
+/* אותה רשימה ואותו סדר כמו בדוח "במי לצפות" (whoNext), כולל אותה עדיפות */
 CARE.reco = function () {
-  var cfg = D.cfg, F = ST.reco;
-  var whoList = heSort(uniq([].concat.apply([], X.reco.map(function (s) { return person(s.n).mn; }))));
-  var rows = X.reco.filter(function (s) { return !F.who || person(s.n).mn.indexOf(F.who) !== -1; });
   if (!X.universe.length) return '<div class="sheet"><div class="empty"><b>אין רשימת מש"קיות באחריותך</b>ההמלצות נגזרות מטבלת השיוך. כשיוגדר לך תפקיד עם מש"קיות, הן יופיעו כאן.</div></div>';
-  if (!X.reco.length) return '<div class="sheet"><div class="empty"><b>כולן נצפו ועומדות ביעד</b>אין כרגע מש"קית שדורשת תצפית.</div></div>';
+  var cfg = D.cfg, F = ST.reco, W = whoNext().list;
+  if (!W.length) return '<div class="sheet"><div class="empty"><b>כולן נצפו ועומדות ביעד</b>אין כרגע מש"קית שדורשת תצפית.</div></div>';
+  var whoList = heSort(uniq([].concat.apply([], W.map(function (r) { return person(r.n).mn; }))));
+  var rows = W.filter(function (r) { return !F.who || person(r.n).mn.indexOf(F.who) !== -1; });
+  var go_ = function (r) { return 'data-act="go" data-v="card" data-n="' + esc(r.n) + '"'; };
   var h = '<div class="bar no-print">' + (whoList.length > 1 ? sel('recoWho', F.who, 'כל המנה"דים', whoList) : '') +
-    '<span class="cnt">' + rows.length + ' מש"קיות · יעד: ' + cfg.target + ' תצפיות לכל מש"קית ב' + esc(X.sem) + '</span></div>';
-  if (!isWide()) return h + '<div class="sheet"><div class="list">' + rows.map(recoLi).join('') + '</div></div>';
+    '<span class="cnt">' + rows.length + ' מש"קיות, לפי סדר ההמלצה</span><button type="button" class="btn sm" data-act="whoRep">לדוח המלא</button></div>';
+  if (!isWide()) return h + '<div class="sheet"><div class="list">' + rows.map(function (r) {
+    return '<button type="button" class="li who-li pr' + r.pr + '" ' + go_(r) + '><span class="t">' + r.i + '. ' + esc(r.n) + '</span><span class="e">' + whoChip(r) + '</span><span class="m"><span>' + esc(r.ra) + '</span><span>' + esc(r.why.slice(0, 2).join('. ')) + '</span></span></button>';
+  }).join('') + '</div></div>';
   return h + '<div class="sheet">' + table('reco', [
-    { k: 'pri', t: 'עדיפות', v: function (s) { return s.reco.pri; }, f: function (s) { return '<span class="chip ' + s.reco.cls + '">' + s.reco.label + '</span>'; } },
-    { k: 'n', t: 'מש"קית', f: function (s) { return '<b>' + esc(s.n) + '</b>'; } },
-    { k: 'ra', t: 'רשות', v: function (s) { return person(s.n).ra.join(' '); }, f: function (s) { return esc(person(s.n).ra.join(' / ') || '—'); } },
-    { k: 'mn', t: 'מנה"ד', v: function (s) { return person(s.n).mn.join(' '); }, f: function (s) { return esc(person(s.n).mn.join(' / ') || '—'); } },
-    { k: 'mf', t: 'מפקדת', v: function (s) { return person(s.n).mf.join(' '); }, f: function (s) { return esc(person(s.n).mf.join(' / ') || '—'); } },
-    { k: 'semN', t: 'בסמסטר', n: 1, f: function (s) { return s.semN + ' מתוך ' + cfg.target; } },
-    { k: 'lastScore', t: 'ציון אחרון', n: 1, f: function (s) { return scHtml(s.lastScore); } },
-    { k: 'age', t: 'נצפתה לאחרונה', f: function (s) { return s.last ? esc(ago(s.last.d)) : '<span class="muted">אף פעם</span>'; } },
-    { k: 'why', t: 'למה דווקא היא', c: 'w', v: function (s) { return s.reco.why; }, f: function (s) { return esc(s.reco.why); } }
-  ], rows, { row: function (s) { return 'data-act="go" data-v="card" data-n="' + esc(s.n) + '" tabindex="0"'; } }) + '</div>';
+    { k: 'i', t: 'סדר', n: 1 }, { k: 'pr', t: 'עדיפות', f: whoChip },
+    { k: 'n', t: 'מש"קית', f: function (r) { return '<b>' + esc(r.n) + '</b>'; } },
+    { k: 'ra', t: 'רשות' }, { k: 'mn', t: 'מנה"ד' },
+    { k: 'semN', t: 'בסמסטר', n: 1, v: function (r) { return r.st.semN; }, f: function (r) { return r.st.semN + ' מתוך ' + cfg.target; } },
+    { k: 's', t: 'ציון אחרון', n: 1, v: function (r) { return r.st.lastScore; }, f: function (r) { return scHtml(r.st.lastScore); } },
+    { k: 'age', t: 'נצפתה לאחרונה', v: function (r) { return r.st.last ? r.st.age : 99999; }, f: function (r) { return r.st.last ? esc(ago(r.st.last.d)) : '<span class="muted">אף פעם</span>'; } },
+    { k: 'why', t: 'למה דווקא היא', c: 'w', v: function (r) { return r.why.join('. '); }, f: function (r) { return esc(r.why.join('. ')); } }
+  ], rows, { row: function (r) { return go_(r) + ' data-pr="' + r.pr + '" tabindex="0"'; } }) + '</div>';
 };
+ACT.whoRep = function () { ST.tab.rep = 'who'; go('rep'); };
 CH.recoWho = function (el) { ST.reco.who = el.value; render(); };
 
 CARE.risk = function () {
@@ -7547,7 +7520,8 @@ function afterRender() {
   if (typeof rdSync === 'function') rdSync();
   if (ST.view !== 'form') document.body.classList.remove('fslim');
   if (!X) return;
-  var crit = X.alerts.filter(function (a) { return a.sev === 1; }).length;
+  // בתפריט: למנהל הכל, ולכל אחד אחר רק משובים שהוא עצמו צריך לסמן
+  var crit = X.alerts.filter(function (a) { return a.sev === 1 && (D.user.isAdmin || (a.kind === 'fb' && isMine(a.o))); }).length;
   ['#railN', '#tabN'].forEach(function (id) {
     var el = $(id); if (!el) return;
     el.hidden = !crit; el.textContent = crit || '';

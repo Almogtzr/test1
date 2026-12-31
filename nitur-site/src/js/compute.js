@@ -118,15 +118,6 @@ function mashStats(name) {
     cls: level >= 5 ? 'red' : (level >= 3 ? 'orange' : 'yellow')
   } : null;
 
-  /* המלצה — כמו "המלצות למנה"ד" */
-  var gap = cfg.target - st.semN, pri = 0, why = '';
-  if (!last) { pri = 1; why = 'מעולם לא נצפתה — אין עליה שום מידע. זו התצפית שתיתן הכי הרבה ערך.'; }
-  else if (gap > 0 && st.lastScore !== null && st.lastScore < cfg.low) {
-    pri = 2; why = 'הציון האחרון ' + f1(st.lastScore) + ' מתחת לסף, וחסרות ' + gap + ' תצפיות להשלמת היעד. צריכה ליווי צמוד.';
-  } else if (gap > 0) { pri = 3; why = 'חסרות ' + gap + ' תצפיות מתוך ' + cfg.target + ' ב' + X.sem + '.'; }
-  else if (st.age !== null && st.age > cfg.staleDays) { pri = 4; why = 'עמדה ביעד, אבל עברו ' + st.age + ' ימים מהתצפית האחרונה. רענון.'; }
-  st.reco = pri ? { pri: pri, why: why, gap: Math.max(gap, 0), label: ['דחוף', 'גבוה', 'רגיל', 'רענון'][pri - 1], cls: ['red', 'orange', 'plain', 'blue'][pri - 1] } : null;
-
   st.status = !last ? 'never' : (st.risk && st.risk.level >= 3 ? 'risk' : (st.semN < cfg.target ? 'below' : 'ok'));
   return st;
 }
@@ -185,7 +176,6 @@ function recompute() {
   X.seenUni = X.universe.filter(function (n) { return X.ms[n].total > 0; }).length;
 
   X.alerts = buildAlerts();
-  X.reco = buildReco();
   X.risk = Object.keys(X.byMash).map(function (n) { return X.ms[n]; })
     .filter(function (s) { return s.risk && !person(s.n).gone; })
     .sort(function (a, b) { return (b.risk.level - a.risk.level) || ((a.lastScore === null ? 999 : a.lastScore) - (b.lastScore === null ? 999 : b.lastScore)); });
@@ -220,24 +210,8 @@ function buildAlerts() {
       o: { r: null, ra: p.ra.join(' / '), ob: '', d: NEW[n], s: null, t: 0 }, info: 'נכנסה לקובץ השיוך ב-' + fmtD(NEW[n]),
       todo: 'לתאם תצפית קליטה' });
   });
-  out.sort(function (a, b) { return (a.sev - b.sev) || (a.o.t - b.o.t); });
-  return out;
-}
-
-/* ---------- המלצות ---------- */
-function buildReco() {
-  var out = [];
-  X.universe.forEach(function (n) {
-    var st = X.ms[n];
-    if (st.reco) out.push(st);
-  });
-  out.sort(function (a, b) {
-    if (a.reco.pri !== b.reco.pri) return a.reco.pri - b.reco.pri;
-    var x = a.lastScore, y = b.lastScore;
-    if (x === null && y === null) return a.n.localeCompare(b.n, 'he');
-    if (x === null) return -1; if (y === null) return 1;
-    return x - y;
-  });
+  var KO = { low2: 0, 'new': 1, fb: 2 };
+  out.sort(function (a, b) { return (a.sev - b.sev) || (KO[a.kind] - KO[b.kind]) || (a.o.t - b.o.t); });
   return out;
 }
 

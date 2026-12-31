@@ -8,14 +8,16 @@ VIEWS.care = function () {
   if (!T.some(function (t) { return t[0] === ST.tab.care; })) ST.tab.care = 'alerts';
   return ph('טיפול', 'מה דורש פעולה עכשיו, לפי סדר דחיפות.') + tabs('care', T) + CARE[ST.tab.care]();
 };
-var CARE = {};
+var CARE = {}, TOP5 = 5;
+ACT.alAll = function () { ST.alAll = !ST.alAll; render(); };
 
 CARE.alerts = function () {
-  var rows = X.alerts;
+  var all = X.alerts, top = all.length > TOP5 && !ST.alAll, rows = top ? all.slice(0, TOP5) : all;
+  var head = all.length > TOP5 ? '<div class="bar no-print"><h2 class="sec-t" style="margin:0">' + (top ? 'חמש הדחופות ביותר' : 'כל ההתראות') + '</h2><button type="button" class="btn sm" data-act="alAll">' + (top ? 'הצג את כל ' + all.length : 'רק חמש הדחופות') + '</button></div>' : '';
   if (!rows.length) return '<div class="sheet"><div class="empty"><b>אין התראות פתוחות</b>אין ציונים נמוכים ברצף, וכל המשובים הועברו בזמן.</div></div>';
   var note = '<p class="sub" style="max-width:75ch">קריטי = ציון מתחת ל-' + D.cfg.low + ' בשתי תצפיות רצופות, או משוב שלא הועבר יותר משלושה שבועות. לטיפול = משוב שלא הועבר יותר מ-' + D.cfg.feedbackDays + ' ימים. מש"קית חדשה בקובץ השיוך: לטיפול אחרי שבוע בלי תצפית, קריטי אחרי 3 שבועות.</p>';
-  if (!isWide()) return '<div class="sheet"><div class="list">' + rows.map(alertLi).join('') + '</div></div>' + note;
-  return '<div class="sheet">' + table('alerts', [
+  if (!isWide()) return head + '<div class="sheet"><div class="list">' + rows.map(alertLi).join('') + '</div></div>' + note;
+  return head + '<div class="sheet">' + table('alerts', [
     { k: 'sev', t: 'דחיפות', f: function (a) { return '<span class="chip ' + (a.sev === 1 ? 'red' : 'orange') + '">' + (a.sev === 1 ? 'קריטי' : 'לטיפול') + '</span>'; } },
     { k: 'title', t: 'מה קרה' },
     { k: 'm', t: 'מש"קית', f: function (a) { return '<b>' + esc(a.m) + '</b>'; } },
@@ -36,27 +38,30 @@ ACT.rowObs = function (el, ev) {
   else go('obs', { r: el.dataset.r });
 };
 
+/* אותה רשימה ואותו סדר כמו בדוח "במי לצפות" (whoNext), כולל אותה עדיפות */
 CARE.reco = function () {
-  var cfg = D.cfg, F = ST.reco;
-  var whoList = heSort(uniq([].concat.apply([], X.reco.map(function (s) { return person(s.n).mn; }))));
-  var rows = X.reco.filter(function (s) { return !F.who || person(s.n).mn.indexOf(F.who) !== -1; });
   if (!X.universe.length) return '<div class="sheet"><div class="empty"><b>אין רשימת מש"קיות באחריותך</b>ההמלצות נגזרות מטבלת השיוך. כשיוגדר לך תפקיד עם מש"קיות, הן יופיעו כאן.</div></div>';
-  if (!X.reco.length) return '<div class="sheet"><div class="empty"><b>כולן נצפו ועומדות ביעד</b>אין כרגע מש"קית שדורשת תצפית.</div></div>';
+  var cfg = D.cfg, F = ST.reco, W = whoNext().list;
+  if (!W.length) return '<div class="sheet"><div class="empty"><b>כולן נצפו ועומדות ביעד</b>אין כרגע מש"קית שדורשת תצפית.</div></div>';
+  var whoList = heSort(uniq([].concat.apply([], W.map(function (r) { return person(r.n).mn; }))));
+  var rows = W.filter(function (r) { return !F.who || person(r.n).mn.indexOf(F.who) !== -1; });
+  var go_ = function (r) { return 'data-act="go" data-v="card" data-n="' + esc(r.n) + '"'; };
   var h = '<div class="bar no-print">' + (whoList.length > 1 ? sel('recoWho', F.who, 'כל המנה"דים', whoList) : '') +
-    '<span class="cnt">' + rows.length + ' מש"קיות · יעד: ' + cfg.target + ' תצפיות לכל מש"קית ב' + esc(X.sem) + '</span></div>';
-  if (!isWide()) return h + '<div class="sheet"><div class="list">' + rows.map(recoLi).join('') + '</div></div>';
+    '<span class="cnt">' + rows.length + ' מש"קיות, לפי סדר ההמלצה</span><button type="button" class="btn sm" data-act="whoRep">לדוח המלא</button></div>';
+  if (!isWide()) return h + '<div class="sheet"><div class="list">' + rows.map(function (r) {
+    return '<button type="button" class="li who-li pr' + r.pr + '" ' + go_(r) + '><span class="t">' + r.i + '. ' + esc(r.n) + '</span><span class="e">' + whoChip(r) + '</span><span class="m"><span>' + esc(r.ra) + '</span><span>' + esc(r.why.slice(0, 2).join('. ')) + '</span></span></button>';
+  }).join('') + '</div></div>';
   return h + '<div class="sheet">' + table('reco', [
-    { k: 'pri', t: 'עדיפות', v: function (s) { return s.reco.pri; }, f: function (s) { return '<span class="chip ' + s.reco.cls + '">' + s.reco.label + '</span>'; } },
-    { k: 'n', t: 'מש"קית', f: function (s) { return '<b>' + esc(s.n) + '</b>'; } },
-    { k: 'ra', t: 'רשות', v: function (s) { return person(s.n).ra.join(' '); }, f: function (s) { return esc(person(s.n).ra.join(' / ') || '—'); } },
-    { k: 'mn', t: 'מנה"ד', v: function (s) { return person(s.n).mn.join(' '); }, f: function (s) { return esc(person(s.n).mn.join(' / ') || '—'); } },
-    { k: 'mf', t: 'מפקדת', v: function (s) { return person(s.n).mf.join(' '); }, f: function (s) { return esc(person(s.n).mf.join(' / ') || '—'); } },
-    { k: 'semN', t: 'בסמסטר', n: 1, f: function (s) { return s.semN + ' מתוך ' + cfg.target; } },
-    { k: 'lastScore', t: 'ציון אחרון', n: 1, f: function (s) { return scHtml(s.lastScore); } },
-    { k: 'age', t: 'נצפתה לאחרונה', f: function (s) { return s.last ? esc(ago(s.last.d)) : '<span class="muted">אף פעם</span>'; } },
-    { k: 'why', t: 'למה דווקא היא', c: 'w', v: function (s) { return s.reco.why; }, f: function (s) { return esc(s.reco.why); } }
-  ], rows, { row: function (s) { return 'data-act="go" data-v="card" data-n="' + esc(s.n) + '" tabindex="0"'; } }) + '</div>';
+    { k: 'i', t: 'סדר', n: 1 }, { k: 'pr', t: 'עדיפות', f: whoChip },
+    { k: 'n', t: 'מש"קית', f: function (r) { return '<b>' + esc(r.n) + '</b>'; } },
+    { k: 'ra', t: 'רשות' }, { k: 'mn', t: 'מנה"ד' },
+    { k: 'semN', t: 'בסמסטר', n: 1, v: function (r) { return r.st.semN; }, f: function (r) { return r.st.semN + ' מתוך ' + cfg.target; } },
+    { k: 's', t: 'ציון אחרון', n: 1, v: function (r) { return r.st.lastScore; }, f: function (r) { return scHtml(r.st.lastScore); } },
+    { k: 'age', t: 'נצפתה לאחרונה', v: function (r) { return r.st.last ? r.st.age : 99999; }, f: function (r) { return r.st.last ? esc(ago(r.st.last.d)) : '<span class="muted">אף פעם</span>'; } },
+    { k: 'why', t: 'למה דווקא היא', c: 'w', v: function (r) { return r.why.join('. '); }, f: function (r) { return esc(r.why.join('. ')); } }
+  ], rows, { row: function (r) { return go_(r) + ' data-pr="' + r.pr + '" tabindex="0"'; } }) + '</div>';
 };
+ACT.whoRep = function () { ST.tab.rep = 'who'; go('rep'); };
 CH.recoWho = function (el) { ST.reco.who = el.value; render(); };
 
 CARE.risk = function () {

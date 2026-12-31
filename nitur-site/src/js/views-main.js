@@ -86,12 +86,12 @@ VIEWS.home = function () {
 
   // מה דורש תשומת לב
   var crit = X.alerts.filter(function (a) { return a.sev === 1; });
-  var dr = X.drafts;
+  var dr = X.drafts, W = whoNext().list, urg = W.filter(function (r) { return r.pr === 1; }).length;
   h += '<h2 class="sec-t">מה דורש תשומת לב</h2><div class="acts">' +
     actCard('crit', 'red', 'care', crit.length, 'קריטי לטיפול',
       crit.length ? esc(crit[0].m) + ': ' + esc(crit[0].title) : 'אין כרגע התראות קריטיות', 'data-act="careTab" data-t="alerts"') +
-    actCard('reco', 'cyan', 'people', X.reco.length, 'את מי לצפות',
-      X.reco.length ? 'ראשונה בתור: ' + esc(X.reco[0].n) : 'כולן נצפו לאחרונה', 'data-act="careTab" data-t="reco"') +
+    actCard('reco', 'cyan', 'people', W.length, 'את מי לצפות',
+      W.length ? (urg ? urg + ' בעדיפות דחופה. ' : '') + 'ראשונה בתור: ' + esc(W[0].n) : 'כולן נצפו לאחרונה', 'data-act="careTab" data-t="reco"') +
     actCard('drafts', 'yellow', 'list', dr.length, 'טיוטות שלא הסתיימו',
       dr.length ? 'עד הסיום דוח המשוב לא מופק' : 'כל התצפיות שלך הסתיימו',
       dr.length === 1 ? 'data-act="editObs" data-r="' + dr[0].r + '"' : 'data-act="listFilter" data-st="draft"') +
@@ -214,12 +214,6 @@ function alertLi(a) {
   return '<button type="button" class="li" data-act="go" ' + (a.o.r ? 'data-v="obs" data-r="' + a.o.r + '"' : 'data-v="card" data-n="' + esc(a.m) + '"') + '>' +
     '<span class="t">' + esc(a.m) + '</span><span class="e"><span class="chip ' + (a.sev === 1 ? 'red' : 'orange') + '">' + (a.sev === 1 ? 'קריטי' : 'לטיפול') + '</span></span>' +
     '<span class="m"><span>' + esc(a.title) + '</span>' + (a.info ? '<span>' + esc(a.info) + '</span>' : '') + '</span></button>';
-}
-function recoLi(st) {
-  var p = person(st.n);
-  return '<button type="button" class="li" data-act="go" data-v="card" data-n="' + esc(st.n) + '">' +
-    '<span class="t">' + esc(st.n) + '</span><span class="e"><span class="chip ' + st.reco.cls + '">' + st.reco.label + '</span></span>' +
-    '<span class="m"><span>' + esc(p.ra.join(' / ') || '—') + '</span><span>' + (st.last ? 'נצפתה ' + ago(st.last.d) : 'טרם נצפתה') + '</span></span></button>';
 }
 ACT.newObs = function () { go('form', {}); };
 ACT.editObs = function (el) { go('form', { r: el.dataset.r }); };

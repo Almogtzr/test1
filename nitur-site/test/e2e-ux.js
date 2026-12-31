@@ -296,7 +296,7 @@ const PHONE = { viewport: { width: 390, height: 844 }, touch: true };
     for (const [dev, o] of [['מחשב', { viewport: { width: 1366, height: 800 } }], ['טלפון', PHONE]]) {
       const s = await open({ browser, T: T4, S: S4, ...o }), p = s.page; await settle(p);
       if (dev === 'מחשב') {
-        ok(await p.evaluate(n => [n, 'ירדה בלי תצפית'].every(x => X.universe.indexOf(x) === -1 && !X.reco.some(s => s.n === x) && !X.risk.some(s => s.n === x) && whoNext().list.concat(whoNext().rest).every(s => s.n !== x)), seen), 'מי שירדה לא בפעילות, לא בסיכון ולא בהמלצות');
+        ok(await p.evaluate(n => [n, 'ירדה בלי תצפית'].every(x => X.universe.indexOf(x) === -1 && !X.risk.some(s => s.n === x) && whoNext().list.concat(whoNext().rest).every(s => s.n !== x)), seen), 'מי שירדה לא בפעילות, לא בסיכון ולא בהמלצות');
         ok(await p.evaluate(n => X.valid.some(o => o.m === n) && responsibility('mn').every(r => r.names.indexOf('ירדה בלי תצפית') === -1), seen), 'התצפיות עליה נשארות, והכיסוי לא סופר אותה');
         await p.evaluate(n => go('card', { n }), seen); await settle(p);
         ok(/ירדה מקובץ השיוך/.test(await txt(p, '#main')), 'בכרטיס שלה כתוב שהיא לא בקובץ');
@@ -595,7 +595,37 @@ const PHONE = { viewport: { width: 390, height: 844 }, touch: true };
     ok(await q.locator('.tabbar').isVisible(), 'ביציאה מהטופס התפריט תמיד מוצג');
     errs.push(...b.errors); await b.ctx.close();
   };
-  const res = await Promise.allSettled([a328(), ops327(), safe326(), dev324(), fb325(), wide(), phone(), other(), rough(), prevRead(), who322()]);
+  const one329 = async () => {
+    sec('רשימה אחת של "את מי לצפות", וחמש ההתראות הדחופות (3.29)');
+    const T9 = build(), S9 = srv(T9);
+    const a = await open({ browser, T: T9, S: S9 }), p = a.page; await settle(p);
+    const W = await p.evaluate(() => ({ n: whoNext().list.length, l: whoNext().list.map(r => r.n), al: X.alerts.length, crit: X.alerts.filter(x => x.sev === 1).length }));
+    const card = await txt(p, '.act[data-k="reco"]');
+    ok(card.includes(String(W.n)) && card.includes(W.l[0]), 'בית: אותו מספר ואותה ראשונה כמו בדוח');
+    await p.locator('.act[data-k="reco"]').click(); await settle(p);
+    const names = () => p.evaluate(() => $$('#main table.t tbody tr').map(r => r.dataset.n));
+    ok((await names()).join() === W.l.join(), 'טיפול: אותו סדר כמו בדוח');
+    ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'בלי גלילה לצד');
+    await p.locator('[data-act="whoRep"]').click(); await settle(p);
+    ok(await p.evaluate(() => ST.view === 'rep' && ST.tab.rep === 'who'), 'כפתור לדוח המלא');
+    ok((await names())[0] === W.l[0], 'והראשונה בדוח היא אותה אחת');
+    await p.evaluate(n => go('card', { n }), W.l[0]); await settle(p);
+    ok(/כדאי לצפות בה|סיכון/.test(await txt(p, '#main')), 'הכרטיס שלה מסביר למה');
+    await p.evaluate(() => { const n = whoNext().list.map(r => r.n).find(n => !X.ms[n].total); go('card', { n }); }); await settle(p);
+    ok(await p.evaluate(() => $('#main .callout').textContent.includes(whoNext().list.find(r => r.n === ST.p.n).why[0])), 'בכרטיס אותה סיבה כמו ברשימה');
+
+    await p.evaluate(() => { ST.tab.care = 'alerts'; go('care'); }); await settle(p);
+    const cnt = () => p.locator('#main table.t tbody tr').count();
+    ok(W.al > 5 && await cnt() === 5 && /חמש הדחופות/.test(await txt(p, '#main')), 'קודם חמש הדחופות');
+    ok(await p.evaluate(() => { const o = { low2: 0, new: 1, fb: 2 }, l = X.alerts; return l.every((x, i) => !i || x.sev > l[i - 1].sev || (x.sev === l[i - 1].sev && o[x.kind] >= o[l[i - 1].kind])); }), 'הסדר: נמוך פעמיים, חדשה, משוב באיחור');
+    await p.locator('[data-act="alAll"]').click(); await settle(p); ok(await cnt() === W.al, 'והכפתור מציג את כולן (' + W.al + ')');
+    await p.locator('[data-act="alAll"]').click(); await settle(p); ok(await cnt() === 5, 'וחוזר לחמש');
+    ok(await p.locator('#railN').textContent() === String(W.crit), 'למנהל התפריט מציג את כל הקריטיות');
+    const mine = await p.evaluate(() => { const u = D.user, was = u.isAdmin; u.isAdmin = false; afterRender(); const r = [$('#railN').textContent, $('#railN').hidden, X.alerts.filter(x => x.sev === 1 && x.kind === 'fb' && isMine(x.o)).length]; u.isAdmin = was; return r; });
+    ok(mine[2] ? mine[0] === String(mine[2]) : mine[1], 'לאחרים רק מה ששלהם: ' + mine.join());
+    errs.push(...a.errors); await a.ctx.close();
+  };
+  const res = await Promise.allSettled([one329(), a328(), ops327(), safe326(), dev324(), fb325(), wide(), phone(), other(), rough(), prevRead(), who322()]);
   res.forEach(r => { if (r.status === 'rejected') ok(false, 'CRASHED: ' + r.reason.stack.split('\n').slice(0, 6).join('\n')); });
   await browser.close();
   ok(!errs.length, 'אין שגיאות JavaScript: ' + errs.slice(0, 3).join(' || '));

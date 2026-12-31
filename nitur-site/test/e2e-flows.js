@@ -896,7 +896,13 @@ async function rateAll(p, vals) {
     const nAll = await p.evaluate(() => X.valid.length), nM = await p.evaluate(() => X.valid.filter(o => inPeriod(o, 'm')).length);
     await p.click('[data-act="dashP"][data-val="m"]'); await settle(p);
     ok(await p.evaluate(() => ST.dashP === 'm') && await p.locator('[data-act="dashP"][data-val="m"].on').count() === 1, 'בחירת "החודש" נשמרת ומסומנת');
-    ok(nM === 0 ? /אין תצפיות בתקופה/.test(await txt(p, '#main')) : await p.locator('.dash .dw').count() === 6, 'הדשבורד מסונן לתקופה (' + nM + ' מתוך ' + nAll + ')');
+    ok(nM === 0 ? /אין תצפיות בתקופה/.test(await txt(p, '#main'))
+      // בתחילת חודש יש מעט תצפיות, וקובייה בלי מספיק נתונים לא מוצגת. לכן בודקים את התוכן ולא רק כמה קוביות יש
+      : await p.evaluate(() => {
+        const l = X.valid.filter(o => inPeriod(o, 'm')), t = $$('.dash .dw').map(e => e.querySelector('h2').textContent), act = $$('.dash .dw').pop();
+        const late = l.some(o => o.dn && o.age > D.cfg.feedbackDays);
+        return t[0] === 'חוזקות וחולשות' && t[1] === 'התפלגות הציונים' && t.includes('משוב הועבר') === late && +act.querySelector('.dw-big b').textContent === l.filter(o => o.d.slice(0, 7) === D.today.slice(0, 7)).length;
+      }), 'הדשבורד מסונן לתקופה (' + nM + ' מתוך ' + nAll + ')');
     await p.click('[data-act="dashP"][data-val="all"]'); await settle(p);
     ok(/הופק/.test(await p.evaluate(() => document.getElementById('printHead').textContent)) && await p.locator('#printHead img').count() === 1, 'כותרת הדפסה עם לוגו ותאריך הפקה');
     ok(!(await p.locator('#printHead').isVisible()), 'כותרת ההדפסה מוסתרת על המסך');

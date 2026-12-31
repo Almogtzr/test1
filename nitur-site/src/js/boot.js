@@ -60,7 +60,8 @@ function afterRender() {
   if (typeof rdSync === 'function') rdSync();
   if (ST.view !== 'form') document.body.classList.remove('fslim');
   if (!X) return;
-  var crit = X.alerts.filter(function (a) { return a.sev === 1; }).length;
+  // בתפריט: למנהל הכל, ולכל אחד אחר רק משובים שהוא עצמו צריך לסמן
+  var crit = X.alerts.filter(function (a) { return a.sev === 1 && (D.user.isAdmin || (a.kind === 'fb' && isMine(a.o))); }).length;
   ['#railN', '#tabN'].forEach(function (id) {
     var el = $(id); if (!el) return;
     el.hidden = !crit; el.textContent = crit || '';
