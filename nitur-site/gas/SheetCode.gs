@@ -2187,6 +2187,20 @@ function clearObsCache_() {
   _PLUG_BY_RASHUT = null;
 }
 
+/* ציון נספר רק כשכל הקריטריונים מולאו, כמו באתר. הנוסחה בגיליון עלולה
+   לספור קריטריון ריק כאפס. משנה רק את מה שנקרא לזיכרון, לא את הגיליון. */
+function fullScore_(r, c) {
+  const v = r[c.score];
+  for (let i = 0; i < CFG.CRITERIA.length; i++) {
+    if (c['k' + i] < 0) return v;
+  }
+  for (let i = 0; i < CFG.CRITERIA.length; i++) {
+    const s = String(r[c['k' + i]]).trim();
+    if (s !== '-' && num_(s) === null) return '';
+  }
+  return v;
+}
+
 function getObservations_() {
   if (_OBS_CACHE) return _OBS_CACHE;
   const sh = SpreadsheetApp.getActive().getSheetByName(CFG.SRC);
@@ -2241,7 +2255,7 @@ function getObservations_() {
     const hasDate = (r[c.date] instanceof Date) || String(r[c.date]).trim() !== '';
     const hasName = String(r[c.mashakit]).trim() !== '';
     const touched = r[c.check] === true || hasDate || hasName;
-    if (hasDate && hasName) { r._row = CFG.FIRST_ROW + i; rows.push(r); }
+    if (hasDate && hasName) { r._row = CFG.FIRST_ROW + i; r[c.score] = fullScore_(r, c); rows.push(r); }
     else if (touched) {
       skipped.push({ row: CFG.FIRST_ROW + i,
         why: !hasDate && !hasName ? 'אין תאריך ואין מש"קית'
@@ -10244,6 +10258,7 @@ function repairValidations() {
    מה הנוסחה עושה:
      אם לא מולא אף קריטריון  ->  ריק
      אם יש מקף באחד מהם       ->  "חסר ציון"
+     אם חסר קריטריון          ->  ריק
      אחרת                     ->  ממוצע משוקלל כפול 100
    ============================================================================ */
 
@@ -10283,7 +10298,8 @@ function restoreScoreFormula() {
     }).join(', ');
     return '=IF(COUNT(' + cells.join(',') + ')=0, "", ' +
            'IF(OR(' + dash + '), "חסר ציון", ' +
-           'ROUND((' + weighted + ') * 100, 0)))';
+           'IF(COUNT(' + cells.join(',') + ')<' + cells.length + ', "", ' +
+           'ROUND((' + weighted + ') * 100, 0))))';
   };
 
   const arr = [];

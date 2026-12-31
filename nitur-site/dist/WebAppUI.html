@@ -1420,7 +1420,7 @@ var ST = {
 };
 var ACT = {}, VIEWS = {}, CH = {}, INP = {};
 /* גרסת הממשק — חייבת להיות זהה ל-WEB.VERSION בשרת. BUILD נכתב בזמן הבנייה. */
-var UI_VERSION = '3.29', BUILD = '2026-12-31 (b966e2a)';
+var UI_VERSION = '3.30', BUILD = '2026-12-31 (2817404)';
 
 function $(s, el) { return (el || document).querySelector(s); }
 function $$(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }
@@ -7633,9 +7633,11 @@ function noAccess(res) {
 function applyData(res) {
   D = res; DETAIL = {}; ST.log = null; ST.users = null; ST.devs = null;
   draftOwner(res.user.email);
+  // לפני recompute, שמוסיף לתצפיות שדות מחושבים
+  baseSet(res);
+  snapSave(res);
   recompute();
   _loadedAt = Date.now();
-  snapSave(res);
 }
 
 /* ---------- פתיחה מהירה: הנתונים מהביקור הקודם מוצגים מיד ----------
@@ -7643,6 +7645,29 @@ function applyData(res) {
    שנטען בפעם הקודמת במכשיר הזה, ומעדכנים ברקע כשהשרת עונה.
    מוצג רק לאותה זהות: אסימון זהה, או משתמש Google שהשרת אישר שהוא אותו אחד. */
 var SNAP_KEY = 'niturSnap', SNAP_DAYS = 7;
+/* ---------- טעינה של מה שהשתנה בלבד ----------
+   BASE הוא התצפיות בדיוק כפי שהשרת שלח, כטקסט, כי D.obs משתנה בזמן העבודה.
+   השרת מקבל את הסימנים (h) ומחזיר רק מקטעים שהשתנו (wBlocks_). אם אחרי החיבור
+   המספר לא תואם, מבקשים הכל מחדש. */
+var BASE = null, BLK = 50;
+function baseSet(res) { BASE = res && res.obsH ? { h: res.obsH, txt: JSON.stringify(res.obs) } : null; }
+function baseJoin(res, base) {
+  if (!res || !res.ok || !res.obsPart) return res;
+  var got = {};
+  res.obs.forEach(function (o) { got[Math.floor(o.r / BLK)] = 1; });
+  var kept = JSON.parse(base.txt).filter(function (o) {
+    var k = Math.floor(o.r / BLK);
+    return !got[k] && res.obsH[k] !== undefined && res.obsH[k] === base.h[k];
+  });
+  res.obs = kept.concat(res.obs).sort(function (a, b) { return a.r - b.r; });
+  res.obsPart = false;
+  return res.obs.length === res.obsN ? res : null;
+}
+function loadData(fn) {
+  var base = BASE;
+  if (!base) return call(fn);
+  return call(fn, base.h).then(function (res) { return baseJoin(res, base) || call('apiInit'); });
+}
 function snapSave(res) {
   try {
     if (!res || !res.ok || !res.user) return;
@@ -7666,7 +7691,7 @@ function showApp() {
   render();
 }
 function reloadData(force) {
-  return call(force ? 'apiRefresh' : 'apiInit').then(function (res) {
+  return loadData(force ? 'apiRefresh' : 'apiInit').then(function (res) {
     if (!res || !res.ok) { noAccess(res); return; }
     applyData(res); buildChrome(); render();
   });
@@ -7680,6 +7705,7 @@ ACT.retry = function () { start(); };
 
 function start() {
   var snap = snapLoad(), fromSnap = false, hereWait = false;
+  if (snap) baseSet(snap.data);
   // הדף התרענן באמצע תצפית? חוזרים ישר אליה
   var here = function (fs) {
     if (typeof hereTarget !== 'function') return;
@@ -7704,7 +7730,7 @@ function start() {
       else snapClear();
     }).catch(function () {});
   }
-  call('apiInit').then(function (res) {
+  loadData('apiInit').then(function (res) {
     answered = true;
     document.body.classList.remove('stale');
     if (!res || !res.ok) { noAccess(res); return; }
@@ -7739,7 +7765,7 @@ document.addEventListener('visibilitychange', function () {
   if (document.hidden || !D || _dlg || ST.view === 'form') return;
   if (Date.now() - _loadedAt < 4 * 60000) return;
   _loadedAt = Date.now();
-  call('apiInit').then(function (res) {
+  loadData('apiInit').then(function (res) {
     if (res && res.ok && res.stamp !== D.stamp && ST.view !== 'form' && !_dlg) { applyData(res); render(); }
   }).catch(function () {});
 });

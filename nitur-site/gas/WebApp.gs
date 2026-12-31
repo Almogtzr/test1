@@ -76,7 +76,7 @@
 const WEB = {
   // חייב להיות זהה ל-UI_VERSION ב-src/js/core.js. האתר מזהיר כשהם שונים
   // (למשל כשהודבק רק אחד משני הקבצים).
-  VERSION: '3.29',
+  VERSION: '3.30',
 
   // 'test' בסביבת הניסיון. הפריסה מחליפה את הערך לבד (tools/deploy-gas.js), לא לשנות כאן
   ENV: 'prod',
@@ -1502,7 +1502,35 @@ function wResolve_(mashakit, rashut) {
    טעינת האתר
    ============================================================================ */
 
-function apiInit() {
+/* טעינה של מה שהשתנה בלבד. התצפיות מחולקות למקטעים לפי מספר השורה, ולכל מקטע
+   יש סימן שנגזר מהתוכן שהמשתמש הזה רשאי לראות. הדפדפן שולח את הסימנים שקיבל
+   בפעם הקודמת, ומקבל רק מקטעים שהסימן שלהם שונה. השרת לא זוכר דבר על הדפדפן. */
+const W_BLK = 50;
+function wHash_(s) {
+  let a = 5381, b = 52711;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    a = ((a << 5) + a + c) | 0;
+    b = (Math.imul(b, 31) ^ c) | 0;
+  }
+  return (a >>> 0).toString(36) + '.' + (b >>> 0).toString(36);
+}
+function wBlocks_(list, have) {
+  const has = have && typeof have === 'object' && !Array.isArray(have);
+  const by = {}, h = {};
+  let out = [];
+  list.forEach(function (o) {
+    const k = String(Math.floor(o.r / W_BLK));
+    (by[k] = by[k] || []).push(o);
+  });
+  Object.keys(by).forEach(function (k) {
+    h[k] = wHash_(JSON.stringify(by[k]));
+    if (!has || !Object.prototype.hasOwnProperty.call(have, k) || have[k] !== h[k]) out = out.concat(by[k]);
+  });
+  return { h: h, n: list.length, obs: out, part: !!has };
+}
+
+function apiInit(have) {
   const u = wUser_();
   if (!u.ok) return { ok: false, why: u.why, email: u.email };
 
@@ -1525,6 +1553,13 @@ function apiInit() {
   const rashuyot = {};
   roster.forEach(function (r) { if (r.ra && !r.sus) rashuyot[r.ra] = true; });
   Object.keys(schools).forEach(function (k) { rashuyot[k] = true; });
+
+  const blk = wBlocks_(obs.map(function (o) {
+    const x = {};
+    Object.keys(o).forEach(function (k) { x[k] = o[k]; });
+    x.e = wCanEdit_(u, o);
+    return x;
+  }), have);
 
   let sheetUrl = '';
   if (u.isAdmin) {
@@ -1587,12 +1622,10 @@ function apiInit() {
     schools: schools,
     plugahByRashut: plug,
     rashuyot: Object.keys(rashuyot).sort(),
-    obs: obs.map(function (o) {
-      const x = {};
-      Object.keys(o).forEach(function (k) { x[k] = o[k]; });
-      x.e = wCanEdit_(u, o);
-      return x;
-    }),
+    obs: blk.obs,
+    obsH: blk.h,
+    obsN: blk.n,
+    obsPart: blk.part,
     today: Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd'),
     newMash: wNewMash_(roster, tz),
     stamp: wStampAll_()
@@ -1631,10 +1664,10 @@ function wNewMash_(roster, tz) {
 
 
 /** רענון ביוזמת המשתמש: מאפס את המטמון וטוען מחדש. */
-function apiRefresh() {
+function apiRefresh(have) {
   wNeed_();
   wBump_();
-  return apiInit();
+  return apiInit(have);
 }
 
 

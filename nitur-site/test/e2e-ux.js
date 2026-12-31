@@ -625,7 +625,27 @@ const PHONE = { viewport: { width: 390, height: 844 }, touch: true };
     ok(mine[2] ? mine[0] === String(mine[2]) : mine[1], 'לאחרים רק מה ששלהם: ' + mine.join());
     errs.push(...a.errors); await a.ctx.close();
   };
-  const res = await Promise.allSettled([one329(), a328(), ops327(), safe326(), dev324(), fb325(), wide(), phone(), other(), rough(), prevRead(), who322()]);
+  /* 3.30: הדפדפן מבקש רק מה שהשתנה, והתוצאה זהה לטעינה מלאה */
+  const delta330 = async () => {
+    const a = await open({ browser }), p = a.page, S = a.S, who = 'almogt@cyber.org.il';
+    const log = []; const orig = S.call.bind(S);
+    S.call = (e, fn, args, ui) => { const r = orig(e, fn, args, ui); if (fn === 'apiInit' || fn === 'apiRefresh') log.push({ fn, sent: r.obs ? r.obs.length : -1, part: r.obsPart }); return r; };
+    const same = async m => { const f = orig(who, 'apiInit').obs, d = await p.evaluate(() => JSON.parse(BASE.txt)), on = await p.evaluate(() => D.obs.map(o => [o.r, o.m, o.d, o.s, o.fb, o.dn, o.e].join('|')).sort().join('\n'));
+      ok(JSON.stringify(d) === JSON.stringify(f) && on === f.map(o => [o.r, o.m, o.d, o.s, o.fb, o.dn, o.e].join('|')).sort().join('\n'), m + ' (' + d.length + ')'); };
+    await p.evaluate(() => { D.obs[0].fb = 'שונה מקומית'; });   // שינוי במסך לא נכנס לבסיס
+    await p.evaluate(() => reloadData(false)); await settle(p);
+    ok(log[0].part && log[0].sent === 0, 'רענון בלי שינוי: לא נשלחת אף תצפית'); await same('והנתונים שלמים');
+    const o = await p.evaluate(() => { const x = D.obs[5]; return { r: x.r, fp: x.m + '|' + x.d, fb: x.fb }; });
+    orig('almogt@cyber.org.il', 'apiSetFeedback', [o.r, o.fp, o.fb === 'כן' ? 'לא' : 'כן']);
+    await p.reload(); await p.waitForFunction(() => D && !D.fromSnap && D.obsH, null, { timeout: 15000 }); await settle(p);
+    const l = log[log.length - 1];
+    ok(l.part && l.sent > 0 && l.sent <= 50, 'פתיחה חוזרת: רק המקטע שהשתנה (' + l.sent + ')'); await same('פתיחה חוזרת מתחברת נכון');
+    await p.evaluate(() => { BASE.txt = '[]'; }); const n0 = log.length;
+    await p.evaluate(() => reloadData(false)); await settle(p);
+    ok(log.length === n0 + 2 && !log[n0 + 1].part, 'אם החיבור לא מסתדר: טעינה מלאה'); await same('והנתונים שוב שלמים');
+    errs.push(...a.errors); await a.ctx.close();
+  };
+  const res = await Promise.allSettled([delta330(), one329(), a328(), ops327(), safe326(), dev324(), fb325(), wide(), phone(), other(), rough(), prevRead(), who322()]);
   res.forEach(r => { if (r.status === 'rejected') ok(false, 'CRASHED: ' + r.reason.stack.split('\n').slice(0, 6).join('\n')); });
   await browser.close();
   ok(!errs.length, 'אין שגיאות JavaScript: ' + errs.slice(0, 3).join(' || '));

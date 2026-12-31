@@ -1369,6 +1369,44 @@ section('3.27: סמסטרים מהאתר, וסביבת ניסיון');
   ok(wb.mail.slice(m1).length > 0 && wb.mail.slice(m1).every(m => m.to === ADMIN), 'בניסיון רק המנהל מקבל תזכורות וסיכומים');
 }
 
+/* ---------- 3.30: טעינה של מה שהשתנה בלבד ---------- */
+{
+  const T = build(), wb = T.wb; wb.props.W_OPEN = '1';
+  const S30 = new Server(wb, [MAIN, WEBGS]), U = 'someone30@cyber.org.il';
+  const join = (base, res) => { const got = {}; res.obs.forEach(o => { got[Math.floor(o.r / 50)] = 1; }); return base.obs.filter(o => { const k = Math.floor(o.r / 50); return !got[k] && res.obsH[k] === base.obsH[k]; }).concat(res.obs).sort((a, b) => a.r - b.r); };
+  const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const a = S30.call(U, 'apiInit');
+  ok(a.obsN === a.obs.length && !a.obsPart && Object.keys(a.obsH).length > 2, 'בלי סימנים: כל התצפיות, כמו קודם');
+  const b = S30.call(U, 'apiInit', [a.obsH]);
+  ok(b.obsPart && b.obs.length === 0 && b.obsN === a.obsN && eq(b.obsH, a.obsH) && b.roster.length === a.roster.length, 'לא השתנה כלום: לא נשלחת אף תצפית');
+  ok(JSON.stringify(b).length < JSON.stringify(a).length * 0.35, 'והתשובה קטנה: ' + JSON.stringify(b).length + ' במקום ' + JSON.stringify(a).length);
+  const sv = S30.call(U, 'apiSave', [{ finish: false, f: { mashakit: T.roster.filter(r => !r.sus)[3].name, date: a.today, klass: 'ח1', observer: 'צופה' } }]);
+  const c = S30.call(U, 'apiInit', [a.obsH]), full = S30.call(U, 'apiInit');
+  ok(c.obs.length > 0 && c.obs.length <= 50 && c.obs.some(o => o.r === sv.obs.r) && eq(join(a, c), full.obs), 'תצפית חדשה: נשלח רק המקטע שלה, והחיבור זהה לטעינה מלאה');
+  S30.call(ADMIN, 'apiSetFeedback', [a.obs[3].r, a.obs[3].m + '|' + a.obs[3].d, a.obs[3].fb === 'כן' ? 'לא' : 'כן']);
+  const d = S30.call(U, 'apiInit', [full.obsH]), full2 = S30.call(U, 'apiInit');
+  ok(d.obs.length <= 50 && eq(join(full, d), full2.obs), 'עדכון בתצפית קיימת');
+  S30.call(U, 'apiDiscard', [sv.obs.r, sv.obs.m + '|' + sv.obs.d]);
+  const e = S30.call(U, 'apiInit', [full2.obsH]), full3 = S30.call(U, 'apiInit');
+  ok(full3.obsN === full2.obsN - 1 && eq(join(full2, e), full3.obs), 'מחיקה: השורה יורדת גם מהצד של הדפדפן');
+  const adm = S30.call(ADMIN, 'apiInit', [full3.obsH]);
+  ok(eq(join(full3, adm), S30.call(ADMIN, 'apiInit').obs) && adm.obs.length > 0, 'סימנים של משתמש אחר: מקבלים מה ששונה עבורו');
+  ['x', 5, [], { 0: {} }, { __proto__: null, constructor: 1 }].forEach(h => ok(join({ obs: [], obsH: {} }, S30.call(U, 'apiInit', [h])).length === full3.obsN, 'סימנים לא תקינים: נשלח הכל'));
+  ok(eq(S30.call(U, 'apiRefresh', [full3.obsH]).obsH, full3.obsH), 'רענון ידני קורא הכל מהגיליון ושולח רק הבדלים');
+
+  /* אותו ציון בקוד הגיליון ובאתר */
+  const fs = require('fs'), os = require('os'), path = require('path'), f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'nitur-')), 'x.gs');
+  fs.writeFileSync(f, "function tScores_() { const o = getObservations_(); return o.rows.map(function (r) { return [r._row, r[o.c.score]]; }); }\nfunction tRaw_() { const o = getObservations_(); return SpreadsheetApp.getActive().getSheetByName(CFG.SRC).getRange(CFG.FIRST_ROW, o.c.score + 1, 400, 1).getValues(); }");
+  const X = new Server(wb, [MAIN, WEBGS, f]);
+  const part = S30.call(U, 'apiSave', [{ finish: false, f: { mashakit: T.roster.filter(r => !r.sus)[5].name, date: a.today, klass: 'ח2', observer: 'צופה', scores: [5, 4, null, null, null, null] } }]);
+  const site = {}; S30.call(ADMIN, 'apiRefresh').obs.forEach(o => { site[o.r] = o; });
+  const sheet = X.call(ADMIN, 'tScores_');
+  const bad = sheet.filter(x => { const o = site[x[0]]; return !o || (typeof x[1] === 'number' ? Math.round(x[1] * 10) / 10 : null) !== o.s; });
+  ok(sheet.length > 100 && !bad.length, 'הציון בגיליונות הניתוח זהה לאתר בכל התצפיות: ' + JSON.stringify(bad.slice(0, 3)));
+  ok(site[part.obs.r].s === null && sheet.some(x => x[0] === part.obs.r && x[1] === ''), 'תצפית חלקית: בלי ציון בשני המקומות');
+  ok(X.call(ADMIN, 'tRaw_')[part.obs.r - 5][0] > 0, 'והגיליון עצמו לא השתנה (הנוסחה שם עדיין סופרת ריק כאפס)');
+}
+
 console.log('\n' + (fail ? '✗ ' : '✓ ') + pass + ' עברו, ' + fail + ' נכשלו');
 const slow = S.calls.slice().sort((x, y) => y.ms - x.ms)[0];
 console.log('הקריאה האיטית ביותר בסימולציה: ' + slow.fn + ' ' + slow.ms + 'ms');
