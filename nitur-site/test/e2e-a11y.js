@@ -1,19 +1,21 @@
-/* נגישות לפי התקן הישראלי (ת"י 5568, מבוסס WCAG 2.0 ברמה AA):
+/* נגישות לפי התקן הישראלי (ת"י 5568), ובנוסף WCAG 2.1 ו-2.2 ברמה AA:
    axe-core רץ על כל מסך, במחשב ובנייד, כולל חלונות ומסך הכניסה.
    הרצה: node test/e2e-a11y.js   (חלק מ-npm test) */
 const { open, settle, build, Server, OUT } = require('./e2e-lib.js');
 const fs = require('fs'), path = require('path');
 const AXE = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
-const TAGS = ['wcag2a', 'wcag2aa'];
+const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+// כבויים כברירת מחדל ב-axe: גודל מטרה (WCAG 2.2), כותרת עמודה ריקה, וכותרת ראשית לכל מסך
+const RULES = { 'target-size': { enabled: true }, 'empty-table-header': { enabled: true }, 'page-has-heading-one': { enabled: true } };
 let pass = 0, fail = 0;
 const found = {};
 
 async function check(p, where) {
   await p.addScriptTag({ content: AXE });
-  const r = await p.evaluate(async tags => {
-    const res = await axe.run(document, { runOnly: { type: 'tag', values: tags }, resultTypes: ['violations'] });
+  const r = await p.evaluate(async ([tags, rules]) => {
+    const res = await axe.run(document, { runOnly: { type: 'tag', values: tags }, rules, resultTypes: ['violations'] });
     return res.violations.map(v => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.slice(0, 8).map(n => n.target.join(' ') + ' :: ' + (n.failureSummary || '').split('\n')[1]) }));
-  }, TAGS);
+  }, [TAGS, RULES]);
   if (!r.length) { pass++; return; }
   fail++;
   r.forEach(v => { (found[v.id] = found[v.id] || { help: v.help, impact: v.impact, where: [], nodes: v.nodes }).where.push(where); });
@@ -22,7 +24,8 @@ async function check(p, where) {
 (async () => {
   const T = build(); T.wb.props.W_TRACK = JSON.stringify({ n: Object.fromEntries(T.roster.slice(0, 30).map(r => [r.name, 1])), p: {} });
   const S = new Server(T.wb, [OUT + 'gas/SheetCode.gs', OUT + 'gas/WebApp.gs']);
-  for (const [dev, vp] of [['מחשב', { width: 1366, height: 900 }], ['נייד', { width: 390, height: 844 }]]) {
+  // מחשב ונייד במקביל, כל אחד בדפדפן משלו
+  await Promise.all([['מחשב', { width: 1366, height: 900 }], ['נייד', { width: 390, height: 844 }]].map(async ([dev, vp]) => {
     const s = await open({ T, S, viewport: vp, touch: vp.width < 500 }); const p = s.page;
     const nav = async (v, extra) => { await p.evaluate(([v, e]) => { if (e) Object.assign(ST.tab, e); if (window.FORM) { FORM.dirty = false; FORM.saved = true; } go(v); }, [v, extra || null]); await settle(p); };
     await check(p, dev + ': בית');
@@ -76,7 +79,7 @@ async function check(p, where) {
     await p.evaluate(() => { lsDel(DRAFT_KEY); go('form'); }); await settle(p);
     await p.evaluate(() => { FORM.dirty = false; ACT.theme(); });
     await s.browser.close();
-  }
+  }));
   // מסך הכניסה בקוד
   const g = await open({ T, S, email: '' }); await check(g.page, 'מסך כניסה'); await g.browser.close();
 

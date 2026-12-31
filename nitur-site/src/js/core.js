@@ -16,7 +16,7 @@ var ST = {
 };
 var ACT = {}, VIEWS = {}, CH = {}, INP = {};
 /* גרסת הממשק — חייבת להיות זהה ל-WEB.VERSION בשרת. BUILD נכתב בזמן הבנייה. */
-var UI_VERSION = '3.27', BUILD = '%%BUILD%%';
+var UI_VERSION = '3.28', BUILD = '%%BUILD%%';
 
 function $(s, el) { return (el || document).querySelector(s); }
 function $$(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }
@@ -130,17 +130,49 @@ function setTok(t, shared) {
   try { if (TOK) localStorage.setItem('niturTok', TOK); else localStorage.removeItem('niturTok'); } catch (e) {}
 }
 var NO_TOK = { apiLoginStart: 1, apiLoginVerify: 1, apiLogout: 1, apiWho: 1 };
+/* ---------- כשהשרת לא עונה ----------
+   אחרי 20 שניות מופיעה הודעה. קריאה שרק מביאה נתונים נשלחת פעם נוספת, והתשובה
+   הראשונה קובעת. פעולה שכותבת לא נשלחת שוב לבד. שמירת תצפית נעצרת אחרי 90 שניות
+   ומותר לנסות שוב: המזהה הקבוע (FORM.id) מונע כפילות. */
+var READS = { apiInit: 1, apiObservation: 1, apiPersonFile: 1, apiLog: 1, apiTrash: 1, apiRefresh: 1, apiBestList: 1, apiKeepExamples: 1, apiReports: 1, apiUsage: 1, apiUsers: 1, apiDevices: 1, apiManhadEmails: 1, apiAutoStatus: 1, apiHealth: 1, apiBackups: 1, apiFbDraft: 1 };
+var QUIET = { apiPing: 1, apiWho: 1, apiReport: 1 };
+var _slow = [];
+function slowDraw() {
+  var el = $('#slow');
+  if (!_slow.length) { if (el) el.hidden = true; return; }
+  if (!el) { el = document.createElement('div'); el.id = 'slow'; el.className = 'slow no-print'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+  var w = _slow.some(function (x) { return !READS[x.fn]; });
+  el.textContent = w ? 'השרת עונה לאט. הפעולה עוד לא הסתיימה, לא לסגור את הדף.' : 'השרת עונה לאט. מנסים שוב, אפשר להמשיך לחכות.';
+  el.hidden = false;
+}
 function call(fn) {
-  var args = Array.prototype.slice.call(arguments, 1);
+  var args = Array.prototype.slice.call(arguments, 1), read = !!READS[fn], unit = window.__SLOW_MS || 20000;
   busy(1);
   return new Promise(function (res, rej) {
-    try {
-      var r = google.script.run
-        .withSuccessHandler(function (v) { busy(-1); res(v); })
-        .withFailureHandler(function (e) { busy(-1); rej(new Error(cleanErr(e))); });
-      if (TOK && !NO_TOK[fn]) r.apiAs(TOK, fn, args);
-      else r[fn].apply(r, args);
-    } catch (e) { busy(-1); rej(new Error(cleanErr(e))); }
+    var over = false, me = { fn: fn }, t1, t2;
+    var end = function (f, v) {
+      if (over) return;
+      over = true; clearTimeout(t1); clearTimeout(t2); busy(-1);
+      var i = _slow.indexOf(me); if (i >= 0) { _slow.splice(i, 1); slowDraw(); }
+      f(v);
+    };
+    var send = function (again) {
+      try {
+        var r = google.script.run
+          .withSuccessHandler(function (v) { end(res, v); })
+          .withFailureHandler(function (e) { if (!again) end(rej, new Error(cleanErr(e))); });
+        if (TOK && !NO_TOK[fn]) r.apiAs(TOK, fn, args);
+        else r[fn].apply(r, args);
+      } catch (e) { if (!again) end(rej, new Error(cleanErr(e))); }
+    };
+    send(false);
+    if (QUIET[fn] || over) return;
+    t1 = setTimeout(function () { _slow.push(me); slowDraw(); if (read) send(true); }, unit);
+    t2 = setTimeout(function () {
+      end(rej, new Error(read ? 'השרת לא ענה. בדוק את החיבור לרשת ונסה שוב.'
+        : fn === 'apiSave' ? 'השרת לא אישר את השמירה. מה שכתבת נשמר במכשיר, ואפשר לנסות שוב בלי חשש לכפילות.'
+        : 'לא התקבלה תשובה מהשרת. רענן את הדף ובדוק אם הפעולה בוצעה, לפני שמנסים שוב.'));
+    }, unit * (read ? 3 : fn === 'apiSave' ? 4.5 : 19));
   });
 }
 
@@ -167,7 +199,14 @@ function closeDlg(val) {
   if (!_dlg) return;
   var d = _dlg; _dlg = null;
   if (d.el.parentNode) d.el.parentNode.removeChild(d.el);
-  if (d.prev && d.prev.focus) { try { d.prev.focus(); } catch (e) {} }
+  (d.off || []).forEach(function (e) { e.inert = false; });
+  // המיקוד חוזר לכפתור שפתח את החלון. אם המסך צויר מחדש בינתיים: לאותו כפתור במסך החדש, ואם אין כזה, לתוכן
+  var p = d.prev;
+  if (p && !document.contains(p) && p.dataset && p.dataset.act) {
+    p = $$('[data-act="' + p.dataset.act + '"]').filter(function (b) { return Object.keys(d.prev.dataset).every(function (k) { return b.dataset[k] === d.prev.dataset[k]; }); })[0];
+  }
+  if (!p || p === document.body || !document.contains(p)) p = $('#main');
+  if (p) { try { p.focus({ preventScroll: true }); } catch (e) {} }
   if (d.done) d.done(val === undefined ? null : val);
 }
 function openDlg(o) {
@@ -178,14 +217,26 @@ function openDlg(o) {
     '<div class="dh"><h2>' + esc(o.title) + '</h2><button type="button" data-act="dlgClose" aria-label="סגור">' + ic('x') + '</button></div>' +
     (o.html || '') + '</div>';
   ov.addEventListener('mousedown', function (ev) { if (ev.target === ov) closeDlg(null); });
+  var prev = document.activeElement;
+  // הדף שמאחור מנוטרל: לא מגיעים אליו ב-Tab, ולא קורא מסך
+  var off = Array.prototype.filter.call(document.body.children, function (e) { return e.id !== 'toasts' && e.id !== 'slow' && !e.inert && e.tagName !== 'SCRIPT'; });
+  off.forEach(function (e) { e.inert = true; });
   document.body.appendChild(ov);
-  _dlg = { el: ov, done: o.done, prev: document.activeElement, onAct: o.onAct };
+  _dlg = { el: ov, done: o.done, prev: prev, onAct: o.onAct, off: off };
   var f = $('[data-focus]', ov) || $('input,select,textarea,button.btn', ov);
   if (f) setTimeout(function () { try { f.focus(); } catch (e) {} }, 30);
   return ov;
 }
 ACT.dlgClose = function () { closeDlg(null); };
 document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && _dlg) closeDlg(null); });
+/* Tab מסתובב בתוך החלון הפתוח */
+document.addEventListener('keydown', function (ev) {
+  if (ev.key !== 'Tab' || !_dlg) return;
+  var l = $$('a[href],button,input,select,textarea,summary,[tabindex]', _dlg.el).filter(function (e) { return !e.disabled && e.tabIndex >= 0 && e.offsetParent !== null; });
+  if (!l.length) { ev.preventDefault(); return; }
+  var a = document.activeElement, inside = _dlg.el.contains(a);
+  if (!inside || (ev.shiftKey ? a === l[0] : a === l[l.length - 1])) { ev.preventDefault(); (ev.shiftKey ? l[l.length - 1] : l[0]).focus(); }
+});
 
 function confirmBox(o) {
   return new Promise(function (res) {
@@ -282,6 +333,7 @@ function table(id, cols, rows, o) {
   var h = '<div class="twrap" data-tbl="' + no + '"><div class="tw"><table class="t"><thead><tr>';
   cols.forEach(function (c) {
     var on = s && s.k === c.k;
+    if (!c.t) { h += '<th><span class="sro">פעולות</span></th>'; return; }
     h += '<th class="s' + (c.n ? ' n' : '') + '" data-act="sort" data-id="' + esc(id) + '" data-k="' + esc(c.k) + '" data-num="' + (c.n ? 1 : 0) + '"' +
       (on ? ' aria-sort="' + (s.d === 'd' ? 'descending' : 'ascending') + '"' : '') + ' tabindex="0">' + esc(c.t) +
       (on ? '<span class="ar">' + (s.d === 'd' ? '▼' : '▲') + '</span>' : '') + '</th>';
@@ -366,6 +418,10 @@ function render() {
     if (window.console) console.error(e);
     autoReport('מסך ' + ST.view + ': ' + e.message, e.stack || '');
   }
+  // שם המסך: קורא מסך מקריא אותו כשהמיקוד עובר לתוכן
+  var h1 = $('h1', m), nm = (h1 && h1.textContent.trim()) || 'ניטור תצפיות';
+  m.setAttribute('aria-label', nm);
+  document.title = nm === 'ניטור תצפיות' ? nm : nm + ' - ניטור תצפיות';
   if (typeof afterRender === 'function') afterRender();
 }
 

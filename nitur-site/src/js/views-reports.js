@@ -397,7 +397,7 @@ REP.crit = function () {
       if (!n) return '';
       return '<div class="stack-row"><span class="l">' + esc(c.label) + '</span><div class="stack" role="group" aria-label="' + esc(c.label) + ': ' +
         [1, 2, 3, 4, 5].map(function (k) { return k + ' — ' + Math.round(cnt[k] / n * 100) + '%'; }).join(', ') + '">' +
-        [1, 2, 3, 4, 5].map(function (k) { var w = cnt[k] / n * 100; return w ? '<i class="s' + k + '" style="width:' + w.toFixed(1) + '%" title="' + k + ': ' + Math.round(w) + '%" role="button" tabindex="0" aria-label="' + esc(c.label) + ', ציון ' + k + ': ' + nObs(cnt[k]) + '" data-act="listX" data-x="cr:' + i + '-' + k + '" data-t="' + esc(c.label) + ': ' + k + '"' + (per === 'all' ? '' : ' data-when="' + per + '"') + '>' + (w >= 9 ? Math.round(w) + '%' : '') + '</i>' : ''; }).join('') +
+        [1, 2, 3, 4, 5].map(function (k) { var w = cnt[k] / n * 100; return w ? '<i class="s' + k + '" style="width:' + w.toFixed(1) + '%" title="' + k + ': ' + Math.round(w) + '%" role="button" tabindex="0" aria-label="' + esc(c.label) + ', ציון ' + k + ': ' + nObs(cnt[k]) + '" data-act="listX" data-x="cr:' + i + '-' + k + '" data-t="' + esc(c.label) + ': ' + k + '"' + (per === 'all' ? '' : ' data-when="' + per + '"') + '>' + Math.round(w) + '%' + '</i>' : ''; }).join('') +
         '</div><span class="v">' + f2(all.ca[i]) + '</span></div>';
     }).join('') + '</div></div>';
   return h;

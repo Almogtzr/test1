@@ -76,7 +76,7 @@
 const WEB = {
   // חייב להיות זהה ל-UI_VERSION ב-src/js/core.js. האתר מזהיר כשהם שונים
   // (למשל כשהודבק רק אחד משני הקבצים).
-  VERSION: '3.27',
+  VERSION: '3.28',
 
   // 'test' בסביבת הניסיון. הפריסה מחליפה את הערך לבד (tools/deploy-gas.js), לא לשנות כאן
   ENV: 'prod',
@@ -127,7 +127,7 @@ const WEB = {
   ICON_URL: 'https://raw.githubusercontent.com/Almogtzr/test1/claude/affectionate-maxwell-lyf33a/nitur-site/src/assets/icon-512.png',
 
   // הצהרת הנגישות: פרטי רכז הנגישות (חובה לפי החוק). למלא שם וטלפון.
-  A11Y: { name: '', email: 'almogt@cyber.org.il', phone: '', updated: '30/11/2026', limits: '' },
+  A11Y: { name: '', email: 'almogt@cyber.org.il', phone: '', updated: '31/12/2026', limits: '' },
 
   // מעקב מהתצפית הקודמת: האם ניכר שיפור בנקודות לשיפור שהוגדרו בה
   FOLLOW: ['השתפרה', 'השתפרה חלקית', 'לא השתפרה', 'לא רלוונטי'],

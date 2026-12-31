@@ -83,7 +83,7 @@ h1,h2,h3,p{margin:0}
   .rail nav .n{margin-inline-start:auto;background:var(--red);color:#fff;border-radius:9px;font-size:11px;font-weight:700;padding:0 6px;line-height:18px}
   .rail .me{padding:12px 22px 0;border-top:1px solid var(--rule-2);font-size:12px;line-height:1.35;color:var(--ink-3)}
   .rail .me b{display:block;color:var(--ink);font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis}
-  .rail .me button{border:0;background:none;color:var(--blue);padding:6px 0 0;font-size:12px}
+  .rail .me button{border:0;background:none;color:var(--blue);padding:3px 0;min-height:24px;font-size:12px}
   .main{padding:28px clamp(24px,2.2vw,56px) 48px;margin:0;max-width:none}
 }
 
@@ -1345,3 +1345,31 @@ tr[data-pr="4"] td:first-child{border-inline-start-color:var(--blue-mark)}
 .envbar{background:var(--yellow-wash);border-bottom:1px solid #F1DDA0;padding:7px 16px;text-align:center;font-size:14px;font-weight:600}
 @media (max-width:640px){.semr{grid-template-columns:1fr 1fr;border-bottom:1px solid var(--rule);padding-bottom:12px}.semr label:first-child{grid-column:1/-1}.semr .btn{justify-self:start}}
 @media print{.envbar{display:none}}
+
+/* 3.28: נגישות, שרת איטי, וטופס בטלפון */
+h1.name{margin:0;letter-spacing:0}
+.sro{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.slow{position:fixed;z-index:95;top:14px;inset-inline:0;margin:auto;width:max-content;max-width:calc(100vw - 24px);padding:10px 16px;border-radius:var(--r);background:var(--yellow-wash);border:1px solid #F1DDA0;color:var(--ink);font-size:14px;font-weight:600;box-shadow:var(--shadow)}
+.slow[hidden]{display:none}
+select.in{appearance:none;-webkit-appearance:none;padding-inline-end:34px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237A8792' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-size:16px;background-position:left 12px center}
+@media(max-width:959px){
+  body.fslim .tabbar,body.fslim .savebar .gauge,body.fslim .savebar .sb-prev span,body.fslim .savebar .sb-pv,body.fslim .savebar .miss-line{display:none}
+  body.fslim .savebar{bottom:max(8px,env(safe-area-inset-bottom));flex-wrap:nowrap;padding:6px 10px}
+  body.fslim .savebar .s{flex:1 1 auto}
+  body.fslim .savebar .s b{font-size:18px}
+  body.fslim .savebar #fScore span{display:none}
+  /* שדה שמקבל מיקוד לא מסתתר מאחורי סרגל השלבים או סרגל ההגשה (WCAG 2.4.11) */
+  .form .sheet .in,.form .sheet button{scroll-margin:130px 0 170px}
+  body.fslim .savebar .sb-prev{order:0;flex:0 0 44px;min-height:44px;padding:0;justify-content:center}
+  body.fslim .savebar .sb-btns{flex:0 0 auto}
+  body.fslim .savebar .sb-btns .btn{flex:0 0 auto}
+}
+.stack{height:26px}.stack i{min-width:26px}
+.st-x{border:0;background:none;width:40px;height:40px;margin:-9px 0;display:flex;align-items:center;justify-content:center;color:var(--ink-2);border-radius:50%}
+.st-x[hidden]{display:none}
+.st-x svg{width:20px;height:20px;transform:rotate(180deg);transition:transform .15s}
+.folded .st-x svg{transform:none}
+.folded>.bd,.folded>.hd .note{display:none}
+.form .sheet.folded[id^=st]>.hd{padding-bottom:18px}
+@media(max-width:600px){#st4 .st-state{flex:1 1 calc(100% - 60px);min-height:22px}}
+@media(max-width:600px){.stack-row{grid-template-columns:1fr auto;row-gap:4px;margin-bottom:12px}.stack-row .l{order:1}.stack-row .v{order:2}.stack-row .stack{order:3;grid-column:1/-1}}

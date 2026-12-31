@@ -334,7 +334,7 @@ VIEWS.form = function () {
   /* 1 — מי נצפתה */
   var res = resolveLocal(f.mashakit, f.rashut);
   h += stepperHtml();
-  h += '<div class="fwrap"><div class="fgrid"><div class="sheet" id="st1"><div class="hd"><span class="step" aria-hidden="true">' + ic('user') + '<i>1</i></span><h2>מי נצפתה</h2><span class="st-state" id="ss1"></span></div><div class="bd">';
+  h += '<div class="fwrap"><div class="fgrid"><div class="sheet" id="st1"><div class="hd"><span class="step" aria-hidden="true">' + ic('user') + '<i>1</i></span><h2>מי נצפתה</h2><span class="st-state" id="ss1"></span><button type="button" class="st-x" id="sx1" data-act="fFold" data-s="1" aria-controls="sb1" hidden>' + ic('down') + '</button></div><div class="bd" id="sb1">';
   h += '<div class="fld"><span class="lb">מש"קית</span>' + pickBtn('pkMash', f.mashakit, 'בחר מש"קית', M.mashakit ? ' err' : '') + '</div>';
   h += '<div class="g2"><div class="fld"><span class="lb">רשות</span>' + pickBtn('pkRashut', f.rashut, res.rashuyot.length > 1 ? 'היא משובצת בכמה רשויות — בחר' : 'בחר רשות', M.rashut ? ' err' : '') + '</div>' +
     '<div class="fld"><span class="lb">בית ספר</span>' + pickBtn('pkSchool', f.school, f.rashut ? 'בחר בית ספר' : 'בחר רשות קודם', M.school ? ' err' : '') + '</div></div>';
@@ -353,7 +353,7 @@ VIEWS.form = function () {
 
   /* 2 — השיעור */
   var hasBoost = f.boost && f.boost !== cfg.noBoost;
-  h += '<div class="sheet" id="st2"><div class="hd"><span class="step" aria-hidden="true">' + ic('book') + '<i>2</i></span><h2>השיעור</h2><span class="st-state" id="ss2"></span></div><div class="bd"><div class="g2">';
+  h += '<div class="sheet" id="st2"><div class="hd"><span class="step" aria-hidden="true">' + ic('book') + '<i>2</i></span><h2>השיעור</h2><span class="st-state" id="ss2"></span><button type="button" class="st-x" id="sx2" data-act="fFold" data-s="2" aria-controls="sb2" hidden>' + ic('down') + '</button></div><div class="bd" id="sb2"><div class="g2">';
   h += '<div class="fld"><label for="fDate">תאריך</label><input id="fDate" class="in' + (M.date ? ' err' : '') + '" type="date" data-f="date" value="' + esc(f.date) + '" max="' + esc(D.today) + '"></div>';
   h += '<div class="fld"><label for="fKlass">כיתה</label><input id="fKlass" class="in' + (M.klass ? ' err' : '') + '" data-f="klass" value="' + esc(f.klass) + '" placeholder="לדוגמה ז\'2" autocomplete="off"></div>';
   h += '<div class="fld"><label for="fShift">שיפט</label><select id="fShift" class="in' + (M.shift ? ' err' : '') + '" data-ch="fShift"><option value="">בחר שיפט</option>' +
@@ -369,13 +369,13 @@ VIEWS.form = function () {
   h += '</div></div>';
 
   /* 3 — המתצפת */
-  h += '<div class="sheet" id="st3"><div class="hd"><span class="step" aria-hidden="true">' + ic('eye') + '<i>3</i></span><h2>מי צפה</h2><span class="st-state" id="ss3"></span></div><div class="bd"><div class="g2">';
+  h += '<div class="sheet" id="st3"><div class="hd"><span class="step" aria-hidden="true">' + ic('eye') + '<i>3</i></span><h2>מי צפה</h2><span class="st-state" id="ss3"></span><button type="button" class="st-x" id="sx3" data-act="fFold" data-s="3" aria-controls="sb3" hidden>' + ic('down') + '</button></div><div class="bd" id="sb3"><div class="g2">';
   h += '<div class="fld"><span class="lb">התפקיד שלך</span>' + pickBtn('pkRole', f.role, 'בחר תפקיד', M.role ? ' err' : '') + '</div>';
   h += '<div class="fld"><span class="lb">השם שלך</span>' + pickBtn('pkObserver', f.observer, 'בחר שם', M.observer ? ' err' : '') + '</div>';
   h += '</div></div></div>';
 
   /* 4 — ציונים */
-  h += '<div class="sheet" id="st4"><div class="hd"><span class="step" aria-hidden="true">' + ic('star') + '<i>4</i></span><h2>ציונים</h2><span class="note">1 הנמוך, 5 הגבוה. "מה כל ציון אומר?" מתחת לכל קריטריון</span><span class="st-state" id="ss4"></span></div><div class="bd">';
+  h += '<div class="sheet" id="st4"><div class="hd"><span class="step" aria-hidden="true">' + ic('star') + '<i>4</i></span><h2>ציונים</h2><span class="note">1 הנמוך, 5 הגבוה. "מה כל ציון אומר?" מתחת לכל קריטריון</span><span class="st-state" id="ss4"></span><button type="button" class="st-x" id="sx4" data-act="fFold" data-s="4" aria-controls="sb4" hidden>' + ic('down') + '</button></div><div class="bd" id="sb4">';
   cfg.criteria.forEach(function (c, i) {
     var v = f.scores[i];
     var t = c.title || c.label, par = t.indexOf('('), main = par > 0 ? t.slice(0, par).trim() : t, sub = par > 0 ? t.slice(par).replace(/^\(|\)$/g, '').trim() : '';
@@ -395,7 +395,7 @@ VIEWS.form = function () {
   h += '</div></div>';
 
   /* 5 — סיכום */
-  h += '<div class="sheet" id="st5"><div class="hd"><span class="step" aria-hidden="true">' + ic('talk') + '<i>5</i></span><h2>סיכום ומשוב</h2><span class="st-state" id="ss5"></span></div><div class="bd">';
+  h += '<div class="sheet" id="st5"><div class="hd"><span class="step" aria-hidden="true">' + ic('talk') + '<i>5</i></span><h2>סיכום ומשוב</h2><span class="st-state" id="ss5"></span><button type="button" class="st-x" id="sx5" data-act="fFold" data-s="5" aria-controls="sb5" hidden>' + ic('down') + '</button></div><div class="bd" id="sb5">';
   h += '<div class="fld tone g"><div class="lbl-row"><label for="fKeep">נקודות לשימור</label><button type="button" class="btn ghost sm" data-act="bankOpen" data-f="keep">' + ic('list') + 'בנק ניסוחים</button></div><textarea id="fKeep" class="in' + (M.keep ? ' err' : '') + '" data-f="keep" placeholder="מה עבד טוב ושווה שתמשיך לעשות">' + esc(f.keep) + '</textarea></div>';
   h += '<div class="fld tone o"><div class="lbl-row"><label for="fImp">נקודות לשיפור</label><button type="button" class="btn ghost sm" data-act="bankOpen" data-f="improve">' + ic('list') + 'בנק המלצות</button></div><textarea id="fImp" class="in' + (M.improve ? ' err' : '') + '" data-f="improve" placeholder="מה כדאי לעשות אחרת בשיעור הבא">' + esc(f.improve) + '</textarea></div>';
   h += '<div class="fld"><label for="fPers">התייחסות אישית <span class="opt">רשות</span></label><textarea id="fPers" class="in" data-f="personal">' + esc(f.personal) + '</textarea></div>';
@@ -411,7 +411,7 @@ VIEWS.form = function () {
   h += '<div class="savebar" role="region" aria-label="שמירה והגשה"><div class="gauge" id="fGauge" aria-hidden="true">' + gaugeSvg() + '</div><div class="s"><div id="fScore">' + scoreBar() + '</div><div class="miss-line" id="fMissing" aria-live="polite"></div>' +
     '<div class="auto-st" id="fAuto" role="status" aria-live="polite">' + autoLine() + '</div></div>' +
     '<div class="cbs" id="fBars" role="group" aria-label="הציון בכל קריטריון">' + critBars() + '</div>' +
-    (FORM.prevR ? '<button type="button" class="btn sb-prev" data-act="rdToggle" data-r="' + FORM.prevR + '" aria-expanded="false">' + ic('book') + '<span>התצפית הקודמת</span></button>' : '') +
+    (FORM.prevR ? '<button type="button" class="btn sb-prev" data-act="rdToggle" data-r="' + FORM.prevR + '" aria-expanded="false" aria-label="התצפית הקודמת">' + ic('book') + '<span>התצפית הקודמת</span></button>' : '') +
     '<button type="button" class="btn sb-pv" data-act="fPreview">' + ic('eye') + 'תצוגה מקדימה</button><div class="sb-btns"><button type="button" class="btn" data-act="fCancel"' + dis + '>ביטול</button>' +
     (FORM.wasDone
       ? '<button type="button" class="btn pri" data-act="fSave" data-fin="1"' + dis + '>שמור שינויים</button>'
@@ -1011,6 +1011,7 @@ function updSteps() {
     }
   });
   var el = document.getElementById('fHead'); if (el) el.innerHTML = formHead();
+  foldApply(S);
   gaugeUpd();
   el = document.getElementById('fBars'); if (el) el.innerHTML = critBars();
   var m = document.getElementById('fMissing');
@@ -1019,6 +1020,7 @@ function updSteps() {
 ACT.fJump = function (el) {
   var t = document.getElementById('st' + el.dataset.s);
   if (!t) return;
+  foldOpen(+el.dataset.s);
   t.scrollIntoView({ behavior: 'smooth', block: 'start' });
   var f = t.querySelector('button.in,input,select,textarea,.rate button');
   if (f) setTimeout(function () { try { f.focus({ preventScroll: true }); } catch (e) {} }, 350);
@@ -1101,6 +1103,7 @@ function focusCrit(name) {
 }
 ACT.fJumpCrit = function (el) {
   var r = $('.rub[data-rub="' + el.dataset.i + '"]');
+  foldOpen(4);
   if (r) { r.scrollIntoView({ block: 'center', behavior: 'smooth' }); r.classList.add('flash'); setTimeout(function () { r.classList.remove('flash'); }, 1600); }
 };
 
@@ -1159,3 +1162,67 @@ ACT.qStar = function (el) {
   q.s = !q.s; formTouch();
   el.classList.toggle('on', q.s); el.setAttribute('aria-pressed', q.s); el.textContent = q.s ? '★ להפצה' : '☆ להפצה';
 };
+
+/* ---------- טלפון: יותר מקום לכתיבה ----------
+   בזמן הקלדה או גלילה למטה סרגל ההגשה מצטמצם לשורה אחת והתפריט התחתון מוסתר.
+   חוזרים כשגוללים למעלה, כשמפסיקים להקליד או בסוף הטופס. */
+var _fsT = null, _fsY = 0, _fsU = 0;
+// רק גלילה של האצבע מצמצמת, לא קפיצה של האתר עצמו (חזרה למקום, מעבר לשלב)
+['touchmove', 'wheel'].forEach(function (e) { document.addEventListener(e, function () { _fsU = Date.now(); }, { passive: true }); });
+function fSlim(on) { document.body.classList.toggle('fslim', !!on && ST.view === 'form' && !isWide()); }
+function fTyping() { var a = document.activeElement; return !!a && /^(TEXTAREA|INPUT)$/.test(a.tagName) && !/^(checkbox|radio|date|button)$/.test(a.type) && !!$('#main') && $('#main').contains(a); }
+document.addEventListener('focusin', function () { if (ST.view === 'form' && fTyping()) { clearTimeout(_fsT); fSlim(true); } });
+// השהיה: אחרת הסרגל זז מתחת לאצבע באמצע לחיצה על "הגש"
+document.addEventListener('focusout', function () { clearTimeout(_fsT); _fsT = setTimeout(function () { if (!fTyping()) fSlim(false); }, 450); });
+window.addEventListener('scroll', function () {
+  if (ST.view !== 'form') { if (document.body.classList.contains('fslim')) fSlim(false); return; }
+  var y = window.scrollY, dy = y - _fsY, left = document.documentElement.scrollHeight - innerHeight - y;
+  if (Math.abs(dy) < 8) return;
+  _fsY = y;
+  if (fTyping()) return;
+  if (dy > 0 && Date.now() - _fsU > 1500) return;
+  fSlim(dy > 0 && y > 200 && left > 160);
+}, { passive: true });
+
+/* קיפול שלב שהושלם, בטלפון. מתקפל לבד רק שלב מלא שכבר עלה מעל המסך, כשממשיכים
+   לשלב הבא, והגלילה מתוקנת כך ששום דבר לא זז מתחת לאצבע. הנתונים ב-FORM ולא נוגעים בהם.
+   שלב שהמשתמש פתח בעצמו נשאר פתוח. */
+function foldApply(S) {
+  var F = FORM.fold || (FORM.fold = {});
+  (S || stepState(FORM.f)).forEach(function (x, i) {
+    var k = i + 1, sh = document.getElementById('st' + k), b = document.getElementById('sx' + k);
+    if (!sh || !b) return;
+    if (!x.done) delete F[k];
+    var on = !!F[k] && !isWide();
+    sh.classList.toggle('folded', on);
+    b.hidden = !x.done || isWide();
+    b.setAttribute('aria-expanded', String(!on));
+    b.setAttribute('aria-label', (on ? 'פתח את השלב ' : 'קפל את השלב ') + x.t);
+  });
+}
+function foldOpen(k) { if (!FORM) return; (FORM.foldNo || (FORM.foldNo = {}))[k] = 1; if (FORM.fold) delete FORM.fold[k]; foldApply(); }
+ACT.fFold = function (el) {
+  var k = +el.dataset.s;
+  if ((FORM.fold || {})[k]) { foldOpen(k); return; }
+  FORM.fold[k] = 1; if (FORM.foldNo) delete FORM.foldNo[k];
+  foldApply();
+};
+function foldPast(ev) {
+  if (ST.view !== 'form' || !FORM || isWide() || !ev.target.closest) return;
+  var sh = ev.target.closest('.form [id^=st]'), k = sh ? +sh.id.slice(2) : 0;
+  if (!(k > 1)) return;
+  var S = stepState(FORM.f), cur = document.getElementById('st' + k), any = false;
+  if (!cur) return;
+  for (var i = 1; i < k; i++) {
+    var e = document.getElementById('st' + i);
+    if (S[i - 1].done && !(FORM.fold || {})[i] && !(FORM.foldNo || {})[i] && e && e.getBoundingClientRect().bottom < 0) { (FORM.fold || (FORM.fold = {}))[i] = 1; any = true; }
+  }
+  if (!any) return;
+  var y = cur.getBoundingClientRect().top;
+  foldApply(S);
+  window.scrollBy(0, cur.getBoundingClientRect().top - y);
+  _fsY = window.scrollY;
+}
+document.addEventListener('focusin', foldPast);
+document.addEventListener('click', foldPast);
+window.addEventListener('resize', function () { if (ST.view === 'form' && FORM && document.getElementById('st1')) foldApply(); });

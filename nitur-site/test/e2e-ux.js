@@ -501,7 +501,92 @@ const PHONE = { viewport: { width: 390, height: 844 }, touch: true };
     ok(!wb.props.W_ERR, '"טיפלתי" מנקה את התקלות');
     errs.push(...a.errors); await a.ctx.close();
   };
-  const res = await Promise.allSettled([ops327(), safe326(), dev324(), fb325(), wide(), phone(), other(), rough(), prevRead(), who322()]);
+  const a328 = async () => {
+    sec('נגישות, שרת איטי וטופס בטלפון (3.28)');
+    const a = await open({ browser, T: build()}), p = a.page; await settle(p); await p.evaluate(() => { window.__SLOW_MS = 700; });
+    const inDlg = () => p.evaluate(() => $('.dlg').contains(document.activeElement));
+    const titles = [];
+    for (const v of ['home', 'list', 'mash', 'rep', 'care', 'adm']) { await p.evaluate(v => go(v), v); await settle(p); titles.push(await p.title()); }
+    ok(new Set(titles).size === 6 && titles[0] === 'ניטור תצפיות' && titles[1] === 'תצפיות - ניטור תצפיות', 'כותרת דפדפן שונה בכל מסך: ' + titles.join(' | '));
+    await p.evaluate(() => go('card', { n: Object.keys(X.byMash)[0] })); await settle(p);
+    ok(await p.evaluate(() => $('#main h1').textContent === ST.p.n && document.title.indexOf(ST.p.n) === 0), 'כרטיס מש"קית: כותרת ראשית עם השם');
+
+    // חלון: Tab ו-Shift+Tab נשארים בפנים, והמיקוד חוזר
+    await p.locator('.rail [data-act="reportOpen"]').focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(80);
+    let stay = true; for (let i = 0; i < 12; i++) { await p.keyboard.press(i < 8 ? 'Tab' : 'Shift+Tab'); stay = stay && await inDlg(); }
+    ok(stay, '12 לחיצות Tab נשארות בתוך החלון');
+    ok(await p.evaluate(() => $('#app').inert && !$('#toasts').inert), 'הדף שמאחור מנוטרל, ההודעות לא');
+    await p.keyboard.press('Escape');
+    ok(await p.evaluate(() => !$('#app').inert && document.activeElement.dataset.act === 'reportOpen'), 'אחרי סגירה המיקוד חוזר לכפתור');
+    await p.evaluate(() => { openDlg({ title: 'א', html: '<button class="btn">1</button>' }); openDlg({ title: 'ב', html: '<button class="btn">2</button>' }); closeDlg(null); });
+    ok(await p.evaluate(() => !$('#app').inert && !$('.ov')), 'חלון שנפתח מתוך חלון: הדף חוזר לפעול');
+    await p.evaluate(() => { go('care'); }); await settle(p);
+    await p.locator('.tabs [data-t="risk"]').focus();
+    await p.evaluate(() => { openDlg({ title: 'א', html: '<button class="btn">1</button>' }); render(); closeDlg(null); });
+    ok(await p.evaluate(() => document.activeElement.dataset.t === 'risk'), 'גם אם המסך צויר מחדש, המיקוד חוזר לאותו כפתור');
+
+    // שרת שלא עונה
+    const calls = async (fn, plan, ms) => p.evaluate(async ([fn, plan, ms]) => {
+      const real = google.script.run; let n = 0, seen = '';
+      const run = { ok: null, no: null, withSuccessHandler(f) { const r = Object.create(run); Object.assign(r, this); r.ok = f; return r; }, withFailureHandler(f) { const r = Object.create(run); Object.assign(r, this); r.no = f; return r; } };
+      run[fn] = function () { const a = plan[n++], me = this; if (a === 'ok') setTimeout(() => me.ok(n), 50); if (a === 'late') setTimeout(() => me.ok('late'), 1100); };
+      google.script.run = run; TOK = '';
+      const t = setInterval(() => { const e = $('#slow'); if (e && !e.hidden) seen = e.textContent; }, 40);
+      const out = await Promise.race([call(fn).then(v => 'ok:' + v, e => 'err:' + e.message), new Promise(r => setTimeout(() => r('hang'), ms))]);
+      clearInterval(t); google.script.run = real;
+      return { out, n, seen, hid: !$('#slow') || $('#slow').hidden, busy: _pending };
+    }, [fn, plan, ms]);
+    let r = await calls('apiLog', ['', 'ok'], 4000);
+    ok(r.out === 'ok:2' && r.n === 2 && /עונה לאט/.test(r.seen) && r.hid && !r.busy, 'קריאת צפייה שנתקעה: הודעה, ניסיון שני, והתשובה מגיעה ' + JSON.stringify(r));
+    r = await calls('apiSave', ['late'], 4000);
+    ok(r.out === 'ok:late' && r.n === 1 && /לא לסגור/.test(r.seen), 'שמירה איטית לא נשלחת פעמיים ' + JSON.stringify(r));
+    r = await calls('apiSave', [''], 5000);
+    ok(/לנסות שוב/.test(r.out) && r.n === 1 && r.hid && !r.busy, 'שמירה שלא נענתה: משתחררת עם הסבר ' + JSON.stringify(r));
+    r = await calls('apiLog', ['', ''], 4000);
+    ok(/לא ענה/.test(r.out) && r.n === 2, 'צפייה בלי תשובה: הסבר ' + JSON.stringify(r));
+    r = await calls('apiDelete', ['ok'], 2000);
+    ok(r.out === 'ok:1' && !r.seen, 'קריאה רגילה: בלי שום הודעה');
+    errs.push(...a.errors); await a.ctx.close();
+
+    // טופס בטלפון
+    const b = await open({ browser, T: build(), ...PHONE, dpr: 2 }), q = b.page; await settle(q);
+    await q.evaluate(() => go('form')); await settle(q);
+    await q.evaluate(() => { const r = D.roster.find(r => r.n && r.ra && !r.g), f = FORM.f; Object.assign(f, { mashakit: r.n, rashut: r.ra, school: 'בית ספר', klass: 'ז1', shift: D.lists.shifts[0], lesson: 'שיעור 1', role: 'מנהד', observer: 'בודק' }); render(); }); await settle(q);
+    ok(await q.locator('.folded').count() === 0, 'שלבים מלאים לא מתקפלים מול העיניים');
+    const full = await q.evaluate(() => document.documentElement.scrollHeight), box = q.locator('.rub[data-rub="1"] .rv4');
+    await box.scrollIntoViewIfNeeded(); await q.evaluate(() => scrollBy(0, 200)); await q.waitForTimeout(150);
+    const y0 = (await box.boundingBox()).y; await box.tap(); await q.waitForTimeout(200);
+    const y1 = (await box.boundingBox()).y;
+    ok(Math.abs(y1 - y0) < 3, 'הקיפול לא מזיז את מה שנלחץ (' + y0 + ' ← ' + y1 + ')');
+    ok(await q.locator('.folded').count() === 3 && await q.evaluate(() => FORM.f.scores[1] === 4 && FORM.f.klass === 'ז1'), 'שלושת השלבים שמעל התקפלו, והנתונים שמורים');
+    ok(await q.evaluate(h => document.documentElement.scrollHeight < h - 500, full), 'הטופס התקצר');
+    await q.screenshot({ path: OUT + '/shots/ux-form-fold.png' });
+    await q.locator('#sp2').tap(); await q.waitForTimeout(700);
+    ok(await q.locator('#fKlass').isVisible() && await q.locator('#sx2').getAttribute('aria-expanded') === 'true', 'לחיצה על מספר השלב פותחת אותו');
+    await box.scrollIntoViewIfNeeded(); await q.evaluate(() => scrollBy(0, 200)); await box.tap();
+    ok(await q.locator('#fKlass').isVisible(), 'שלב שנפתח ביד נשאר פתוח');
+    await q.evaluate(() => { FORM.f.klass = ''; updSteps(); FORM.fold[2] = 1; updSteps(); });
+    ok(await q.locator('#st2.folded').count() === 0, 'שלב שחסר בו משהו אף פעם לא מקופל');
+
+    const h0 = (await q.locator('.savebar').boundingBox()).height;
+    await q.locator('#fDet2').focus(); await q.waitForTimeout(100);
+    const h1 = (await q.locator('.savebar').boundingBox()).height;
+    ok(h1 < 70 && h1 < h0 && !await q.locator('.tabbar').isVisible() && await q.locator('.savebar [data-act="fSave"]').isVisible(), 'בזמן הקלדה: סרגל בשורה אחת, בלי תפריט, והגשה זמינה (' + h0 + ' ← ' + h1 + ')');
+    await q.screenshot({ path: OUT + '/shots/ux-form-slim.png' });
+    await q.evaluate(() => document.activeElement.blur()); await q.waitForTimeout(600);
+    ok(await q.locator('.tabbar').isVisible(), 'אחרי ההקלדה הכל חוזר');
+    await q.evaluate(() => scrollTo(0, 900)); await q.waitForTimeout(150);
+    ok(await q.locator('.tabbar').isVisible(), 'קפיצה של האתר לא מסתירה את התפריט');
+    await q.evaluate(() => { document.dispatchEvent(new Event('touchmove')); scrollBy(0, 120); }); await q.waitForTimeout(150);
+    ok(!await q.locator('.tabbar').isVisible(), 'גלילה למטה באצבע מצמצמת');
+    await q.evaluate(() => scrollBy(0, -60)); await q.waitForTimeout(150);
+    ok(await q.locator('.tabbar').isVisible(), 'גלילה למעלה מחזירה');
+    ok(await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'בלי גלילה לצד');
+    await q.evaluate(() => { document.body.classList.add('fslim'); FORM.saved = true; FORM.dirty = false; go('home', {}, { force: true }); }); await settle(q); await q.evaluate(() => { scrollTo(0, 300); }); await q.waitForTimeout(150);
+    ok(await q.locator('.tabbar').isVisible(), 'ביציאה מהטופס התפריט תמיד מוצג');
+    errs.push(...b.errors); await b.ctx.close();
+  };
+  const res = await Promise.allSettled([a328(), ops327(), safe326(), dev324(), fb325(), wide(), phone(), other(), rough(), prevRead(), who322()]);
   res.forEach(r => { if (r.status === 'rejected') ok(false, 'CRASHED: ' + r.reason.stack.split('\n').slice(0, 6).join('\n')); });
   await browser.close();
   ok(!errs.length, 'אין שגיאות JavaScript: ' + errs.slice(0, 3).join(' || '));

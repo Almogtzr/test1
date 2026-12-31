@@ -58,6 +58,7 @@ function afterRender() {
   $$('.tabs').forEach(function (t) { var on = t.querySelector('.on'); if (on && t.scrollWidth > t.clientWidth + 2) t.scrollLeft += on.getBoundingClientRect().left + on.offsetWidth / 2 - t.getBoundingClientRect().left - t.clientWidth / 2; });
   if (ST.view === 'form' && typeof updSteps === 'function') updSteps();
   if (typeof rdSync === 'function') rdSync();
+  if (ST.view !== 'form') document.body.classList.remove('fslim');
   if (!X) return;
   var crit = X.alerts.filter(function (a) { return a.sev === 1; }).length;
   ['#railN', '#tabN'].forEach(function (id) {

@@ -93,7 +93,7 @@ h1,h2,h3,p{margin:0}
   .rail nav .n{margin-inline-start:auto;background:var(--red);color:#fff;border-radius:9px;font-size:11px;font-weight:700;padding:0 6px;line-height:18px}
   .rail .me{padding:12px 22px 0;border-top:1px solid var(--rule-2);font-size:12px;line-height:1.35;color:var(--ink-3)}
   .rail .me b{display:block;color:var(--ink);font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis}
-  .rail .me button{border:0;background:none;color:var(--blue);padding:6px 0 0;font-size:12px}
+  .rail .me button{border:0;background:none;color:var(--blue);padding:3px 0;min-height:24px;font-size:12px}
   .main{padding:28px clamp(24px,2.2vw,56px) 48px;margin:0;max-width:none}
 }
 
@@ -1356,6 +1356,34 @@ tr[data-pr="4"] td:first-child{border-inline-start-color:var(--blue-mark)}
 @media (max-width:640px){.semr{grid-template-columns:1fr 1fr;border-bottom:1px solid var(--rule);padding-bottom:12px}.semr label:first-child{grid-column:1/-1}.semr .btn{justify-self:start}}
 @media print{.envbar{display:none}}
 
+/* 3.28: נגישות, שרת איטי, וטופס בטלפון */
+h1.name{margin:0;letter-spacing:0}
+.sro{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.slow{position:fixed;z-index:95;top:14px;inset-inline:0;margin:auto;width:max-content;max-width:calc(100vw - 24px);padding:10px 16px;border-radius:var(--r);background:var(--yellow-wash);border:1px solid #F1DDA0;color:var(--ink);font-size:14px;font-weight:600;box-shadow:var(--shadow)}
+.slow[hidden]{display:none}
+select.in{appearance:none;-webkit-appearance:none;padding-inline-end:34px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237A8792' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-size:16px;background-position:left 12px center}
+@media(max-width:959px){
+  body.fslim .tabbar,body.fslim .savebar .gauge,body.fslim .savebar .sb-prev span,body.fslim .savebar .sb-pv,body.fslim .savebar .miss-line{display:none}
+  body.fslim .savebar{bottom:max(8px,env(safe-area-inset-bottom));flex-wrap:nowrap;padding:6px 10px}
+  body.fslim .savebar .s{flex:1 1 auto}
+  body.fslim .savebar .s b{font-size:18px}
+  body.fslim .savebar #fScore span{display:none}
+  /* שדה שמקבל מיקוד לא מסתתר מאחורי סרגל השלבים או סרגל ההגשה (WCAG 2.4.11) */
+  .form .sheet .in,.form .sheet button{scroll-margin:130px 0 170px}
+  body.fslim .savebar .sb-prev{order:0;flex:0 0 44px;min-height:44px;padding:0;justify-content:center}
+  body.fslim .savebar .sb-btns{flex:0 0 auto}
+  body.fslim .savebar .sb-btns .btn{flex:0 0 auto}
+}
+.stack{height:26px}.stack i{min-width:26px}
+.st-x{border:0;background:none;width:40px;height:40px;margin:-9px 0;display:flex;align-items:center;justify-content:center;color:var(--ink-2);border-radius:50%}
+.st-x[hidden]{display:none}
+.st-x svg{width:20px;height:20px;transform:rotate(180deg);transition:transform .15s}
+.folded .st-x svg{transform:none}
+.folded>.bd,.folded>.hd .note{display:none}
+.form .sheet.folded[id^=st]>.hd{padding-bottom:18px}
+@media(max-width:600px){#st4 .st-state{flex:1 1 calc(100% - 60px);min-height:22px}}
+@media(max-width:600px){.stack-row{grid-template-columns:1fr auto;row-gap:4px;margin-bottom:12px}.stack-row .l{order:1}.stack-row .v{order:2}.stack-row .stack{order:3;grid-column:1/-1}}
+
 </style>
 </head>
 <body>
@@ -1392,7 +1420,7 @@ var ST = {
 };
 var ACT = {}, VIEWS = {}, CH = {}, INP = {};
 /* גרסת הממשק — חייבת להיות זהה ל-WEB.VERSION בשרת. BUILD נכתב בזמן הבנייה. */
-var UI_VERSION = '3.27', BUILD = '2026-12-30 (cc60af2)';
+var UI_VERSION = '3.28', BUILD = '2026-12-31 (3e9a981)';
 
 function $(s, el) { return (el || document).querySelector(s); }
 function $$(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }
@@ -1506,17 +1534,49 @@ function setTok(t, shared) {
   try { if (TOK) localStorage.setItem('niturTok', TOK); else localStorage.removeItem('niturTok'); } catch (e) {}
 }
 var NO_TOK = { apiLoginStart: 1, apiLoginVerify: 1, apiLogout: 1, apiWho: 1 };
+/* ---------- כשהשרת לא עונה ----------
+   אחרי 20 שניות מופיעה הודעה. קריאה שרק מביאה נתונים נשלחת פעם נוספת, והתשובה
+   הראשונה קובעת. פעולה שכותבת לא נשלחת שוב לבד. שמירת תצפית נעצרת אחרי 90 שניות
+   ומותר לנסות שוב: המזהה הקבוע (FORM.id) מונע כפילות. */
+var READS = { apiInit: 1, apiObservation: 1, apiPersonFile: 1, apiLog: 1, apiTrash: 1, apiRefresh: 1, apiBestList: 1, apiKeepExamples: 1, apiReports: 1, apiUsage: 1, apiUsers: 1, apiDevices: 1, apiManhadEmails: 1, apiAutoStatus: 1, apiHealth: 1, apiBackups: 1, apiFbDraft: 1 };
+var QUIET = { apiPing: 1, apiWho: 1, apiReport: 1 };
+var _slow = [];
+function slowDraw() {
+  var el = $('#slow');
+  if (!_slow.length) { if (el) el.hidden = true; return; }
+  if (!el) { el = document.createElement('div'); el.id = 'slow'; el.className = 'slow no-print'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+  var w = _slow.some(function (x) { return !READS[x.fn]; });
+  el.textContent = w ? 'השרת עונה לאט. הפעולה עוד לא הסתיימה, לא לסגור את הדף.' : 'השרת עונה לאט. מנסים שוב, אפשר להמשיך לחכות.';
+  el.hidden = false;
+}
 function call(fn) {
-  var args = Array.prototype.slice.call(arguments, 1);
+  var args = Array.prototype.slice.call(arguments, 1), read = !!READS[fn], unit = window.__SLOW_MS || 20000;
   busy(1);
   return new Promise(function (res, rej) {
-    try {
-      var r = google.script.run
-        .withSuccessHandler(function (v) { busy(-1); res(v); })
-        .withFailureHandler(function (e) { busy(-1); rej(new Error(cleanErr(e))); });
-      if (TOK && !NO_TOK[fn]) r.apiAs(TOK, fn, args);
-      else r[fn].apply(r, args);
-    } catch (e) { busy(-1); rej(new Error(cleanErr(e))); }
+    var over = false, me = { fn: fn }, t1, t2;
+    var end = function (f, v) {
+      if (over) return;
+      over = true; clearTimeout(t1); clearTimeout(t2); busy(-1);
+      var i = _slow.indexOf(me); if (i >= 0) { _slow.splice(i, 1); slowDraw(); }
+      f(v);
+    };
+    var send = function (again) {
+      try {
+        var r = google.script.run
+          .withSuccessHandler(function (v) { end(res, v); })
+          .withFailureHandler(function (e) { if (!again) end(rej, new Error(cleanErr(e))); });
+        if (TOK && !NO_TOK[fn]) r.apiAs(TOK, fn, args);
+        else r[fn].apply(r, args);
+      } catch (e) { if (!again) end(rej, new Error(cleanErr(e))); }
+    };
+    send(false);
+    if (QUIET[fn] || over) return;
+    t1 = setTimeout(function () { _slow.push(me); slowDraw(); if (read) send(true); }, unit);
+    t2 = setTimeout(function () {
+      end(rej, new Error(read ? 'השרת לא ענה. בדוק את החיבור לרשת ונסה שוב.'
+        : fn === 'apiSave' ? 'השרת לא אישר את השמירה. מה שכתבת נשמר במכשיר, ואפשר לנסות שוב בלי חשש לכפילות.'
+        : 'לא התקבלה תשובה מהשרת. רענן את הדף ובדוק אם הפעולה בוצעה, לפני שמנסים שוב.'));
+    }, unit * (read ? 3 : fn === 'apiSave' ? 4.5 : 19));
   });
 }
 
@@ -1543,7 +1603,14 @@ function closeDlg(val) {
   if (!_dlg) return;
   var d = _dlg; _dlg = null;
   if (d.el.parentNode) d.el.parentNode.removeChild(d.el);
-  if (d.prev && d.prev.focus) { try { d.prev.focus(); } catch (e) {} }
+  (d.off || []).forEach(function (e) { e.inert = false; });
+  // המיקוד חוזר לכפתור שפתח את החלון. אם המסך צויר מחדש בינתיים: לאותו כפתור במסך החדש, ואם אין כזה, לתוכן
+  var p = d.prev;
+  if (p && !document.contains(p) && p.dataset && p.dataset.act) {
+    p = $$('[data-act="' + p.dataset.act + '"]').filter(function (b) { return Object.keys(d.prev.dataset).every(function (k) { return b.dataset[k] === d.prev.dataset[k]; }); })[0];
+  }
+  if (!p || p === document.body || !document.contains(p)) p = $('#main');
+  if (p) { try { p.focus({ preventScroll: true }); } catch (e) {} }
   if (d.done) d.done(val === undefined ? null : val);
 }
 function openDlg(o) {
@@ -1554,14 +1621,26 @@ function openDlg(o) {
     '<div class="dh"><h2>' + esc(o.title) + '</h2><button type="button" data-act="dlgClose" aria-label="סגור">' + ic('x') + '</button></div>' +
     (o.html || '') + '</div>';
   ov.addEventListener('mousedown', function (ev) { if (ev.target === ov) closeDlg(null); });
+  var prev = document.activeElement;
+  // הדף שמאחור מנוטרל: לא מגיעים אליו ב-Tab, ולא קורא מסך
+  var off = Array.prototype.filter.call(document.body.children, function (e) { return e.id !== 'toasts' && e.id !== 'slow' && !e.inert && e.tagName !== 'SCRIPT'; });
+  off.forEach(function (e) { e.inert = true; });
   document.body.appendChild(ov);
-  _dlg = { el: ov, done: o.done, prev: document.activeElement, onAct: o.onAct };
+  _dlg = { el: ov, done: o.done, prev: prev, onAct: o.onAct, off: off };
   var f = $('[data-focus]', ov) || $('input,select,textarea,button.btn', ov);
   if (f) setTimeout(function () { try { f.focus(); } catch (e) {} }, 30);
   return ov;
 }
 ACT.dlgClose = function () { closeDlg(null); };
 document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && _dlg) closeDlg(null); });
+/* Tab מסתובב בתוך החלון הפתוח */
+document.addEventListener('keydown', function (ev) {
+  if (ev.key !== 'Tab' || !_dlg) return;
+  var l = $$('a[href],button,input,select,textarea,summary,[tabindex]', _dlg.el).filter(function (e) { return !e.disabled && e.tabIndex >= 0 && e.offsetParent !== null; });
+  if (!l.length) { ev.preventDefault(); return; }
+  var a = document.activeElement, inside = _dlg.el.contains(a);
+  if (!inside || (ev.shiftKey ? a === l[0] : a === l[l.length - 1])) { ev.preventDefault(); (ev.shiftKey ? l[l.length - 1] : l[0]).focus(); }
+});
 
 function confirmBox(o) {
   return new Promise(function (res) {
@@ -1658,6 +1737,7 @@ function table(id, cols, rows, o) {
   var h = '<div class="twrap" data-tbl="' + no + '"><div class="tw"><table class="t"><thead><tr>';
   cols.forEach(function (c) {
     var on = s && s.k === c.k;
+    if (!c.t) { h += '<th><span class="sro">פעולות</span></th>'; return; }
     h += '<th class="s' + (c.n ? ' n' : '') + '" data-act="sort" data-id="' + esc(id) + '" data-k="' + esc(c.k) + '" data-num="' + (c.n ? 1 : 0) + '"' +
       (on ? ' aria-sort="' + (s.d === 'd' ? 'descending' : 'ascending') + '"' : '') + ' tabindex="0">' + esc(c.t) +
       (on ? '<span class="ar">' + (s.d === 'd' ? '▼' : '▲') + '</span>' : '') + '</th>';
@@ -1742,6 +1822,10 @@ function render() {
     if (window.console) console.error(e);
     autoReport('מסך ' + ST.view + ': ' + e.message, e.stack || '');
   }
+  // שם המסך: קורא מסך מקריא אותו כשהמיקוד עובר לתוכן
+  var h1 = $('h1', m), nm = (h1 && h1.textContent.trim()) || 'ניטור תצפיות';
+  m.setAttribute('aria-label', nm);
+  document.title = nm === 'ניטור תצפיות' ? nm : nm + ' - ניטור תצפיות';
   if (typeof afterRender === 'function') afterRender();
 }
 
@@ -3500,7 +3584,7 @@ VIEWS.form = function () {
   /* 1 — מי נצפתה */
   var res = resolveLocal(f.mashakit, f.rashut);
   h += stepperHtml();
-  h += '<div class="fwrap"><div class="fgrid"><div class="sheet" id="st1"><div class="hd"><span class="step" aria-hidden="true">' + ic('user') + '<i>1</i></span><h2>מי נצפתה</h2><span class="st-state" id="ss1"></span></div><div class="bd">';
+  h += '<div class="fwrap"><div class="fgrid"><div class="sheet" id="st1"><div class="hd"><span class="step" aria-hidden="true">' + ic('user') + '<i>1</i></span><h2>מי נצפתה</h2><span class="st-state" id="ss1"></span><button type="button" class="st-x" id="sx1" data-act="fFold" data-s="1" aria-controls="sb1" hidden>' + ic('down') + '</button></div><div class="bd" id="sb1">';
   h += '<div class="fld"><span class="lb">מש"קית</span>' + pickBtn('pkMash', f.mashakit, 'בחר מש"קית', M.mashakit ? ' err' : '') + '</div>';
   h += '<div class="g2"><div class="fld"><span class="lb">רשות</span>' + pickBtn('pkRashut', f.rashut, res.rashuyot.length > 1 ? 'היא משובצת בכמה רשויות — בחר' : 'בחר רשות', M.rashut ? ' err' : '') + '</div>' +
     '<div class="fld"><span class="lb">בית ספר</span>' + pickBtn('pkSchool', f.school, f.rashut ? 'בחר בית ספר' : 'בחר רשות קודם', M.school ? ' err' : '') + '</div></div>';
@@ -3519,7 +3603,7 @@ VIEWS.form = function () {
 
   /* 2 — השיעור */
   var hasBoost = f.boost && f.boost !== cfg.noBoost;
-  h += '<div class="sheet" id="st2"><div class="hd"><span class="step" aria-hidden="true">' + ic('book') + '<i>2</i></span><h2>השיעור</h2><span class="st-state" id="ss2"></span></div><div class="bd"><div class="g2">';
+  h += '<div class="sheet" id="st2"><div class="hd"><span class="step" aria-hidden="true">' + ic('book') + '<i>2</i></span><h2>השיעור</h2><span class="st-state" id="ss2"></span><button type="button" class="st-x" id="sx2" data-act="fFold" data-s="2" aria-controls="sb2" hidden>' + ic('down') + '</button></div><div class="bd" id="sb2"><div class="g2">';
   h += '<div class="fld"><label for="fDate">תאריך</label><input id="fDate" class="in' + (M.date ? ' err' : '') + '" type="date" data-f="date" value="' + esc(f.date) + '" max="' + esc(D.today) + '"></div>';
   h += '<div class="fld"><label for="fKlass">כיתה</label><input id="fKlass" class="in' + (M.klass ? ' err' : '') + '" data-f="klass" value="' + esc(f.klass) + '" placeholder="לדוגמה ז\'2" autocomplete="off"></div>';
   h += '<div class="fld"><label for="fShift">שיפט</label><select id="fShift" class="in' + (M.shift ? ' err' : '') + '" data-ch="fShift"><option value="">בחר שיפט</option>' +
@@ -3535,13 +3619,13 @@ VIEWS.form = function () {
   h += '</div></div>';
 
   /* 3 — המתצפת */
-  h += '<div class="sheet" id="st3"><div class="hd"><span class="step" aria-hidden="true">' + ic('eye') + '<i>3</i></span><h2>מי צפה</h2><span class="st-state" id="ss3"></span></div><div class="bd"><div class="g2">';
+  h += '<div class="sheet" id="st3"><div class="hd"><span class="step" aria-hidden="true">' + ic('eye') + '<i>3</i></span><h2>מי צפה</h2><span class="st-state" id="ss3"></span><button type="button" class="st-x" id="sx3" data-act="fFold" data-s="3" aria-controls="sb3" hidden>' + ic('down') + '</button></div><div class="bd" id="sb3"><div class="g2">';
   h += '<div class="fld"><span class="lb">התפקיד שלך</span>' + pickBtn('pkRole', f.role, 'בחר תפקיד', M.role ? ' err' : '') + '</div>';
   h += '<div class="fld"><span class="lb">השם שלך</span>' + pickBtn('pkObserver', f.observer, 'בחר שם', M.observer ? ' err' : '') + '</div>';
   h += '</div></div></div>';
 
   /* 4 — ציונים */
-  h += '<div class="sheet" id="st4"><div class="hd"><span class="step" aria-hidden="true">' + ic('star') + '<i>4</i></span><h2>ציונים</h2><span class="note">1 הנמוך, 5 הגבוה. "מה כל ציון אומר?" מתחת לכל קריטריון</span><span class="st-state" id="ss4"></span></div><div class="bd">';
+  h += '<div class="sheet" id="st4"><div class="hd"><span class="step" aria-hidden="true">' + ic('star') + '<i>4</i></span><h2>ציונים</h2><span class="note">1 הנמוך, 5 הגבוה. "מה כל ציון אומר?" מתחת לכל קריטריון</span><span class="st-state" id="ss4"></span><button type="button" class="st-x" id="sx4" data-act="fFold" data-s="4" aria-controls="sb4" hidden>' + ic('down') + '</button></div><div class="bd" id="sb4">';
   cfg.criteria.forEach(function (c, i) {
     var v = f.scores[i];
     var t = c.title || c.label, par = t.indexOf('('), main = par > 0 ? t.slice(0, par).trim() : t, sub = par > 0 ? t.slice(par).replace(/^\(|\)$/g, '').trim() : '';
@@ -3561,7 +3645,7 @@ VIEWS.form = function () {
   h += '</div></div>';
 
   /* 5 — סיכום */
-  h += '<div class="sheet" id="st5"><div class="hd"><span class="step" aria-hidden="true">' + ic('talk') + '<i>5</i></span><h2>סיכום ומשוב</h2><span class="st-state" id="ss5"></span></div><div class="bd">';
+  h += '<div class="sheet" id="st5"><div class="hd"><span class="step" aria-hidden="true">' + ic('talk') + '<i>5</i></span><h2>סיכום ומשוב</h2><span class="st-state" id="ss5"></span><button type="button" class="st-x" id="sx5" data-act="fFold" data-s="5" aria-controls="sb5" hidden>' + ic('down') + '</button></div><div class="bd" id="sb5">';
   h += '<div class="fld tone g"><div class="lbl-row"><label for="fKeep">נקודות לשימור</label><button type="button" class="btn ghost sm" data-act="bankOpen" data-f="keep">' + ic('list') + 'בנק ניסוחים</button></div><textarea id="fKeep" class="in' + (M.keep ? ' err' : '') + '" data-f="keep" placeholder="מה עבד טוב ושווה שתמשיך לעשות">' + esc(f.keep) + '</textarea></div>';
   h += '<div class="fld tone o"><div class="lbl-row"><label for="fImp">נקודות לשיפור</label><button type="button" class="btn ghost sm" data-act="bankOpen" data-f="improve">' + ic('list') + 'בנק המלצות</button></div><textarea id="fImp" class="in' + (M.improve ? ' err' : '') + '" data-f="improve" placeholder="מה כדאי לעשות אחרת בשיעור הבא">' + esc(f.improve) + '</textarea></div>';
   h += '<div class="fld"><label for="fPers">התייחסות אישית <span class="opt">רשות</span></label><textarea id="fPers" class="in" data-f="personal">' + esc(f.personal) + '</textarea></div>';
@@ -3577,7 +3661,7 @@ VIEWS.form = function () {
   h += '<div class="savebar" role="region" aria-label="שמירה והגשה"><div class="gauge" id="fGauge" aria-hidden="true">' + gaugeSvg() + '</div><div class="s"><div id="fScore">' + scoreBar() + '</div><div class="miss-line" id="fMissing" aria-live="polite"></div>' +
     '<div class="auto-st" id="fAuto" role="status" aria-live="polite">' + autoLine() + '</div></div>' +
     '<div class="cbs" id="fBars" role="group" aria-label="הציון בכל קריטריון">' + critBars() + '</div>' +
-    (FORM.prevR ? '<button type="button" class="btn sb-prev" data-act="rdToggle" data-r="' + FORM.prevR + '" aria-expanded="false">' + ic('book') + '<span>התצפית הקודמת</span></button>' : '') +
+    (FORM.prevR ? '<button type="button" class="btn sb-prev" data-act="rdToggle" data-r="' + FORM.prevR + '" aria-expanded="false" aria-label="התצפית הקודמת">' + ic('book') + '<span>התצפית הקודמת</span></button>' : '') +
     '<button type="button" class="btn sb-pv" data-act="fPreview">' + ic('eye') + 'תצוגה מקדימה</button><div class="sb-btns"><button type="button" class="btn" data-act="fCancel"' + dis + '>ביטול</button>' +
     (FORM.wasDone
       ? '<button type="button" class="btn pri" data-act="fSave" data-fin="1"' + dis + '>שמור שינויים</button>'
@@ -4177,6 +4261,7 @@ function updSteps() {
     }
   });
   var el = document.getElementById('fHead'); if (el) el.innerHTML = formHead();
+  foldApply(S);
   gaugeUpd();
   el = document.getElementById('fBars'); if (el) el.innerHTML = critBars();
   var m = document.getElementById('fMissing');
@@ -4185,6 +4270,7 @@ function updSteps() {
 ACT.fJump = function (el) {
   var t = document.getElementById('st' + el.dataset.s);
   if (!t) return;
+  foldOpen(+el.dataset.s);
   t.scrollIntoView({ behavior: 'smooth', block: 'start' });
   var f = t.querySelector('button.in,input,select,textarea,.rate button');
   if (f) setTimeout(function () { try { f.focus({ preventScroll: true }); } catch (e) {} }, 350);
@@ -4267,6 +4353,7 @@ function focusCrit(name) {
 }
 ACT.fJumpCrit = function (el) {
   var r = $('.rub[data-rub="' + el.dataset.i + '"]');
+  foldOpen(4);
   if (r) { r.scrollIntoView({ block: 'center', behavior: 'smooth' }); r.classList.add('flash'); setTimeout(function () { r.classList.remove('flash'); }, 1600); }
 };
 
@@ -4325,6 +4412,70 @@ ACT.qStar = function (el) {
   q.s = !q.s; formTouch();
   el.classList.toggle('on', q.s); el.setAttribute('aria-pressed', q.s); el.textContent = q.s ? '★ להפצה' : '☆ להפצה';
 };
+
+/* ---------- טלפון: יותר מקום לכתיבה ----------
+   בזמן הקלדה או גלילה למטה סרגל ההגשה מצטמצם לשורה אחת והתפריט התחתון מוסתר.
+   חוזרים כשגוללים למעלה, כשמפסיקים להקליד או בסוף הטופס. */
+var _fsT = null, _fsY = 0, _fsU = 0;
+// רק גלילה של האצבע מצמצמת, לא קפיצה של האתר עצמו (חזרה למקום, מעבר לשלב)
+['touchmove', 'wheel'].forEach(function (e) { document.addEventListener(e, function () { _fsU = Date.now(); }, { passive: true }); });
+function fSlim(on) { document.body.classList.toggle('fslim', !!on && ST.view === 'form' && !isWide()); }
+function fTyping() { var a = document.activeElement; return !!a && /^(TEXTAREA|INPUT)$/.test(a.tagName) && !/^(checkbox|radio|date|button)$/.test(a.type) && !!$('#main') && $('#main').contains(a); }
+document.addEventListener('focusin', function () { if (ST.view === 'form' && fTyping()) { clearTimeout(_fsT); fSlim(true); } });
+// השהיה: אחרת הסרגל זז מתחת לאצבע באמצע לחיצה על "הגש"
+document.addEventListener('focusout', function () { clearTimeout(_fsT); _fsT = setTimeout(function () { if (!fTyping()) fSlim(false); }, 450); });
+window.addEventListener('scroll', function () {
+  if (ST.view !== 'form') { if (document.body.classList.contains('fslim')) fSlim(false); return; }
+  var y = window.scrollY, dy = y - _fsY, left = document.documentElement.scrollHeight - innerHeight - y;
+  if (Math.abs(dy) < 8) return;
+  _fsY = y;
+  if (fTyping()) return;
+  if (dy > 0 && Date.now() - _fsU > 1500) return;
+  fSlim(dy > 0 && y > 200 && left > 160);
+}, { passive: true });
+
+/* קיפול שלב שהושלם, בטלפון. מתקפל לבד רק שלב מלא שכבר עלה מעל המסך, כשממשיכים
+   לשלב הבא, והגלילה מתוקנת כך ששום דבר לא זז מתחת לאצבע. הנתונים ב-FORM ולא נוגעים בהם.
+   שלב שהמשתמש פתח בעצמו נשאר פתוח. */
+function foldApply(S) {
+  var F = FORM.fold || (FORM.fold = {});
+  (S || stepState(FORM.f)).forEach(function (x, i) {
+    var k = i + 1, sh = document.getElementById('st' + k), b = document.getElementById('sx' + k);
+    if (!sh || !b) return;
+    if (!x.done) delete F[k];
+    var on = !!F[k] && !isWide();
+    sh.classList.toggle('folded', on);
+    b.hidden = !x.done || isWide();
+    b.setAttribute('aria-expanded', String(!on));
+    b.setAttribute('aria-label', (on ? 'פתח את השלב ' : 'קפל את השלב ') + x.t);
+  });
+}
+function foldOpen(k) { if (!FORM) return; (FORM.foldNo || (FORM.foldNo = {}))[k] = 1; if (FORM.fold) delete FORM.fold[k]; foldApply(); }
+ACT.fFold = function (el) {
+  var k = +el.dataset.s;
+  if ((FORM.fold || {})[k]) { foldOpen(k); return; }
+  FORM.fold[k] = 1; if (FORM.foldNo) delete FORM.foldNo[k];
+  foldApply();
+};
+function foldPast(ev) {
+  if (ST.view !== 'form' || !FORM || isWide() || !ev.target.closest) return;
+  var sh = ev.target.closest('.form [id^=st]'), k = sh ? +sh.id.slice(2) : 0;
+  if (!(k > 1)) return;
+  var S = stepState(FORM.f), cur = document.getElementById('st' + k), any = false;
+  if (!cur) return;
+  for (var i = 1; i < k; i++) {
+    var e = document.getElementById('st' + i);
+    if (S[i - 1].done && !(FORM.fold || {})[i] && !(FORM.foldNo || {})[i] && e && e.getBoundingClientRect().bottom < 0) { (FORM.fold || (FORM.fold = {}))[i] = 1; any = true; }
+  }
+  if (!any) return;
+  var y = cur.getBoundingClientRect().top;
+  foldApply(S);
+  window.scrollBy(0, cur.getBoundingClientRect().top - y);
+  _fsY = window.scrollY;
+}
+document.addEventListener('focusin', foldPast);
+document.addEventListener('click', foldPast);
+window.addEventListener('resize', function () { if (ST.view === 'form' && FORM && document.getElementById('st1')) foldApply(); });
 
 /* ==========================================================================
    מסכים: מש"קיות, כרטיס מש"קית
@@ -4413,7 +4564,7 @@ VIEWS.card = function () {
   if (!st) return back + '<div class="sheet"><div class="empty"><b>לא נמצאה מש"קית בשם הזה</b>ייתכן שאינה בתחום ההרשאה שלך.</div></div>';
   var p = person(name), list = st.list;
 
-  var h = back + '<div class="ph"><div><div class="name">' + esc(name) + '</div><div class="sub" style="margin-top:4px">' +
+  var h = back + '<div class="ph"><div><h1 class="name">' + esc(name) + '</h1><div class="sub" style="margin-top:4px">' +
     esc(p.ra.join(' / ') || 'רשות לא ידועה') + (p.mc ? ' · מחזור ' + esc(p.mc) : '') + '</div></div>' +
     '<span style="align-self:center">' + (p.gone ? '<span class="chip">לא בקובץ השיוך</span>' : statusChip(st) + trChip(name)) + '</span><span class="sp"></span>' +
     (D.user.canWrite ? '<button type="button" class="btn pri no-print" data-act="go" data-v="form" data-n="' + esc(name) + '">' + ic('plus') + 'תצפית חדשה עליה</button>' : '') +
@@ -4918,7 +5069,7 @@ REP.crit = function () {
       if (!n) return '';
       return '<div class="stack-row"><span class="l">' + esc(c.label) + '</span><div class="stack" role="group" aria-label="' + esc(c.label) + ': ' +
         [1, 2, 3, 4, 5].map(function (k) { return k + ' — ' + Math.round(cnt[k] / n * 100) + '%'; }).join(', ') + '">' +
-        [1, 2, 3, 4, 5].map(function (k) { var w = cnt[k] / n * 100; return w ? '<i class="s' + k + '" style="width:' + w.toFixed(1) + '%" title="' + k + ': ' + Math.round(w) + '%" role="button" tabindex="0" aria-label="' + esc(c.label) + ', ציון ' + k + ': ' + nObs(cnt[k]) + '" data-act="listX" data-x="cr:' + i + '-' + k + '" data-t="' + esc(c.label) + ': ' + k + '"' + (per === 'all' ? '' : ' data-when="' + per + '"') + '>' + (w >= 9 ? Math.round(w) + '%' : '') + '</i>' : ''; }).join('') +
+        [1, 2, 3, 4, 5].map(function (k) { var w = cnt[k] / n * 100; return w ? '<i class="s' + k + '" style="width:' + w.toFixed(1) + '%" title="' + k + ': ' + Math.round(w) + '%" role="button" tabindex="0" aria-label="' + esc(c.label) + ', ציון ' + k + ': ' + nObs(cnt[k]) + '" data-act="listX" data-x="cr:' + i + '-' + k + '" data-t="' + esc(c.label) + ': ' + k + '"' + (per === 'all' ? '' : ' data-when="' + per + '"') + '>' + Math.round(w) + '%' + '</i>' : ''; }).join('') +
         '</div><span class="v">' + f2(all.ca[i]) + '</span></div>';
     }).join('') + '</div></div>';
   return h;
@@ -6026,7 +6177,8 @@ VIEWS.a11y = function () {
     '<li>ניגודיות צבעים לפי התקן, והמידע אינו מועבר בצבע בלבד (לכל סימון צבע יש גם טקסט).</li>' +
     '<li>האתר בעברית, מימין לשמאל, ומותאם למחשב, לטאבלט ולטלפון, כולל הגדלת טקסט בדפדפן.</li>' +
     '<li>לתרשימים יש תיאור טקסטואלי, והנתונים שלהם מוצגים גם בטבלאות.</li>' +
-    '<li>כל מסכי האתר נבדקים אוטומטית בכלי axe לפני כל עדכון.</li></ul>' +
+    '<li>חלון שנפתח שומר על המיקוד בתוכו, ובסגירה המיקוד חוזר לכפתור שפתח אותו.</li>' +
+    '<li>כל מסכי האתר נבדקים אוטומטית בכלי axe לפני כל עדכון, גם מול WCAG 2.1 ו-2.2 ברמה AA.</li></ul>' +
     '<h2>מגבלות ידועות</h2><ul>' +
     '<li>' + esc(c.limits || 'אם נתקלתם ברכיב שאינו נגיש, נשמח לדעת ולתקן.') + '</li></ul>' +
     '<h2>פנייה בנושא נגישות</h2>' +
@@ -7393,6 +7545,7 @@ function afterRender() {
   $$('.tabs').forEach(function (t) { var on = t.querySelector('.on'); if (on && t.scrollWidth > t.clientWidth + 2) t.scrollLeft += on.getBoundingClientRect().left + on.offsetWidth / 2 - t.getBoundingClientRect().left - t.clientWidth / 2; });
   if (ST.view === 'form' && typeof updSteps === 'function') updSteps();
   if (typeof rdSync === 'function') rdSync();
+  if (ST.view !== 'form') document.body.classList.remove('fslim');
   if (!X) return;
   var crit = X.alerts.filter(function (a) { return a.sev === 1; }).length;
   ['#railN', '#tabN'].forEach(function (id) {

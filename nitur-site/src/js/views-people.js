@@ -85,7 +85,7 @@ VIEWS.card = function () {
   if (!st) return back + '<div class="sheet"><div class="empty"><b>לא נמצאה מש"קית בשם הזה</b>ייתכן שאינה בתחום ההרשאה שלך.</div></div>';
   var p = person(name), list = st.list;
 
-  var h = back + '<div class="ph"><div><div class="name">' + esc(name) + '</div><div class="sub" style="margin-top:4px">' +
+  var h = back + '<div class="ph"><div><h1 class="name">' + esc(name) + '</h1><div class="sub" style="margin-top:4px">' +
     esc(p.ra.join(' / ') || 'רשות לא ידועה') + (p.mc ? ' · מחזור ' + esc(p.mc) : '') + '</div></div>' +
     '<span style="align-self:center">' + (p.gone ? '<span class="chip">לא בקובץ השיוך</span>' : statusChip(st) + trChip(name)) + '</span><span class="sp"></span>' +
     (D.user.canWrite ? '<button type="button" class="btn pri no-print" data-act="go" data-v="form" data-n="' + esc(name) + '">' + ic('plus') + 'תצפית חדשה עליה</button>' : '') +
