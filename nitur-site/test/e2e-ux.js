@@ -525,6 +525,15 @@ const PHONE = { viewport: { width: 390, height: 844 }, touch: true };
     await p.evaluate(() => { openDlg({ title: 'א', html: '<button class="btn">1</button>' }); render(); closeDlg(null); });
     ok(await p.evaluate(() => document.activeElement.dataset.t === 'risk'), 'גם אם המסך צויר מחדש, המיקוד חוזר לאותו כפתור');
 
+    // שדות בחירה: החץ אף פעם לא על הטקסט
+    const tight = [];
+    for (const [v, t] of [['care', 'reco'], ['mash'], ['list'], ['rep', 'nat'], ['rep', 'crit'], ['adm', 'users'], ['adm', 'lists'], ['form']]) {
+      await p.evaluate(([v, t]) => { if (t) ST.tab[v] = t; if (FORM) FORM.saved = true; go(v, {}, { force: true }); }, [v, t]); await settle(p);
+      tight.push(...await p.evaluate(v => $$('#main select').filter(e => e.offsetParent && parseFloat(getComputedStyle(e).paddingLeft) < 30).map(e => v + ':' + (e.id || e.dataset.ch)), v));
+    }
+    ok(!tight.length, 'שדות בחירה עם מקום לחץ: ' + tight.join(', '));
+    await p.evaluate(() => { if (FORM) FORM.saved = true; go('home', {}, { force: true }); }); await settle(p);
+
     // שרת שלא עונה
     const calls = async (fn, plan, ms) => p.evaluate(async ([fn, plan, ms]) => {
       const real = google.script.run; let n = 0, seen = '';

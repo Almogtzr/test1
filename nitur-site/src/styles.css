@@ -1351,7 +1351,7 @@ h1.name{margin:0;letter-spacing:0}
 .sro{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .slow{position:fixed;z-index:95;top:14px;inset-inline:0;margin:auto;width:max-content;max-width:calc(100vw - 24px);padding:10px 16px;border-radius:var(--r);background:var(--yellow-wash);border:1px solid #F1DDA0;color:var(--ink);font-size:14px;font-weight:600;box-shadow:var(--shadow)}
 .slow[hidden]{display:none}
-select.in{appearance:none;-webkit-appearance:none;padding-inline-end:34px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237A8792' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-size:16px;background-position:left 12px center}
+select.in,.bar select.in,.form select.in,.dlg select.in{appearance:none;-webkit-appearance:none;padding-inline-end:34px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237A8792' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-size:16px;background-position:left 12px center}
 @media(max-width:959px){
   body.fslim .tabbar,body.fslim .savebar .gauge,body.fslim .savebar .sb-prev span,body.fslim .savebar .sb-pv,body.fslim .savebar .miss-line{display:none}
   body.fslim .savebar{bottom:max(8px,env(safe-area-inset-bottom));flex-wrap:nowrap;padding:6px 10px}
