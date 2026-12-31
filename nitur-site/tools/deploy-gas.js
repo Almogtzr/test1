@@ -89,7 +89,17 @@ module.exports = (async () => {
   const sheet = files.find(f => f.type === 'SERVER_JS' && f.name !== 'WebApp' && /function onEditInstalled\b/.test(f.source || ''));
   const mine = fs.readFileSync(path.join(ROOT, 'gas/SheetCode.gs'), 'utf8');
   console.log('קוד הגיליון: ' + (!sheet ? 'לא נמצא בפרויקט' : norm(sheet.source) === norm(mine) ? 'זהה למאגר' : 'שונה מהמאגר (' + norm(sheet.source).split('\n').length + ' שורות, במאגר ' + norm(mine).split('\n').length + ')'));
-  if (cur === web && curUi === ui) { console.log('✓ באתר כבר רצה גרסה ' + v1 + ', אין מה לעדכן.'); return; }
+  // הקוד שבפרויקט והגרסה שהאתר מגיש הם שני דברים. פריסה שנקטעה באמצע משאירה קוד חדש ואתר ישן
+  const depV = (dep.deploymentConfig || {}).versionNumber;
+  const same = cur === web && curUi === ui;
+  let served = false;
+  if (same && depV) {
+    const sf = (await api(tok, 'GET', '/content?versionNumber=' + depV)).files || [];
+    const src = n => norm((sf.find(f => f.name === n) || {}).source);
+    served = src('WebApp') === norm(web) && src('WebAppUI') === norm(ui);
+    if (!served) console.log('הקוד כבר בפרויקט, אבל האתר עדיין מגיש את גרסה ' + depV + '. משלימים את הפריסה.');
+  }
+  if (served) { console.log('✓ באתר כבר רצה גרסה ' + v1 + ', אין מה לעדכן.'); return; }
 
   [['WebApp', 'SERVER_JS', web], ['WebAppUI', 'HTML', ui]].forEach(([name, type, source]) => {
     const at = files.findIndex(f => f.name === name);
@@ -100,16 +110,24 @@ module.exports = (async () => {
   console.log('מעדכן: ' + curV + ' → ' + v1 + ' (פריסה ' + DEP_ID.slice(0, 12) + '…, גרסת פריסה נוכחית ' + (dep.deploymentConfig || {}).versionNumber + ')');
   if (DRY) { console.log('— dry run: לא נכתב דבר.'); return; }
 
-  await api(tok, 'PUT', '/content', { files });
+  if (!same) await api(tok, 'PUT', '/content', { files });
   const ver = await api(tok, 'POST', '/versions', { description: desc });
-  await api(tok, 'PUT', '/deployments/' + DEP_ID, {
+  const move = () => api(tok, 'PUT', '/deployments/' + DEP_ID, {
     deploymentConfig: { scriptId: SCRIPT_ID, versionNumber: ver.versionNumber, manifestFileName: 'appsscript', description: desc }
   });
+  await move();
   // קוראים בחזרה מגוגל: הקוד שנשמר והגרסה שהפריסה מצביעה עליה
   const back = (await api(tok, 'GET', '/content')).files || [];
-  const now = await api(tok, 'GET', '/deployments/' + DEP_ID);
   const src = n => norm((back.find(f => f.name === n) || {}).source);
   if (src('WebApp') !== norm(web) || src('WebAppUI') !== norm(ui)) die('הקוד שנשמר בגוגל לא זהה למה שנשלח.');
-  if (((now.deploymentConfig || {}).versionNumber) !== ver.versionNumber) die('הפריסה לא עברה לגרסה ' + ver.versionNumber + '.');
+  // גוגל מחזיר לפעמים את הגרסה הקודמת כמה שניות אחרי העדכון: בודקים שוב, ובאמצע שולחים שוב
+  let at = 0;
+  for (let i = 0; i < 10; i++) {
+    at = ((await api(tok, 'GET', '/deployments/' + DEP_ID)).deploymentConfig || {}).versionNumber;
+    if (at === ver.versionNumber) break;
+    await new Promise(r => setTimeout(r, +(process.env.GAS_WAIT_MS || 4000)));
+    if (i === 4) await move();
+  }
+  if (at !== ver.versionNumber) die('הפריסה לא עברה לגרסה ' + ver.versionNumber + ' (האתר עדיין בגרסה ' + at + ').');
   console.log('✓ ' + (TEST ? 'סביבת הניסיון עודכנה' : 'האתר עודכן') + ' לגרסה ' + v1 + ' (גרסת Apps Script ' + ver.versionNumber + '). הכתובת לא השתנתה.');
 })().catch(e => die(e && e.message || String(e)));
