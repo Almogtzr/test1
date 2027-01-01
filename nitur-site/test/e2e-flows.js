@@ -598,7 +598,7 @@ async function rateAll(p, vals) {
     ok(/כבוי/.test(await txt(p, '#main')) && (await txt(p, '[data-act="autoSet"]')).trim() === 'הפעל אוטומציות', 'האוטומציות מוצגות ככבויות');
     await p.click('[data-act="autoSet"]'); await settle(p);
     ok(T11.wb.triggers.filter(t => /^wJob/.test(t.fn)).length === 3 && (await p.locator('#auto .chip.green').count()) === 3, 'הפעלה בלחיצה — 3 הרצות פעילות');
-    await p.click('[data-act="autoRun"][data-n="wJobWeekly"]'); await settle(p);
+    await p.click('[data-act="autoRun"][data-n="digest"]'); await settle(p);
     await p.click('.dlg .btn.pri'); await settle(p);
     ok(/הסיכום נשלח והגיבוי נשמר/.test(await toastText(p)) && T11.wb.drive.copies.length === 1, '"שלח עכשיו" — סיכום וגיבוי');
     await p.waitForSelector('[data-act="autoSet"]');

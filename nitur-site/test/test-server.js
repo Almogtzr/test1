@@ -629,7 +629,9 @@ section('מחוון, ושליחת משוב למש"קית');
   ok(S8.call(ADMIN, 'apiFbDraft', [d8.r, fp8]).html.indexOf('<img src=x') === -1, 'תוכן מהגיליון מוצג במייל כטקסט ולא כקוד');
 }
 
-section('אוטומציות: הפעלה, תזכורות, סיכום שבועי וגיבוי');
+/** קובע לשרת המדומה את היום בשבוע (0 ראשון). */
+function dow(S, d) { S.scripts = S.scripts.filter(x => !x.isDow); const s = new (require('vm').Script)('function wDow_() { return ' + d + '; }'); s.isDow = true; S.scripts.push(s); }
+section('אוטומציות: הפעלה, סיכום שבועי וגיבוי');
 {
   const T10 = build({ obs: 20, edge: false });
   const S10 = new Server(T10.wb, [MAIN, WEBGS]);
@@ -646,37 +648,50 @@ section('אוטומציות: הפעלה, תזכורות, סיכום שבועי �
   S10.call(ADMIN, 'apiAutoSet', [true]);
   ok(wb.triggers.length === 5, 'הפעלה חוזרת לא יוצרת כפילויות');
   const wk = wb.triggers.filter(t => t.fn === 'wJobWeekly')[0], dl = wb.triggers.filter(t => t.fn === 'wJobDaily')[0];
-  ok(wk.spec.day === 'SUNDAY' && wk.spec.hour === 7 && dl.spec.hour === 7 && dl.spec.tz, 'סיכום ביום ראשון ב-07:00, תזכורות כל יום ב-07:00 לפי שעון הגיליון');
+  ok(wk.spec.day === 'SUNDAY' && wk.spec.hour === 7 && dl.spec.hour === 7 && dl.spec.tz, 'גיבוי שבועי בראשון, והרצה יומית ב-07:00 לפי שעון הגיליון');
   st = S10.call(ADMIN, 'apiAutoSet', [false]);
   ok(st.jobs.every(j => !j.on) && wb.triggers.length === 2 && wb.triggers.every(t => /^OWN/.test(t.id)), 'כיבוי מוחק רק את הרצות האתר');
 
-  // תזכורות
-  const ro = T10.roster;
-  const mk = (who, n, i, extra) => S10.call(who, 'apiSave', [Object.assign({ f: Object.assign({ mashakit: ro[i].name, date: back(n), observer: 'x' + i }, extra || {}) })]).obs;
-  mk('rem.a@gmail.com', 3, 1); mk('rem.a@gmail.com', 6, 2); mk('rem.a@gmail.com', 4, 3); mk('rem.b@gmail.com', 15, 4);
-  const done = S10.call('rem.c@gmail.com', 'apiSave', [{ finish: true, force: true, f: { mashakit: ro[5].name, rashut: ro[5].rashut, school: 'בית ספר', klass: 'ז1', shift: a10.lists.shifts[0], lesson: 'שיעור 1', role: a10.lists.roles[0], observer: 'צופה', date: back(3), scores: [3, 3, 3, 3, 3, 3], keep: 'א', improve: 'ב' } }]);
-  const mail0 = wb.mail.length;
-  const rr = S10.call(ADMIN, 'apiAutoRun', ['wJobDaily']).result;
-  const sent = wb.mail.slice(mail0);
-  const toA = sent.filter(m => m.to === 'rem.a@gmail.com');
-  ok(done.ok && rr.sent === 2 && toA.length === 1 && sent.some(m => m.to === 'rem.c@gmail.com'), 'מייל אחד לכל מתצפת, רק למי שיש לו משהו לסיים');
-  ok(toA.length && toA[0].htmlBody.indexOf(ro[1].name) !== -1 && toA[0].htmlBody.indexOf(ro[2].name) !== -1 && toA[0].htmlBody.indexOf(ro[3].name) === -1, 'תזכורת ביום 3 וביום 6, לא ביום 4');
-  ok(!sent.some(m => m.to === 'rem.b@gmail.com'), 'אחרי יום 12 כבר לא מזכירים');
-  ok(/משוב עוד לא סומן/.test((sent.filter(m => m.to === 'rem.c@gmail.com')[0] || {}).htmlBody || ''), 'תזכורת על משוב שלא סומן כהועבר');
-  ok(S10.call(ADMIN, 'apiAutoStatus').jobs.filter(j => j.name === 'wJobDaily')[0].last.info === '2 תזכורות · גיבוי נשמר', 'זמן ההרצה האחרונה ותוצאתה נשמרים');
+  // 3.35: מייל אחד בשבוע, בחמישי
+  const ro = T10.roster, A1 = 'rem.a@gmail.com', B1 = 'rem.b@gmail.com', C1 = 'rem.c@gmail.com';
+  const mk = (who, n, i) => S10.call(who, 'apiSave', [{ f: { mashakit: ro[i].name, date: back(n), observer: 'x' + i } }]).obs;
+  mk(A1, 3, 1); mk(A1, 30, 2); mk(A1, 0, 3); mk(B1, 0, 4);
+  const done = S10.call(C1, 'apiSave', [{ finish: true, force: true, f: { mashakit: ro[5].name, rashut: ro[5].rashut, school: 'בית ספר', klass: 'ז1', shift: a10.lists.shifts[0], lesson: 'שיעור 1', role: a10.lists.roles[0], observer: 'צופה', date: back(3), scores: [3, 3, 3, 3, 3, 3], keep: 'א', improve: 'ב' } }]);
+  S10.call(ADMIN, 'apiManhadEmailsSave', [[{ name: ro[1].manhad, email: A1 }]]);
+  S10.call(ADMIN, 'apiAutoSet', [true]);
+  const users = n => wb.mail.slice(n).filter(m => m.to !== ADMIN);
+  for (const d of [0, 1, 2, 3, 5, 6]) { dow(S10, d); const n = wb.mail.length; S10.trigger('wJobDaily'); S10.trigger('wJobWeekly'); ok(!users(n).length, 'יום ' + 'אבגדהוש'[d] + ': אף משתמש לא מקבל מייל'); }
+  dow(S10, 4);
+  const mail0 = wb.mail.length; S10.trigger('wJobDaily');
+  const sent = wb.mail.slice(mail0), toA = sent.filter(m => m.to === A1);
+  ok(done.ok && toA.length === 1 && sent.every(m => sent.filter(x => x.to === m.to).length === 1), 'חמישי: מייל אחד בלבד לכל נמען, גם למי שהוא גם מתצפת וגם מנה"ד');
+  ok(toA.length && [ro[1].name, ro[2].name, 'לא הגשת (2)', 'המש"קיות באחריותך'].every(x => toA[0].htmlBody.indexOf(x) !== -1), 'כל הפערים יחד: טיוטות, גם ישנות, והמש"קיות שלו');
+  ok(!sent.some(m => m.to === B1), 'מי שאין לו פערים לא מקבל מייל');
+  ok(/משובים שעוד לא סומנו/.test((sent.filter(m => m.to === C1)[0] || {}).htmlBody || ''), 'משוב שלא סומן כהועבר נמצא בסיכום');
+  ok(!users(mail0).some(m => /תקינות המערכת|המתצפתים הפעילים|הגיבוי/.test(m.htmlBody)), 'נתוני הניהול רק אצל המנהל');
+  const again = wb.mail.length; S10.trigger('wJobDaily'); ok(wb.mail.length === again, 'הרצה חוזרת באותו יום לא שולחת שוב');
+  ok(/נמענים/.test(S10.call(ADMIN, 'apiAutoStatus').digest.info), 'המנהל רואה מתי נשלח ולכמה');
+  for (const d of [5, 6]) {
+    dow(S10, d); const n = wb.mail.length;
+    S10.call(ADMIN, 'apiInit'); S10.scripts.push(new (require('vm').Script)('function mailProbe__(to) { return wMail_({ to: to, subject: "s", htmlBody: "h" }); }'));
+    ok(S10.call(ADMIN, 'mailProbe__', [A1]) === false && wb.mail.length === n, 'גם שליחה ישירה למשתמש נחסמת ביום ' + 'אבגדהוש'[d]); S10.scripts.pop();
+  }
+  S10.call('', 'apiLoginStart', [B1]); ok(wb.mail[wb.mail.length - 1].to === B1, 'קוד כניסה נשלח בכל יום, כי המשתמש ביקש אותו עכשיו');
+  dow(S10, 4);
 
   // סיכום שבועי וגיבוי
   const m1 = wb.mail.length;
-  const w1 = S10.call(ADMIN, 'apiAutoRun', ['wJobWeekly']).result;
+  const w1 = S10.call(ADMIN, 'apiAutoRun', ['digest']).result;
+  ok(wb.mail.slice(m1).every(m => m.to === ADMIN), 'שליחה ידנית מגיעה רק למנהל');
   const dig = wb.mail.slice(m1).filter(m => m.to === ADMIN)[0];
   ok(w1.backup && wb.drive.folders.length === 1 && wb.drive.copies.length === 1 && wb.drive.copies[0].folder === 'גיבויים — ניטור תצפיות', 'גיבוי נשמר בתיקייה ייעודית בדרייב');
-  ok(dig && /סיכום שבועי/.test(dig.subject) && dig.htmlBody.indexOf('גיבוי השבוע נשמר') !== -1 && dig.htmlBody.indexOf('טיוטות פתוחות') !== -1, 'הסיכום השבועי נשלח למנהל, עם קישור לגיבוי');
-  S10.call(ADMIN, 'apiAutoRun', ['wJobWeekly']);
+  ok(dig && /הסיכום השבועי/.test(dig.subject) && dig.htmlBody.indexOf('הגיבוי נשמר ונבדק') !== -1 && dig.htmlBody.indexOf('טיוטות פתוחות') !== -1, 'הסיכום השבועי נשלח למנהל, עם קישור לגיבוי');
+  S10.call(ADMIN, 'apiAutoRun', ['digest']);
   ok(wb.drive.folders.length === 1 && wb.drive.copies.length === 1, 'גיבוי אחד ביום: הסיכום השבועי משתמש בגיבוי היומי');
   { const b = JSON.parse(wb.props.W_BK); b.d = back(8); wb.props.W_BK = JSON.stringify(b); }
   wb.driveFails = 'Drive quota';
   const m2 = wb.mail.length;
-  const w3 = S10.call(ADMIN, 'apiAutoRun', ['wJobWeekly']).result;
+  const w3 = S10.call(ADMIN, 'apiAutoRun', ['digest']).result;
   ok(!w3.backup && /Drive quota/.test(w3.backupError) && /הגיבוי נכשל/.test(wb.mail[m2].htmlBody), 'כשהגיבוי נכשל — הסיכום עדיין נשלח, עם הודעה');
   wb.driveFails = '';
   throws(() => S10.call(ADMIN, 'apiAutoRun', ['wBump_']), /לא מוכרת/, 'אי אפשר להריץ פונקציה אחרת');
@@ -844,15 +859,15 @@ section('מנה"דים: מיילים, התראה על ציון נמוך פעמי
   ok(!wb.mail.slice(m0).some(m => /פעמיים ברצף/.test(m.subject)), 'נמוך אחרי תצפית טובה — לא "פעמיים ברצף"');
   const r4 = S18.call(OBS, 'apiSave', [full(back(1), 1)]);
   const al = wb.mail.slice(m0).filter(m => /פעמיים ברצף/.test(m.subject));
-  ok(al.length === 1 && al[0].to.split(',').indexOf('manhad.one@gmail.com') !== -1 && al[0].to.split(',').indexOf(ADMIN) !== -1, 'נמוך פעמיים ברצף — מייל מיד למנה"ד ולמנהל');
+  ok(al.length === 1 && al[0].to === ADMIN, 'נמוך פעמיים ברצף: מייל מיד רק למנהל');
   ok(al[0].htmlBody.indexOf(target.name) !== -1 && al[0].htmlBody.indexOf(String(r3.obs.s)) !== -1 && al[0].htmlBody.indexOf(String(r4.obs.s)) !== -1, 'במייל שני הציונים');
-  S18.call(OBS, 'apiSave', [{ row: r4.obs.r, fp: r4.obs.m + '|' + r4.obs.d, f: { mashakit: target.name, date: r4.obs.d, keep: 'שימור מעודכן ארוך דיו' } }]);
+  S18.call(OBS, 'apiSave', [{ row: r4.obs.r, fp: r4.obs.m + '|' + r4.obs.d, f: Object.assign(full(r4.obs.d, 1).f, { keep: 'שימור מעודכן ארוך דיו' }) }]);
   ok(wb.mail.slice(m0).filter(m => /פעמיים ברצף/.test(m.subject)).length === 1, 'עריכה של אותה תצפית לא שולחת שוב');
 
   const m1 = wb.mail.length;
-  const wk = S18.call(ADMIN, 'apiAutoRun', ['wJobWeekly']).result;
+  S18.call(ADMIN, 'apiAutoSet', [true]); dow(S18, 4); S18.trigger('wJobDaily');
   const dg = wb.mail.slice(m1).filter(m => m.to === 'manhad.one@gmail.com')[0];
-  ok(wk.manhads === 1 && dg && /הסיכום השבועי שלך/.test(dg.subject) && dg.htmlBody.indexOf(target.name) !== -1, 'סיכום שבועי אישי נשלח למנה"ד שיש לו מייל');
+  ok(dg && dg.htmlBody.indexOf('ציון נמוך בשתי התצפיות האחרונות') !== -1 && /הסיכום השבועי שלך/.test(dg.subject) && dg.htmlBody.indexOf(target.name) !== -1, 'סיכום שבועי אישי נשלח למנה"ד שיש לו מייל');
   const other = T18.roster.filter(r => r.manhad && r.manhad !== target.manhad)[0];
   ok(dg && dg.htmlBody.indexOf('מש"קיות באחריותך') !== -1 && (!other || dg.htmlBody.indexOf(other.name) === -1 || other.name === target.name), 'הסיכום מכיל רק את המש"קיות שלו');
 }
@@ -914,7 +929,7 @@ section('3.23: הרשאות להרצות');
   throws(() => S24.call(ADMIN, 'wJobWeekly', [{ triggerUid: wb.triggers.filter(t => t.fn === 'wJobDaily')[0].id }]), /באופן אוטומטי/, 'מזהה של טריגר אחר לא מספיק');
   const m24 = wb.mail.length;
   S24.trigger('wJobWeekly');
-  ok(wb.mail.length > m24 && wb.drive.copies.length === 1, 'טריגר אמיתי: הסיכום והגיבוי רצים');
+  ok(wb.mail.length === m24 && wb.drive.copies.length === 1, 'טריגר אמיתי: הגיבוי רץ, בלי מיילים');
 
   // קוד הגיליון: טריגר ותפריט ממשיכים לעבוד
   const sh = wb.getSheetByName('ניטור תצפיות');
@@ -1365,7 +1380,7 @@ section('3.27: סמסטרים מהאתר, וסביבת ניסיון');
   X.call('', 'apiLoginStart', ['guest.trial@example.com']);
   ok(wb.mail.length === m0 + 1 && /ניסיון/.test(wb.mail[m0].subject), 'קוד כניסה נשלח גם בניסיון, ומסומן');
   X.call('trial.user@example.com', 'apiSave', [{ f: { mashakit: T35.roster[2].name, date: iso(-3), observer: 'צופה' } }]);
-  const m1 = wb.mail.length; X.call(ADMIN, 'apiAutoRun', ['wJobDaily']); X.call(ADMIN, 'apiAutoRun', ['wJobWeekly']);
+  const m1 = wb.mail.length; X.call(ADMIN, 'apiAutoSet', [true]); dow(X, 4); X.trigger('wJobDaily');
   ok(wb.mail.slice(m1).length > 0 && wb.mail.slice(m1).every(m => m.to === ADMIN), 'בניסיון רק המנהל מקבל תזכורות וסיכומים');
 }
 

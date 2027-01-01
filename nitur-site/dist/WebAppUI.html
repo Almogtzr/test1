@@ -1443,7 +1443,7 @@ var ST = {
 };
 var ACT = {}, VIEWS = {}, CH = {}, INP = {};
 /* גרסת הממשק — חייבת להיות זהה ל-WEB.VERSION בשרת. BUILD נכתב בזמן הבנייה. */
-var UI_VERSION = '3.34', BUILD = '2027-01-01 (eb8ecca)';
+var UI_VERSION = '3.35', BUILD = '2027-01-01 (66b0989)';
 
 function $(s, el) { return (el || document).querySelector(s); }
 function $$(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }
@@ -6090,17 +6090,17 @@ function autoHtml() {
     '<button type="button" class="btn sm' + (on ? '' : ' pri') + '" data-act="autoSet" data-on="' + (on ? '0' : '1') + '">' + (on ? 'כבה אוטומציות' : (some ? 'הפעל את כולן' : 'הפעל אוטומציות')) + '</button></div>' +
     '<div class="bd flush"><div class="list">';
   A.jobs.forEach(function (j) {
-    var run = j.name === 'wJobDaily' ? 'הרץ עכשיו' : (j.name === 'wJobWeekly' ? 'שלח עכשיו' : '');
+    var run = j.name === 'wJobDaily' ? 'הרץ עכשיו' : '';
     h += '<div class="li"><span class="t">' + esc(j.label) + '</span><span class="e"><span class="chip ' + (j.on ? 'green' : 'plain') + '">' + (j.on ? 'פעיל' : 'כבוי') + '</span>' +
       (run ? ' <button type="button" class="btn sm" data-act="autoRun" data-n="' + esc(j.name) + '">' + run + '</button>' : '') + '</span>' +
       '<span class="m"><span>' + esc(j.when) + '</span><span>' + (j.last ? 'הרצה אחרונה: ' + esc(j.last.t) + (j.last.info ? ' · ' + esc(j.last.info) : '') : 'עוד לא רצה') + '</span></span></div>';
   });
   h += '</div></div><div class="bd"><p class="sub">' +
     '<b>חימום נתונים</b> — טוען את הנתונים מראש, כדי שהאתר ייפתח מהר. ' +
-    '<b>תזכורות</b> — מייל למי שהזין תצפית, 3 ימים אחריה ואז כל 3 ימים (עד יום 12), אם הטיוטה לא הסתיימה או שהמשוב לא סומן כהועבר. ' +
+    '<b>סיכום שבועי</b> — ביום חמישי ב-07:00, מייל אחד לכל מי שיש לו פערים: טיוטות שלא הוגשו, משובים שלא סומנו, ולמנה"ד גם המש"קיות שלו. בשישי ובשבת לא יוצאים מיילים למשתמשים. ' +
+    (A.digest ? 'נשלח לאחרונה: ' + esc(A.digest.t) + ', ' + esc(A.digest.info) + '. ' : '') +
     '<b>גיבוי יומי</b> — עותק של הגיליון בדרייב שלך, רק בימים שבהם נוסף או השתנה משהו. ' +
-    '<b>סיכום שבועי</b> — מייל אליך ביום ראשון. ' +
-    'ההרצות המתוזמנות הקיימות של הגיליון לא מושפעות.</p></div></div>';
+    'ההרצות המתוזמנות הקיימות של הגיליון לא מושפעות.</p><div class="row-btns"><button type="button" class="btn sm" data-act="autoRun" data-n="digest">שלח אליי את הסיכום עכשיו</button></div></div></div>';
   return h;
 }
 function loadAuto() {
@@ -6117,17 +6117,17 @@ ACT.autoSet = function (el) {
       .catch(function (e) { el.disabled = false; fail(e); });
   };
   if (on) go2();
-  else confirmBox({ title: 'כיבוי אוטומציות', text: 'התזכורות, הסיכום השבועי, הגיבוי והחימום יפסיקו לרוץ. להמשיך?', ok: 'כבה' }).then(function (y) { if (y) go2(); });
+  else confirmBox({ title: 'כיבוי אוטומציות', text: 'הסיכום השבועי, הגיבוי והחימום יפסיקו לרוץ. להמשיך?', ok: 'כבה' }).then(function (y) { if (y) go2(); });
 };
 ACT.autoRun = function (el) {
   var n = el.dataset.n;
-  var text = n === 'wJobDaily' ? 'יישלחו עכשיו מיילים של תזכורת לכל מי שיש לו תצפית שמחכה לפעולה, ויישמר גיבוי אם משהו השתנה.' : 'יישלח אליך עכשיו הסיכום השבועי, ויישמר גיבוי של הגיליון בדרייב.';
+  var text = n === 'wJobDaily' ? 'יישמר גיבוי אם משהו השתנה. אף משתמש לא יקבל מייל.' : 'הסיכום יישלח רק אליך, ויישמר גיבוי של הגיליון בדרייב. אף משתמש לא יקבל מייל.';
   confirmBox({ title: 'הרצה עכשיו', text: text, ok: 'הרץ' }).then(function (y) {
     if (!y) return;
     el.disabled = true;
     call('apiAutoRun', n).then(function (r) {
       var x = r.result || {};
-      toast(n === 'wJobDaily' ? 'נשלחו ' + (x.sent || 0) + ' תזכורות' + (x.backup && x.backup.ok ? '. יש גיבוי מעודכן' : '. הגיבוי נכשל') : (x.backup ? 'הסיכום נשלח והגיבוי נשמר' : 'הסיכום נשלח. הגיבוי נכשל: ' + (x.backupError || '')), x.backupError || (n === 'wJobDaily' && !(x.backup && x.backup.ok)) ? 'err' : '');
+      toast(n === 'wJobDaily' ? (x.backup && x.backup.ok ? 'יש גיבוי מעודכן' : 'הגיבוי נכשל') : (x.backup ? 'הסיכום נשלח והגיבוי נשמר' : 'הסיכום נשלח. הגיבוי נכשל: ' + (x.backupError || '')), x.backupError || (n === 'wJobDaily' && !(x.backup && x.backup.ok)) ? 'err' : '');
       ST.auto = ST.health = ST.bk = null; render();
     }).catch(function (e) { el.disabled = false; fail(e); });
   });
@@ -6184,7 +6184,7 @@ ACT.updRollback = function () {
 
 
 /* ---------- המיילים של המנה"דים ----------
-   משמשים להתראה על ציון נמוך פעמיים ברצף ולסיכום השבועי האישי. */
+   משמשים לסיכום השבועי האישי. */
 function mnMailHtml() {
   var M = ST.mnmail;
   if (!M) { loadMnMail(); return '<div class="sheet"><div class="hd"><h2>המיילים של המנה"דים</h2></div><div class="bd">' + skel('para', 'טוען…') + '</div></div>'; }
