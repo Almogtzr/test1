@@ -1373,3 +1373,26 @@ select.in,.bar select.in,.form select.in,.dlg select.in{appearance:none;-webkit-
 .form .sheet.folded[id^=st]>.hd{padding-bottom:18px}
 @media(max-width:600px){#st4 .st-state{flex:1 1 calc(100% - 60px);min-height:22px}}
 @media(max-width:600px){.stack-row{grid-template-columns:1fr auto;row-gap:4px;margin-bottom:12px}.stack-row .l{order:1}.stack-row .v{order:2}.stack-row .stack{order:3;grid-column:1/-1}}
+
+/* ---------- 3.32: הניקוד מוסבר ---------- */
+.who-r1{display:grid;grid-template-columns:34px 1fr;gap:8px;align-items:baseline}
+.who-r1>b{font-size:13px!important;line-height:1.5;text-align:center;border-radius:6px;background:var(--blue-wash);color:var(--ink);font-weight:600}
+.who-r1.tot{border-top:1px solid var(--rule);padding-top:4px;font-weight:600}
+.who-r1.tot>b{background:none;font-weight:700;font-size:15px!important}
+table.t .who-w{font-size:13px;margin:0;min-width:230px}
+.li .who-w{grid-column:1/-1;flex-basis:100%;margin-top:6px;font-size:13.5px;color:var(--ink)}
+.who-m .chip{margin-inline-end:4px}
+.who-x p{margin:6px 0 8px;line-height:1.55;max-width:80ch}
+.who-x .who-w{max-width:560px}
+.who-x .who-r1>b{background:var(--sheet)}
+.who-in{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:0 0 16px}
+.who-in p{margin:0;max-width:75ch;line-height:1.55;font-size:14.5px;color:var(--ink-2)}
+.who-gd{line-height:1.6;font-size:14.5px}
+.who-gd h3{font-size:15.5px;margin:18px 0 6px}
+.who-gd p{margin:0 0 8px}.who-gd ul{margin:0;padding-inline-start:20px}
+.who-tb{width:100%;border-collapse:collapse}
+.who-tb th,.who-tb td{text-align:start;padding:7px 8px;border-bottom:1px solid var(--rule);vertical-align:top}
+.who-tb th{font-size:13px;font-weight:600;color:var(--ink-2)}
+.who-tb th:last-child,.who-tb td:last-child{width:96px;white-space:nowrap;font-weight:600}
+.who-gd .who-lv{list-style:none;padding:0;display:grid;gap:6px}
+.who-lv li{display:grid;grid-template-columns:76px 1fr 1.2fr;gap:8px;padding:7px 12px;border-radius:8px;background:var(--prw);border-inline-start:5px solid var(--prc);color:var(--ink)}

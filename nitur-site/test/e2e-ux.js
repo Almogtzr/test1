@@ -124,6 +124,16 @@ const PHONE = { viewport: { width: 390, height: 844 }, touch: true };
     ok(R31.s64.k === 'low' && [R31.s65, R31.s67].every(x => !x || (x.k !== 'low' && !/מתחת/.test(x.why))), 'הסף הוא מתחת ל-65, לא כולל 65');
     ok((!R31.d15 || R31.d15.k !== 'drop') && R31.d16.k === 'drop' && R31.d16.pts >= 40 && R31.both.k === 'low' && /ירידה/.test(R31.both.why) && R31.both.pr === 1, 'ירידה של יותר מ-15 היא סיבה בפני עצמה, ויחד עם ציון נמוך דחוף');
     ok(JSON.stringify(R31.mad) === JSON.stringify(R31.nomad) && R31.madN.pts === R31.old.pts, 'מסלול מדמ"ח לא משנה את העדיפות');
+    // 3.32: הניקוד מוסבר, וההסבר מסתכם בדיוק לניקוד
+    const X32 = await p.evaluate(() => { const W = whoNext(), A = Object.values(W.all); return { all: A.length === X.universe.length, sum: A.every(r => r.parts.reduce((s, x) => s + x.p, 0) === r.pts && Number.isInteger(r.pts)), none: (A.find(r => !r.k) || {}).n, wait: (W.rest[0] || {}).n, top: W.list[0].n, parts: W.list[0].parts, pts: W.list[0].pts }; });
+    ok(X32.all && X32.sum, 'לכל מש"קית יש פירוט, וסכום הסיבות שווה לניקוד');
+    const c1 = await txt(p, '.who-c'); ok(X32.parts.every(x => c1.includes(x.t) && c1.includes('+' + x.p)) && c1.includes(X32.pts + ' נקודות'), 'בהמלצה הראשונה: כל סיבה עם הנקודות שלה');
+    ok(await p.evaluate(() => { const r = $('#main table.t tbody tr'), w = whoNext().all[r.dataset.n]; return w.parts.every(x => r.textContent.includes(x.t)) && r.textContent.includes(w.pts); }), 'גם בטבלה');
+    await p.click('[data-act="whoHow"]'); await p.waitForSelector('.who-gd');
+    const gd = await txt(p, '.who-gd'); ok(await p.evaluate(g => [WHO_W.never, WHO_W.fresh, WHO_W.goal, WHO_LOW, WHO_DROP, WHO_REST, 60, 45, 20].every(v => g.includes(String(v))), gd) && /י"א/.test(gd) && /מדמ"ח/.test(gd), 'הסבר כללי על המחוון');
+    await p.click('.dlg .df [data-act="dlgClose"]'); await settle(p);
+    for (const [n, re] of [[X32.top, /מקום 1 מתוך \d+/], [X32.wait, /עוד מוקדם לחזור אליה/], [X32.none, /אין כרגע צורך/]]) { if (!n) continue; await p.evaluate(n => go('card', { n }), n); await settle(p); ok(re.test(await txt(p, '.who-x')), 'בכרטיס: ' + re.source); if (n === X32.top) ok(await p.evaluate(() => { const r = $$('.who-x .who-r1').map(e => e.getBoundingClientRect()); return r.length > 1 && r.every((b, i) => Math.abs(b.right - r[0].right) < 2 && b.height < 60 && (!i || b.top >= r[i - 1].bottom - 1)); }), 'השורות והסכום מיושרים זה מתחת לזה'); }
+    await p.evaluate(() => { ST.tab.rep = 'who'; go('rep'); }); await settle(p);
     ok(pc.reduce((a, b) => a + b, 0) === w.n && await p.evaluate(() => whoNext().list.every((r, i, L) => !i || L[i - 1].pr <= r.pr)), 'עדיפות לכל מש"קית, מהדחופה לרגילה: ' + pc);
     ok(await p.evaluate(() => { const at = whoPri; return at(60) === 1 && at(59) === 2 && at(45) === 2 && at(44) === 3 && at(20) === 3 && at(19) === 4; }), 'גבולות העדיפות');
     for (let i = 1; i <= 4; i++) if (pc[i - 1]) {

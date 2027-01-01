@@ -83,7 +83,7 @@ VIEWS.card = function () {
   var st = X.ms[name] || (X.people[name] ? mashStats(name) : null);
   var back = '<button type="button" class="back no-print" data-act="go" data-v="mash">' + ic('back') + 'לכל המש"קיות</button>';
   if (!st) return back + '<div class="sheet"><div class="empty"><b>לא נמצאה מש"קית בשם הזה</b>ייתכן שאינה בתחום ההרשאה שלך.</div></div>';
-  var p = person(name), list = st.list, rec = whoNext().list.filter(function (r) { return r.n === name; })[0];
+  var p = person(name), list = st.list;
 
   var h = back + '<div class="ph"><div><h1 class="name">' + esc(name) + '</h1><div class="sub" style="margin-top:4px">' +
     esc(p.ra.join(' / ') || 'רשות לא ידועה') + (p.mc ? ' · מחזור ' + esc(p.mc) : '') + '</div></div>' +
@@ -105,9 +105,8 @@ VIEWS.card = function () {
   if (!p.gone && st.risk && st.risk.level >= 3) {
     h += '<div class="callout ' + (st.risk.level >= 5 ? 'bad' : 'warn') + '"><div class="x"><b>סיכון ' + esc(st.risk.label) + '</b><ul class="reasons">' +
       st.risk.reasons.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('') + '</ul></div></div>';
-  } else if (rec) {
-    h += '<div class="callout"><div class="x"><b>כדאי לצפות בה</b> ' + whoChip(rec) + '<br>' + esc(rec.why.join('. ')) + '.</div></div>';
   }
+  if (!p.gone) h += whoCard(name);
 
   var info = '<div class="sheet"><div class="hd"><h2>שיוך</h2></div><div class="bd"><dl class="kv">' +
     [['רשות', p.ra.join(' / ')], ['מפקדת', p.mf.join(' / ')], ['מנה"ד', p.mn.join(' / ')], ['פלוגה', p.pl.join(' / ')], ['מחוז', p.mz.join(' / ')], ['מחזור', p.mc], ['מספר אישי', p.pid], ['חסר בשיוך', p.x]]
