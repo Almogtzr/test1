@@ -113,23 +113,24 @@ const PHONE = { viewport: { width: 390, height: 844 }, touch: true };
     const R31 = await p.evaluate(() => {
       const ob = D.obs, ro = D.roster, n = X.universe.find(x => X.ms[x].total), base = ob.find(o => o.m === n && o.s !== null && o.dn), out = {};
       const day = k => { const d = toD(D.today); d.setDate(d.getDate() - k); return isoOf(d); };
-      const run = (sc, mc, tr) => { D.obs = ob.filter(o => o.m !== n).concat(sc.map((s, i) => Object.assign({}, base, { r: 90000 + i, s: s, c: [3, 3, 3, 3, 3, 3], fo: '', sh: 'Shift2Tech', d: day(20 + 5 * (sc.length - i)) })));
+      const run = (sc, mc, tr, cr) => { D.obs = ob.filter(o => o.m !== n).concat(sc.map((s, i) => Object.assign({}, base, { r: 90000 + i, s: s, c: cr || [3, 3, 3, 3, 3, 3], fo: '', sh: 'Shift2Tech', d: day(20 + 5 * (sc.length - i)) })));
         D.roster = ro.map(r => r.n === n ? Object.assign({}, r, { mc: mc || "ט'", tr: tr || 'גשרים' }) : r); recompute(); const r = whoNext().list.find(x => x.n === n); return r ? { k: r.k, pts: r.pts, pr: r.pr, why: r.why.join(' | ') } : null; };
       out.old = run([]); out.new1 = run([], "יא'"); out.new2 = run([], 'מחזור י"א'); out.ten = run([], "י'"); out.newLow = run([50, 50], "יא'");
-      out.s64 = run([64, 64]); out.s65 = run([65, 65]); out.s67 = run([67, 67]); out.d15 = run([90, 75]); out.d16 = run([90, 74]); out.both = run([85, 60]);
+      out.s64 = run([64, 64]); out.s65 = run([65, 65]); out.s67 = run([67, 67]); out.d15 = run([90, 75]); out.d16 = run([90, 74]); out.both = run([85, 60]); out.twice = run([60, 60]); out.weak = run([85, 60], '', '', [2, 2, 2, 3, 3, 3]);
       out.mad = run([80, 80], "ט'", 'מדמ"ח'); out.nomad = run([80, 80]); out.madN = run([], "ט'", 'מדמ"ח');
       D.obs = ob; D.roster = ro; recompute(); return out; });
     ok(R31.new1.pr === 3 && R31.new2.pts === R31.new1.pts && /חדשה בתוכנית/.test(R31.new1.why) && R31.old.pr <= 2 && R31.old.pts > R31.new1.pts && R31.ten.pts === R31.old.pts, 'מחזור י"א: חדשה, עדיפות בינונית, אחרי ותיקה שטרם נצפתה');
     ok(R31.newLow.k === 'low' && R31.newLow.pr === 1, 'חדשה שנצפתה עם ציונים נמוכים: הכללים הרגילים');
     ok(R31.s64.k === 'low' && [R31.s65, R31.s67].every(x => !x || (x.k !== 'low' && !/מתחת/.test(x.why))), 'הסף הוא מתחת ל-65, לא כולל 65');
-    ok((!R31.d15 || R31.d15.k !== 'drop') && R31.d16.k === 'drop' && R31.d16.pts >= 40 && R31.both.k === 'low' && /ירידה/.test(R31.both.why) && R31.both.pr === 1, 'ירידה של יותר מ-15 היא סיבה בפני עצמה, ויחד עם ציון נמוך דחוף');
+    ok((!R31.d15 || R31.d15.k !== 'drop') && R31.d16.k === 'drop' && R31.d16.pts >= 40 && R31.both.k === 'low' && /ירידה/.test(R31.both.why) && R31.both.pts === 45 && R31.twice.pts === 63 && R31.twice.pr === 1, 'ירידה של יותר מ-15 היא סיבה בפני עצמה. יחד עם ציון נמוך נספר פעם אחת, ופעמיים ברצף דחוף');
+    ok(R31.weak.pts === R31.both.pts && /לבדוק במיוחד/.test(R31.weak.why), 'קריטריונים חלשים מוצגים בלי נקודות');
     ok(JSON.stringify(R31.mad) === JSON.stringify(R31.nomad) && R31.madN.pts === R31.old.pts, 'מסלול מדמ"ח לא משנה את העדיפות');
     const A33 = await p.evaluate(() => { const ro = D.roster, nm = D.newMash, n = X.universe.find(x => !X.ms[x].total); const t = mc => { D.roster = ro.map(r => r.n === n ? Object.assign({}, r, { mc }) : r); D.newMash = { [n]: isoOf(new Date(toD(D.today).getTime() - 30 * 864e5)) }; recompute(); return (X.alerts.find(a => a.kind === 'new' && a.m === n) || {}).sev; }; const o = [t("יא'"), t("ט'")]; D.roster = ro; D.newMash = nm; recompute(); return o; });
     ok(A33.join() === '2,1', 'התראה אחרי 30 יום: מחזור י"א "לטיפול", מחזור אחר "קריטי"');
     // 3.32: הניקוד מוסבר, וההסבר מסתכם בדיוק לניקוד
     const X32 = await p.evaluate(() => { const W = whoNext(), A = Object.values(W.all); return { all: A.length === X.universe.length, sum: A.every(r => r.parts.reduce((s, x) => s + x.p, 0) === r.pts && Number.isInteger(r.pts)), none: (A.find(r => !r.k) || {}).n, wait: (W.rest[0] || {}).n, top: W.list[0].n, parts: W.list[0].parts, pts: W.list[0].pts }; });
     ok(X32.all && X32.sum, 'לכל מש"קית יש פירוט, וסכום הסיבות שווה לניקוד');
-    const c1 = await txt(p, '.who-c'); ok(X32.parts.every(x => c1.includes(x.t) && c1.includes('+' + x.p)) && c1.includes(X32.pts + ' נקודות'), 'בהמלצה הראשונה: כל סיבה עם הנקודות שלה');
+    const c1 = await txt(p, '.who-c'); ok(X32.parts.every(x => c1.includes(x.t) && c1.includes(x.p ? '+' + x.p : '0')) && c1.includes(X32.pts + ' נקודות'), 'בהמלצה הראשונה: כל סיבה עם הנקודות שלה');
     ok(await p.evaluate(() => { const r = $('#main table.t tbody tr'), w = whoNext().all[r.dataset.n]; return w.parts.every(x => r.textContent.includes(x.t)) && r.textContent.includes(w.pts); }), 'גם בטבלה');
     await p.click('[data-act="whoHow"]'); await p.waitForSelector('.who-gd');
     const gd = await txt(p, '.who-gd'); ok(await p.evaluate(g => [WHO_W.never, WHO_W.fresh, WHO_W.goal, WHO_LOW, WHO_DROP, WHO_REST, 60, 45, 20].every(v => g.includes(String(v))), gd) && /י"א/.test(gd) && /מדמ"ח/.test(gd), 'הסבר כללי על המחוון');

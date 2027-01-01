@@ -1443,7 +1443,7 @@ var ST = {
 };
 var ACT = {}, VIEWS = {}, CH = {}, INP = {};
 /* גרסת הממשק — חייבת להיות זהה ל-WEB.VERSION בשרת. BUILD נכתב בזמן הבנייה. */
-var UI_VERSION = '3.33', BUILD = '2027-01-01 (cf1f298)';
+var UI_VERSION = '3.34', BUILD = '2027-01-01 (eb8ecca)';
 
 function $(s, el) { return (el || document).querySelector(s); }
 function $$(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }
@@ -5380,7 +5380,7 @@ function cohortKey(n) { return String(person(n).mc || '').replace('מחזור', 
 function heNum(x) { return x.length > 1 ? x.slice(0, -1) + '"' + x.slice(-1) : x + "'"; }
 function isNewCohort(n) { return WHO_NEW.indexOf(cohortKey(n)) !== -1; }
 /* הנקודות לכל סיבה. גם החישוב וגם ההסבר במסך (whoGuide) נבנים מכאן */
-var WHO_W = { never: 45, fresh: 35, raNone: 10, raLow: 8, low: 40, lowMax: 15, low2: 20, only: 8, drop: 40, dropMax: 15, dropToo: 20, stale: 12, staleMax: 10, goal: 8, noImp: 10, weak: 4, weakMax: 12 };
+var WHO_W = { never: 45, fresh: 35, raNone: 10, raLow: 8, low: 40, lowMax: 15, low2: 20, only: 8, drop: 40, dropMax: 15, stale: 12, staleMax: 10, goal: 8, noImp: 10 };
 var WHOK = { never: ['טרם נצפתה', 'yellow'], low: ['ציון נמוך', 'red'], drop: ['ירידה בציון', 'orange'], stale: ['מזמן לא נצפתה', 'plain'], goal: ['חסרה ליעד', 'plain'] };
 function whoNext() {
   if (X.who) return X.who;
@@ -5408,19 +5408,20 @@ function whoNext() {
     } else {
       var sc = st.list.filter(function (o) { return o.s !== null; }), l = sc[sc.length - 1], v = sc[sc.length - 2], gap = cfg.target - st.semN;
       var drop = l && v ? v.s - l.s : 0, low = l && l.s < WHO_LOW;
+      // ציון נמוך וירידה חדה מאותה תצפית נספרים פעם אחת, לפי הגבוה. השני נשאר כתוב, עם 0
+      var lowP = low ? w.low + Math.min(w.lowMax, (WHO_LOW - l.s) / 2) : 0, dropP = drop > WHO_DROP ? w.drop + Math.min(w.dropMax, (drop - WHO_DROP) / 2) : 0;
       if (low) {
-        add(w.low + Math.min(w.lowMax, (WHO_LOW - l.s) / 2), 'הציון האחרון ' + f1(l.s) + ', מתחת ל-' + WHO_LOW, 'low');
+        add(lowP >= dropP ? lowP : 0, 'הציון האחרון ' + f1(l.s) + ', מתחת ל-' + WHO_LOW + (lowP >= dropP ? '' : ' (נספר יחד עם הירידה)'), 'low');
         if (v && v.s < WHO_LOW) add(w.low2, 'גם התצפית שלפניה הייתה נמוכה (' + f1(v.s) + ')');
         else if (sc.length === 1) add(w.only, 'זו התצפית היחידה עליה, ואי אפשר לדעת אם זה מקרי');
       }
-      // ירידה חדה היא סיבה בפני עצמה, באותו משקל כמו ציון נמוך
-      if (drop > WHO_DROP) add(low ? w.dropToo : w.drop + Math.min(w.dropMax, (drop - WHO_DROP) / 2), 'ירידה של ' + r1(drop) + ' נקודות מהתצפית שלפניה', 'drop');
+      if (dropP) add(dropP > lowP ? dropP : 0, 'ירידה של ' + r1(drop) + ' נקודות מהתצפית שלפניה' + (dropP > lowP ? '' : ' (נספר יחד עם הציון)'), 'drop');
       if (st.age > cfg.staleDays) add(w.stale + Math.min(w.staleMax, (st.age - cfg.staleDays) / 10), 'עברו ' + st.age + ' ימים מהתצפית האחרונה', 'stale');
       if (gap > 0) add(w.goal, (gap === 1 ? 'חסרה תצפית אחת' : 'חסרות ' + gap + ' תצפיות') + ' ליעד הסמסטר', 'goal');
       if (l && k) {
         if (l.fo === 'לא השתפרה') add(w.noImp, 'בתצפית האחרונה נכתב שלא השתפרה');
         var weak = cfg.criteria.filter(function (c, i) { return typeof l.c[i] === 'number' && l.c[i] <= 2; }).map(function (c) { return c.label; });
-        if (weak.length) add(Math.min(w.weakMax, weak.length * w.weak), 'ציון 2 ומטה, לבדוק במיוחד: ' + weak.join(', '));
+        if (weak.length) add(0, 'לבדוק במיוחד, ציון 2 ומטה: ' + weak.join(', '));
       }
     }
     var r = { n: n, k: k, pts: pts, pr: whoPri(pts), parts: parts, why: parts.map(function (x) { return x.t; }), st: st, ra: p.ra.join(' / ') || '—', mn: p.mn.join(' / ') || '—', mf: p.mf.join(' / ') || '—' };
@@ -5437,10 +5438,10 @@ function whoChip(r) { return '<span class="chip ' + WHOP[r.pr][1] + '">' + WHOP[
 function whoPts(n) { return n === 1 ? 'נקודה אחת' : n + ' נקודות'; }
 /* פירוט הניקוד: כל סיבה והנקודות שלה. total מוסיף שורת סיכום */
 function whoWhy(r, total) {
-  return '<span class="who-w">' + r.parts.map(function (x) { return '<span class="who-r1"><b class="num" dir="ltr">' + (x.p < 0 ? '−' + -x.p : '+' + x.p) + '</b><span>' + esc(x.t) + '</span></span>'; }).join('') +
+  return '<span class="who-w">' + r.parts.map(function (x) { return '<span class="who-r1"><b class="num" dir="ltr">' + (x.p < 0 ? '−' + -x.p : x.p ? '+' + x.p : '0') + '</b><span>' + esc(x.t) + '</span></span>'; }).join('') +
     (total ? '<span class="who-r1 tot"><b class="num">' + r.pts + '</b><span>סך הכל</span></span>' : '') + '</span>';
 }
-function whoTxt(r) { return r.parts.map(function (x) { return x.t + ' (' + x.p + ')'; }).join('. '); }
+function whoTxt(r) { return r.parts.map(function (x) { return x.t + (x.p ? ' (' + x.p + ')' : ''); }).join('. '); }
 function whoHowBtn() { return '<button type="button" class="btn sm no-print" data-act="whoHow">' + ic('bulb') + 'איך נקבע הניקוד?</button>'; }
 /* ההסבר בכרטיס המש"קית: לכל אחת, גם למי שלא ברשימה */
 function whoCard(n) {
@@ -5461,8 +5462,9 @@ function whoGuide() {
     '<h3>מה אומר הניקוד</h3><ul class="who-lv">' + [1, 2, 3, 4].map(function (i) { return '<li class="pr' + i + '"><b>' + WHOP[i][0] + '</b><span>' + (i === 1 ? WHOP[i][2] + ' נקודות ומעלה' : i === 4 ? 'פחות מ-' + WHOP[3][2] : WHOP[i][2] + ' עד ' + (WHOP[i - 1][2] - 1)) + '</span><span>' + WHOP[i][3] + '</span></li>'; }).join('') + '</ul>' +
     tb('מי שטרם נצפתה', [['טרם נצפתה', w.never], ['טרם נצפתה, וחדשה בתוכנית (מחזור ' + nc + '). נשארת בעדיפות בינונית', w.fresh], ['אף מש"קית ברשות שלה עוד לא נצפתה', w.raNone], ['או: הממוצע ברשות מתחת ל-' + WHO_LOW + ' (מ-3 תצפיות ומעלה)', w.raLow]]) +
     tb('מי שכבר נצפתה', [['הציון האחרון מתחת ל-' + WHO_LOW + '. ככל שהוא נמוך יותר, יותר נקודות', to(w.low, w.lowMax)], ['גם התצפית שלפניה הייתה מתחת ל-' + WHO_LOW, w.low2], ['או: הציון הנמוך הוא מהתצפית היחידה עליה', w.only],
-      ['ירידה של יותר מ-' + WHO_DROP + ' נקודות מהתצפית שלפניה', to(w.drop, w.dropMax)], ['ירידה כזו, כשגם הציון האחרון מתחת ל-' + WHO_LOW, w.dropToo], ['יותר מ-' + c.staleDays + ' ימים מהתצפית האחרונה', to(w.stale, w.staleMax)], ['חסרות תצפיות ליעד (' + c.target + ' בסמסטר)', w.goal]]) +
-    tb('תוספת, רק למי שכבר יש לה סיבה', [['בתצפית האחרונה נכתב שלא השתפרה', w.noImp], ['קריטריונים שקיבלו 2 ומטה: ' + w.weak + ' לכל אחד', 'עד ' + w.weakMax]]) +
+      ['ירידה של יותר מ-' + WHO_DROP + ' נקודות מהתצפית שלפניה', to(w.drop, w.dropMax)], ['ציון נמוך וירידה באותה תצפית', 'הגבוה מביניהם'], ['יותר מ-' + c.staleDays + ' ימים מהתצפית האחרונה', to(w.stale, w.staleMax)], ['חסרות תצפיות ליעד (' + c.target + ' בסמסטר)', w.goal]]) +
+    tb('תוספת, רק למי שכבר יש לה סיבה', [['בתצפית האחרונה נכתב שלא השתפרה', w.noImp]]) +
+    '<p>קריטריונים שקיבלו 2 ומטה כתובים כדי שתדעו מה לבדוק, בלי נקודות: הם כבר נספרו בתוך הציון.</p>' +
     '<h3>מי לא ברשימה</h3><ul><li>מי שנצפתה ב-' + WHO_REST + ' הימים האחרונים. קודם משוב וזמן ליישם. אם הציון שלה נמוך או ירד, היא מופיעה בסוף הדוח.</li><li>מי שאין אצלה אף סיבה.</li></ul>' +
     '<p>מסלול מדמ"ח ומסלול גשרים מקבלים אותו ניקוד. זו המלצה, וההחלטה שלך.</p>';
 }
