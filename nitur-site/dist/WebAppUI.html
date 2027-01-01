@@ -1420,7 +1420,7 @@ var ST = {
 };
 var ACT = {}, VIEWS = {}, CH = {}, INP = {};
 /* גרסת הממשק — חייבת להיות זהה ל-WEB.VERSION בשרת. BUILD נכתב בזמן הבנייה. */
-var UI_VERSION = '3.30', BUILD = '2026-12-31 (2817404)';
+var UI_VERSION = '3.31', BUILD = '2027-01-01 (0e0e91b)';
 
 function $(s, el) { return (el || document).querySelector(s); }
 function $$(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }
@@ -5350,10 +5350,16 @@ CH.cmpSel = function (el) {
 var WHOP = [null, ['דחוף', 'red', 60, 'לתאם השבוע'], ['גבוהה', 'orange', 45, 'לתאם בקרוב'], ['בינונית', 'yellow', 20, 'לתכנן לחודש הקרוב'], ['רגילה', 'blue', 0, 'כשמתאפשר']];
 function whoPri(pts) { return pts >= WHOP[1][2] ? 1 : pts >= WHOP[2][2] ? 2 : pts >= WHOP[3][2] ? 3 : 4; }
 var WHO_REST = 14;   // ימים אחרי תצפית שבהם עוד מוקדם לחזור
-var WHOK = { never: ['טרם נצפתה', 'yellow'], low: ['ציון נמוך', 'red'], drop: ['ירידה בציון', 'orange'], mad: ['חסרה תצפית מדמ"ח', 'blue'], stale: ['מזמן לא נצפתה', 'plain'], goal: ['חסרה ליעד', 'plain'] };
+/* הכללים שאלמוג קבע (3.31). הסף האדום של האתר (cfg.low, 70) לא קשור לכאן */
+var WHO_LOW = 65, WHO_DROP = 15;   // ציון אחרון מתחת ל-65, או ירידה של יותר מ-15 נקודות
+var WHO_NEW = ['יא'];   // מחזורים חדשים בתוכנית: חשוב לצפות, אבל לא הכי דחוף. כשנכנס מחזור חדש מעדכנים כאן
+function cohortKey(n) { return String(person(n).mc || '').replace('מחזור', '').replace(/[^א-ת]/g, ''); }
+function heNum(x) { return x.length > 1 ? x.slice(0, -1) + '"' + x.slice(-1) : x + "'"; }
+function isNewCohort(n) { return WHO_NEW.indexOf(cohortKey(n)) !== -1; }
+var WHOK = { never: ['טרם נצפתה', 'yellow'], low: ['ציון נמוך', 'red'], drop: ['ירידה בציון', 'orange'], stale: ['מזמן לא נצפתה', 'plain'], goal: ['חסרה ליעד', 'plain'] };
 function whoNext() {
   if (X.who) return X.who;
-  var cfg = D.cfg, NEW = D.newMash || {}, W = { list: [], rest: [], by: {} }, ra = {};
+  var cfg = D.cfg, W = { list: [], rest: [], by: {} }, ra = {};
   Object.keys(WHOK).forEach(function (k) { W.by[k] = []; });
   // הרשות: כמה כבר נצפו בה, ומה הממוצע
   X.universe.forEach(function (n) { person(n).ra.forEach(function (r) { var b = ra[r] || (ra[r] = { n: 0, seen: 0 }); b.n++; if (X.ms[n].total) b.seen++; }); });
@@ -5362,25 +5368,26 @@ function whoNext() {
     var st = X.ms[n], p = person(n), why = [], pts = 0, k = '';
     var add = function (x, t, kind) { pts += x; why.push(t); if (kind && !k) k = kind; };
     if (!st.total) {
-      add(45, 'טרם נצפתה, ואין עליה שום מידע', 'never');
-      var nd = NEW[n] ? daysAgo(NEW[n]) : null;
-      if (nd !== null && nd >= cfg.onboardWarn) add(nd >= cfg.onboardDays ? 20 : 12, 'חדשה בתוכנית, כבר ' + nd + ' ימים');
-      if (isMadTrack(n)) add(6, 'במסלול מדמ"ח');
+      var nw = isNewCohort(n);
+      if (nw) add(35, 'חדשה בתוכנית (מחזור ' + heNum(cohortKey(n)) + '), טרם נצפתה', 'never');
+      else add(45, 'טרם נצפתה, ואין עליה שום מידע', 'never');
       p.ra.some(function (r) {
         var b = ra[r];
         if (b.n > 1 && !b.seen) { add(10, 'אף מש"קית ב' + r + ' עוד לא נצפתה'); return true; }
-        if (b.cnt >= 3 && b.avg !== null && b.avg < cfg.low) { add(8, 'הממוצע ב' + r + ' נמוך (' + f1(b.avg) + ')'); return true; }
+        if (b.cnt >= 3 && b.avg !== null && b.avg < WHO_LOW) { add(8, 'הממוצע ב' + r + ' נמוך (' + f1(b.avg) + ')'); return true; }
         return false;
       });
+      if (nw) pts = Math.min(pts, WHOP[2][2] - 1);   // חדשה נשארת "בינונית"
     } else {
       var sc = st.list.filter(function (o) { return o.s !== null; }), l = sc[sc.length - 1], v = sc[sc.length - 2], gap = cfg.target - st.semN;
-      if (l && l.s < cfg.low) {
-        add(40 + Math.min(15, (cfg.low - l.s) / 2), 'הציון האחרון ' + f1(l.s) + ', מתחת ל-' + cfg.low, 'low');
-        if (v && v.s < cfg.low) add(20, 'גם התצפית שלפניה הייתה נמוכה (' + f1(v.s) + ')');
+      var drop = l && v ? v.s - l.s : 0, low = l && l.s < WHO_LOW;
+      if (low) {
+        add(40 + Math.min(15, (WHO_LOW - l.s) / 2), 'הציון האחרון ' + f1(l.s) + ', מתחת ל-' + WHO_LOW, 'low');
+        if (v && v.s < WHO_LOW) add(20, 'גם התצפית שלפניה הייתה נמוכה (' + f1(v.s) + ')');
         else if (sc.length === 1) add(8, 'זו התצפית היחידה עליה, ואי אפשר לדעת אם זה מקרי');
       }
-      if (l && v && v.s - l.s >= Math.max(10, cfg.riskDrop)) add(20, 'ירידה של ' + r1(v.s - l.s) + ' נקודות מהתצפית שלפניה', 'drop');
-      if (madMissing(n)) add(18, 'במסלול מדמ"ח, ועוד לא נצפתה בשיעור מדמ"ח', 'mad');
+      // ירידה חדה היא סיבה בפני עצמה, באותו משקל כמו ציון נמוך
+      if (drop > WHO_DROP) add(low ? 20 : 40 + Math.min(15, (drop - WHO_DROP) / 2), 'ירידה של ' + r1(drop) + ' נקודות מהתצפית שלפניה', 'drop');
       if (st.age > cfg.staleDays) add(12 + Math.min(10, (st.age - cfg.staleDays) / 10), 'עברו ' + st.age + ' ימים מהתצפית האחרונה', 'stale');
       if (gap > 0) add(8, (gap === 1 ? 'חסרה תצפית אחת' : 'חסרות ' + gap + ' תצפיות') + ' ליעד הסמסטר', 'goal');
       if (l && k) {
@@ -5438,7 +5445,7 @@ REP.who = function () {
   if (W.rest.length) h += '<div class="sheet"><div class="hd"><h2>עוד מוקדם לחזור אליהן</h2><span class="note">נצפו ב-' + WHO_REST + ' הימים האחרונים. קודם משוב וזמן ליישם, ואז תצפית חוזרת</span></div><div class="list">' + W.rest.map(function (r) {
     return '<button type="button" class="li" ' + go_(r) + '><span class="t">' + esc(r.n) + '</span><span class="e">' + scHtml(r.st.lastScore) + '</span><span class="m"><span>' + esc(r.ra) + '</span><span>נצפתה ' + esc(ago(r.st.last.d)) + '</span><span>' + (r.st.last.fb === 'כן' ? 'המשוב הועבר' : 'המשוב עוד לא הועבר') + '</span></span></button>';
   }).join('') + '</div></div>';
-  return h + '<details class="who-h"><summary>איך נקבעת העדיפות?</summary><p>כל סיבה מוסיפה משקל, ומי שהצטברו אצלה יותר סיבות עולה למעלה. הכי הרבה משקל: מי שטרם נצפתה, וציון אחרון מתחת ל-' + cfg.low + ' (יותר אם זה קרה פעמיים ברצף או אם זו התצפית היחידה). אחר כך: ירידה חדה, תצפית מדמ"ח שחסרה, יותר מ-' + cfg.staleDays + ' ימים בלי תצפית, ויעד של ' + cfg.target + ' תצפיות בסמסטר. זו המלצה, וההחלטה שלך.</p></details>';
+  return h + '<details class="who-h"><summary>איך נקבעת העדיפות?</summary><p>כל סיבה מוסיפה משקל, ומי שהצטברו אצלה יותר סיבות עולה למעלה. הכי הרבה משקל: מי שטרם נצפתה, ציון אחרון מתחת ל-' + WHO_LOW + ' (יותר אם זה קרה פעמיים ברצף או אם זו התצפית היחידה), או ירידה של יותר מ-' + WHO_DROP + ' נקודות מהתצפית שלפניה. מש"קיות של מחזור ' + WHO_NEW.map(heNum).join(', ') + ' חדשות בתוכנית: חשוב לצפות בהן, אבל בעדיפות בינונית. אחר כך: יותר מ-' + cfg.staleDays + ' ימים בלי תצפית, ויעד של ' + cfg.target + ' תצפיות בסמסטר. זו המלצה, וההחלטה שלך.</p></details>';
 };
 ACT.whoP = function (el) { var v = +el.dataset.val; ST.rep.whoP = ST.rep.whoP === v ? 0 : v; ST.rep.who = 'all'; ST.rep.whoLim = 0; render(); };
 ACT.whoK = function (el) { ST.rep.who = el.dataset.val; ST.rep.whoLim = 0; render(); };

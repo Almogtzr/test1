@@ -101,7 +101,7 @@ const PHONE = { viewport: { width: 390, height: 844 }, touch: true };
     const w = await p.evaluate(() => { const W = whoNext(), L = W.list; return {
       n: L.length, sum: Object.values(W.by).reduce((a, b) => a + b.length, 0), uniq: new Set(L.concat(W.rest).map(r => r.n)).size === L.length + W.rest.length,
       never: X.universe.filter(n => !X.ms[n].total).every(n => L.some(r => r.n === n && r.k === 'never')),
-      low: X.universe.filter(n => { const s = X.ms[n]; return s.lastScore !== null && s.lastScore < D.cfg.low; }).every(n => L.concat(W.rest).some(r => r.n === n && r.k === 'low')),
+      low: X.universe.filter(n => { const s = X.ms[n]; return s.lastScore !== null && s.lastScore < 65; }).every(n => L.concat(W.rest).some(r => r.n === n && r.k === 'low')),
       rest: L.every(r => !r.st.total || r.st.age > 14) && W.rest.every(r => r.st.age <= 14), sorted: L.every((r, i) => !i || L[i - 1].pts >= r.pts), why: L.every(r => r.why.length), k: Object.keys(W.by).filter(k => W.by[k].length), f: L[0].n }; });
     ok(w.n > 0 && w.sum === w.n && w.uniq, 'כל מש"קית מופיעה פעם אחת, תחת סיבה עיקרית אחת (' + w.n + ')');
     ok(w.never && w.low, 'כל מי שטרם נצפתה וכל מי שהציון האחרון שלה נמוך נמצאות בדוח'); ok(w.rest, 'מי שנצפתה ב-14 הימים האחרונים לא מומלצת עכשיו'); ok(w.sorted && w.why, 'הסדר לפי המשקל, ולכל אחת יש סיבה');
@@ -109,6 +109,21 @@ const PHONE = { viewport: { width: 390, height: 844 }, touch: true };
     for (const k of w.k) { await p.click(`[data-act="whoK"][data-val="${k}"]`); await settle(p); const m = +(await txt(p, `[data-act="whoK"][data-val="${k}"]`)).match(/\((\d+)\)/)[1]; ok(await p.evaluate(() => TBLS.find(t => t.id === 'who' || t.cols.some(c => c.k === 'why')).data.length) === m, 'סינון לפי סיבה ' + k + ': ' + m); }
     await p.click('[data-act="whoK"][data-val="all"]'); await settle(p);
     const pc = await p.evaluate(() => [1, 2, 3, 4].map(i => whoNext().list.filter(r => r.pr === i).length));
+    // 3.31: הכללים שאלמוג קבע. כל מקרה נבנה על מש"קית אחת, והמצב מוחזר בסוף
+    const R31 = await p.evaluate(() => {
+      const ob = D.obs, ro = D.roster, n = X.universe.find(x => X.ms[x].total), base = ob.find(o => o.m === n && o.s !== null && o.dn), out = {};
+      const day = k => { const d = toD(D.today); d.setDate(d.getDate() - k); return isoOf(d); };
+      const run = (sc, mc, tr) => { D.obs = ob.filter(o => o.m !== n).concat(sc.map((s, i) => Object.assign({}, base, { r: 90000 + i, s: s, c: [3, 3, 3, 3, 3, 3], fo: '', sh: 'Shift2Tech', d: day(20 + 5 * (sc.length - i)) })));
+        D.roster = ro.map(r => r.n === n ? Object.assign({}, r, { mc: mc || "ט'", tr: tr || 'גשרים' }) : r); recompute(); const r = whoNext().list.find(x => x.n === n); return r ? { k: r.k, pts: r.pts, pr: r.pr, why: r.why.join(' | ') } : null; };
+      out.old = run([]); out.new1 = run([], "יא'"); out.new2 = run([], 'מחזור י"א'); out.ten = run([], "י'"); out.newLow = run([50, 50], "יא'");
+      out.s64 = run([64, 64]); out.s65 = run([65, 65]); out.s67 = run([67, 67]); out.d15 = run([90, 75]); out.d16 = run([90, 74]); out.both = run([85, 60]);
+      out.mad = run([80, 80], "ט'", 'מדמ"ח'); out.nomad = run([80, 80]); out.madN = run([], "ט'", 'מדמ"ח');
+      D.obs = ob; D.roster = ro; recompute(); return out; });
+    ok(R31.new1.pr === 3 && R31.new2.pts === R31.new1.pts && /חדשה בתוכנית/.test(R31.new1.why) && R31.old.pr <= 2 && R31.old.pts > R31.new1.pts && R31.ten.pts === R31.old.pts, 'מחזור י"א: חדשה, עדיפות בינונית, אחרי ותיקה שטרם נצפתה');
+    ok(R31.newLow.k === 'low' && R31.newLow.pr === 1, 'חדשה שנצפתה עם ציונים נמוכים: הכללים הרגילים');
+    ok(R31.s64.k === 'low' && [R31.s65, R31.s67].every(x => !x || (x.k !== 'low' && !/מתחת/.test(x.why))), 'הסף הוא מתחת ל-65, לא כולל 65');
+    ok((!R31.d15 || R31.d15.k !== 'drop') && R31.d16.k === 'drop' && R31.d16.pts >= 40 && R31.both.k === 'low' && /ירידה/.test(R31.both.why) && R31.both.pr === 1, 'ירידה של יותר מ-15 היא סיבה בפני עצמה, ויחד עם ציון נמוך דחוף');
+    ok(JSON.stringify(R31.mad) === JSON.stringify(R31.nomad) && R31.madN.pts === R31.old.pts, 'מסלול מדמ"ח לא משנה את העדיפות');
     ok(pc.reduce((a, b) => a + b, 0) === w.n && await p.evaluate(() => whoNext().list.every((r, i, L) => !i || L[i - 1].pr <= r.pr)), 'עדיפות לכל מש"קית, מהדחופה לרגילה: ' + pc);
     ok(await p.evaluate(() => { const at = whoPri; return at(60) === 1 && at(59) === 2 && at(45) === 2 && at(44) === 3 && at(20) === 3 && at(19) === 4; }), 'גבולות העדיפות');
     for (let i = 1; i <= 4; i++) if (pc[i - 1]) {
