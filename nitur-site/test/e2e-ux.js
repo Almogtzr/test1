@@ -124,6 +124,8 @@ const PHONE = { viewport: { width: 390, height: 844 }, touch: true };
     ok(R31.s64.k === 'low' && [R31.s65, R31.s67].every(x => !x || (x.k !== 'low' && !/מתחת/.test(x.why))), 'הסף הוא מתחת ל-65, לא כולל 65');
     ok((!R31.d15 || R31.d15.k !== 'drop') && R31.d16.k === 'drop' && R31.d16.pts >= 40 && R31.both.k === 'low' && /ירידה/.test(R31.both.why) && R31.both.pr === 1, 'ירידה של יותר מ-15 היא סיבה בפני עצמה, ויחד עם ציון נמוך דחוף');
     ok(JSON.stringify(R31.mad) === JSON.stringify(R31.nomad) && R31.madN.pts === R31.old.pts, 'מסלול מדמ"ח לא משנה את העדיפות');
+    const A33 = await p.evaluate(() => { const ro = D.roster, nm = D.newMash, n = X.universe.find(x => !X.ms[x].total); const t = mc => { D.roster = ro.map(r => r.n === n ? Object.assign({}, r, { mc }) : r); D.newMash = { [n]: isoOf(new Date(toD(D.today).getTime() - 30 * 864e5)) }; recompute(); return (X.alerts.find(a => a.kind === 'new' && a.m === n) || {}).sev; }; const o = [t("יא'"), t("ט'")]; D.roster = ro; D.newMash = nm; recompute(); return o; });
+    ok(A33.join() === '2,1', 'התראה אחרי 30 יום: מחזור י"א "לטיפול", מחזור אחר "קריטי"');
     // 3.32: הניקוד מוסבר, וההסבר מסתכם בדיוק לניקוד
     const X32 = await p.evaluate(() => { const W = whoNext(), A = Object.values(W.all); return { all: A.length === X.universe.length, sum: A.every(r => r.parts.reduce((s, x) => s + x.p, 0) === r.pts && Number.isInteger(r.pts)), none: (A.find(r => !r.k) || {}).n, wait: (W.rest[0] || {}).n, top: W.list[0].n, parts: W.list[0].parts, pts: W.list[0].pts }; });
     ok(X32.all && X32.sum, 'לכל מש"קית יש פירוט, וסכום הסיבות שווה לניקוד');

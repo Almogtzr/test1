@@ -206,7 +206,8 @@ function buildAlerts() {
     var days = daysAgo(NEW[n]);
     if (days === null || days < cfg.onboardWarn) return;
     var p = person(n);
-    out.push({ sev: days >= cfg.onboardDays ? 1 : 2, kind: 'new', title: 'מש"קית חדשה — טרם נצפתה (' + days + ' ימים)', m: n,
+    // מחזור חדש (WHO_NEW): חשוב, אבל לא הכי דחוף. נשאר "לטיפול"
+    out.push({ sev: days >= cfg.onboardDays && !isNewCohort(n) ? 1 : 2, kind: 'new', title: 'מש"קית חדשה — טרם נצפתה (' + days + ' ימים)', m: n,
       o: { r: null, ra: p.ra.join(' / '), ob: '', d: NEW[n], s: null, t: 0 }, info: 'נכנסה לקובץ השיוך ב-' + fmtD(NEW[n]),
       todo: 'לתאם תצפית קליטה' });
   });

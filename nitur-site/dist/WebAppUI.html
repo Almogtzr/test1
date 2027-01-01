@@ -1443,7 +1443,7 @@ var ST = {
 };
 var ACT = {}, VIEWS = {}, CH = {}, INP = {};
 /* גרסת הממשק — חייבת להיות זהה ל-WEB.VERSION בשרת. BUILD נכתב בזמן הבנייה. */
-var UI_VERSION = '3.32', BUILD = '2027-01-01 (8e8a775)';
+var UI_VERSION = '3.33', BUILD = '2027-01-01 (cf1f298)';
 
 function $(s, el) { return (el || document).querySelector(s); }
 function $$(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }
@@ -2163,7 +2163,8 @@ function buildAlerts() {
     var days = daysAgo(NEW[n]);
     if (days === null || days < cfg.onboardWarn) return;
     var p = person(n);
-    out.push({ sev: days >= cfg.onboardDays ? 1 : 2, kind: 'new', title: 'מש"קית חדשה — טרם נצפתה (' + days + ' ימים)', m: n,
+    // מחזור חדש (WHO_NEW): חשוב, אבל לא הכי דחוף. נשאר "לטיפול"
+    out.push({ sev: days >= cfg.onboardDays && !isNewCohort(n) ? 1 : 2, kind: 'new', title: 'מש"קית חדשה — טרם נצפתה (' + days + ' ימים)', m: n,
       o: { r: null, ra: p.ra.join(' / '), ob: '', d: NEW[n], s: null, t: 0 }, info: 'נכנסה לקובץ השיוך ב-' + fmtD(NEW[n]),
       todo: 'לתאם תצפית קליטה' });
   });
@@ -5621,7 +5622,7 @@ CARE.alerts = function () {
   var all = X.alerts, top = all.length > TOP5 && !ST.alAll, rows = top ? all.slice(0, TOP5) : all;
   var head = all.length > TOP5 ? '<div class="bar no-print"><h2 class="sec-t" style="margin:0">' + (top ? 'חמש הדחופות ביותר' : 'כל ההתראות') + '</h2><button type="button" class="btn sm" data-act="alAll">' + (top ? 'הצג את כל ' + all.length : 'רק חמש הדחופות') + '</button></div>' : '';
   if (!rows.length) return '<div class="sheet"><div class="empty"><b>אין התראות פתוחות</b>אין ציונים נמוכים ברצף, וכל המשובים הועברו בזמן.</div></div>';
-  var note = '<p class="sub" style="max-width:75ch">קריטי = ציון מתחת ל-' + D.cfg.low + ' בשתי תצפיות רצופות, או משוב שלא הועבר יותר משלושה שבועות. לטיפול = משוב שלא הועבר יותר מ-' + D.cfg.feedbackDays + ' ימים. מש"קית חדשה בקובץ השיוך: לטיפול אחרי שבוע בלי תצפית, קריטי אחרי 3 שבועות.</p>';
+  var note = '<p class="sub" style="max-width:75ch">קריטי = ציון מתחת ל-' + D.cfg.low + ' בשתי תצפיות רצופות, או משוב שלא הועבר יותר משלושה שבועות. לטיפול = משוב שלא הועבר יותר מ-' + D.cfg.feedbackDays + ' ימים. מש"קית חדשה בקובץ השיוך: לטיפול אחרי שבוע בלי תצפית, קריטי אחרי 3 שבועות. מחזור ' + WHO_NEW.map(heNum).join(', ') + ' נשאר בלטיפול.</p>';
   if (!isWide()) return head + '<div class="sheet"><div class="list">' + rows.map(alertLi).join('') + '</div></div>' + note;
   return head + '<div class="sheet">' + table('alerts', [
     { k: 'sev', t: 'דחיפות', f: function (a) { return '<span class="chip ' + (a.sev === 1 ? 'red' : 'orange') + '">' + (a.sev === 1 ? 'קריטי' : 'לטיפול') + '</span>'; } },

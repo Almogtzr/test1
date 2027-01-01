@@ -15,7 +15,7 @@ CARE.alerts = function () {
   var all = X.alerts, top = all.length > TOP5 && !ST.alAll, rows = top ? all.slice(0, TOP5) : all;
   var head = all.length > TOP5 ? '<div class="bar no-print"><h2 class="sec-t" style="margin:0">' + (top ? 'חמש הדחופות ביותר' : 'כל ההתראות') + '</h2><button type="button" class="btn sm" data-act="alAll">' + (top ? 'הצג את כל ' + all.length : 'רק חמש הדחופות') + '</button></div>' : '';
   if (!rows.length) return '<div class="sheet"><div class="empty"><b>אין התראות פתוחות</b>אין ציונים נמוכים ברצף, וכל המשובים הועברו בזמן.</div></div>';
-  var note = '<p class="sub" style="max-width:75ch">קריטי = ציון מתחת ל-' + D.cfg.low + ' בשתי תצפיות רצופות, או משוב שלא הועבר יותר משלושה שבועות. לטיפול = משוב שלא הועבר יותר מ-' + D.cfg.feedbackDays + ' ימים. מש"קית חדשה בקובץ השיוך: לטיפול אחרי שבוע בלי תצפית, קריטי אחרי 3 שבועות.</p>';
+  var note = '<p class="sub" style="max-width:75ch">קריטי = ציון מתחת ל-' + D.cfg.low + ' בשתי תצפיות רצופות, או משוב שלא הועבר יותר משלושה שבועות. לטיפול = משוב שלא הועבר יותר מ-' + D.cfg.feedbackDays + ' ימים. מש"קית חדשה בקובץ השיוך: לטיפול אחרי שבוע בלי תצפית, קריטי אחרי 3 שבועות. מחזור ' + WHO_NEW.map(heNum).join(', ') + ' נשאר בלטיפול.</p>';
   if (!isWide()) return head + '<div class="sheet"><div class="list">' + rows.map(alertLi).join('') + '</div></div>' + note;
   return head + '<div class="sheet">' + table('alerts', [
     { k: 'sev', t: 'דחיפות', f: function (a) { return '<span class="chip ' + (a.sev === 1 ? 'red' : 'orange') + '">' + (a.sev === 1 ? 'קריטי' : 'לטיפול') + '</span>'; } },
